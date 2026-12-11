@@ -1,0 +1,355 @@
+Option Strict On
+Option Explicit On
+Option Compare Binary
+
+Imports System.Drawing
+Imports System.Threading
+Imports System.Windows.Forms
+Imports VISTA.Accounting.Domain
+Imports VISTA.Accounting.Repositories
+Imports VISTA.Accounting.Services
+Imports VISTA.Shared.Data
+Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
+Imports VISTA.Shared.UI
+Imports Xunit
+
+Namespace Controls
+    <Collection("SessionContext")>
+    Public Class AccountingUiLayoutTests
+        Implements IDisposable
+
+        Public Sub Dispose() Implements IDisposable.Dispose
+            SessionContext.ClearSession()
+        End Sub
+
+        <Theory>
+        <InlineData(96, 500, 180, 6)>
+        <InlineData(96, 605, 195, 6)>
+        <InlineData(120, 756, 244, 6)>
+        <InlineData(144, 908, 292, 6)>
+        <InlineData(96, 1050, 340, 0)>
+        Public Sub ComputeChartLayout_SeparatesRegionsWithoutOverlap(dpi As Integer, width As Integer, height As Integer, pointCount As Integer)
+            Dim layout As AccountingTrendChartLayout = AccountingTrendBarChartControl.ComputeChartLayout(
+                New Size(width, height),
+                dpi,
+                pointCount,
+                18,
+                16,
+                16)
+
+            Assert.True(layout.TitleRect.Bottom < layout.LegendRect.Top)
+            Assert.True(layout.LegendRect.Bottom < layout.PlotRect.Top)
+            Assert.True(layout.PlotRect.Bottom <= layout.XAxisRect.Top)
+            Assert.True(layout.XAxisRect.Bottom <= height)
+            Assert.True(layout.PlotRect.Width > 0)
+            Assert.True(layout.PlotRect.Height > 0)
+
+            If pointCount = 0 Then
+                Assert.Equal(0, layout.SlotWidth)
+                Assert.Equal(0, layout.BarWidth)
+            Else
+                Assert.True(layout.BarWidth >= 4)
+                Assert.True(layout.SlotWidth * pointCount <= layout.PlotRect.Width)
+            End If
+        End Sub
+
+        <Fact>
+        Public Async Function IncomeStatementControl_FitsAll12PnlRowsAboveFoldInOwnerBudget() As Task
+            SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.ACC_VIEW})
+
+            Dim txRunner As New StubTxRunner()
+            Dim ledgerStore As New StubLedgerStore()
+            Dim glStore As New Services.GeneralLedgerAndStatementsTests.FakeGeneralLedgerStore()
+            Dim incomeSvc As New IncomeStatementService(txRunner, ledgerStore, glStore)
+            Dim vatSvc As New VatReportingService(txRunner, New StubVatStore(), glStore)
+
+            Using host As New Form()
+                host.FormBorderStyle = FormBorderStyle.None
+                host.ClientSize = New Size(1015, 567)
+                host.ShowInTaskbar = False
+                host.StartPosition = FormStartPosition.Manual
+                host.Location = New Point(-10000, -10000)
+
+                Using ctrl As New IncomeStatementControl(incomeSvc, vatSvc)
+                    ctrl.Dock = DockStyle.Fill
+                    host.Controls.Add(ctrl)
+                    host.Show()
+                    host.ClientSize = New Size(1015, 567)
+                    ctrl.PerformLayout()
+                    Application.DoEvents()
+
+                    Await ctrl.ReloadAsync(CancellationToken.None)
+                    ctrl.PerformLayout()
+                    Application.DoEvents()
+
+                    Dim dgvStatement As DataGridView = DirectCast(ctrl.Controls.Find("dgvStatement", True)(0), DataGridView)
+                    Assert.Equal(12, dgvStatement.Rows.Count)
+                    Assert.Equal(12, dgvStatement.DisplayedRowCount(False))
+                    Dim netIncomeRect As Rectangle = dgvStatement.GetRowDisplayRectangle(11, False)
+                    Assert.True(netIncomeRect.Height > 0)
+                    Assert.True(netIncomeRect.Bottom <= dgvStatement.ClientSize.Height,
+                        $"Expected Net Income row bottom ({netIncomeRect.Bottom}) <= grid height ({dgvStatement.ClientSize.Height}).")
+
+                    For Each row As DataGridViewRow In dgvStatement.Rows
+                        Dim basis As String = Convert.ToString(row.Cells("colBasis").Value)
+                        Assert.DoesNotContain("Acc_ExpenseRecords", basis, StringComparison.OrdinalIgnoreCase)
+                        Assert.DoesNotContain("Sum(", basis, StringComparison.OrdinalIgnoreCase)
+                    Next
+                End Using
+            End Using
+        End Function
+
+        <Fact>
+        Public Sub AccountingShells_Use6TabsAndAttachNotificationBell()
+            SessionContext.InitializeSession(3, "superadmin", UserRole.SuperAdmin, PermissionCodes.AllCodes)
+            For Each frm As Form In New Form() {
+                New AccountingMainForm("acc", UserRole.Accountant),
+                New AccountingManagerShellForm("mgr", UserRole.Manager),
+                New AccountingOwnerShellForm("own", UserRole.Owner),
+                New AccountingSuperAdminShellForm("sa", UserRole.SuperAdmin)
+            }
+                Using frm
+                    Dim pnlNav As Panel = DirectCast(frm.Controls.Find("pnlNavHost", True)(0), Panel)
+                    Dim navFlow As FlowLayoutPanel = pnlNav.Controls.OfType(Of FlowLayoutPanel)().First()
+                    Assert.Equal(6, navFlow.Controls.OfType(Of Button)().Count())
+                    Assert.NotEmpty(frm.Controls.Find("NotificationBellControl", True).Concat(
+                        GetAllControls(frm).OfType(Of NotificationBellControl)().Cast(Of Control)()))
+                End Using
+            Next
+        End Sub
+
+        <Fact>
+        Public Async Function FinancialStatementsControl_EmbeddedIncomeStatement_FitsAll12PnlRowsAboveFold() As Task
+            SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.ACC_VIEW})
+            Dim txRunner As New StubTxRunner()
+            Dim ledgerStore As New StubLedgerStore()
+            Dim glStore As New Services.GeneralLedgerAndStatementsTests.FakeGeneralLedgerStore()
+            Dim incomeSvc As New IncomeStatementService(txRunner, ledgerStore, glStore)
+            Dim vatSvc As New VatReportingService(txRunner, New StubVatStore(), glStore)
+            Dim stmtSvc As New FinancialStatementsService(glStore)
+
+            Using host As New Form()
+                host.FormBorderStyle = FormBorderStyle.None
+                host.ClientSize = New Size(1015, 567)
+                host.ShowInTaskbar = False
+                host.StartPosition = FormStartPosition.Manual
+                host.Location = New Point(-10000, -10000)
+
+                Using ctrl As New FinancialStatementsControl(incomeSvc, vatSvc, stmtSvc)
+                    ctrl.Dock = DockStyle.Fill
+                    host.Controls.Add(ctrl)
+                    host.Show()
+                    host.ClientSize = New Size(1015, 567)
+                    ctrl.PerformLayout()
+                    Application.DoEvents()
+
+                    Await ctrl.ReloadAsync(CancellationToken.None)
+                    ctrl.PerformLayout()
+                    Application.DoEvents()
+
+                    Dim dgvStatement As DataGridView = DirectCast(ctrl.Controls.Find("dgvStatement", True)(0), DataGridView)
+                    Assert.Equal(12, dgvStatement.Rows.Count)
+                    Assert.Equal(12, dgvStatement.DisplayedRowCount(False))
+                    Dim netIncomeRect As Rectangle = dgvStatement.GetRowDisplayRectangle(11, False)
+                    Assert.True(netIncomeRect.Height > 0)
+                    Assert.True(netIncomeRect.Bottom <= dgvStatement.ClientSize.Height)
+                End Using
+            End Using
+        End Function
+
+        <Fact>
+        Public Sub NewAccountingModals_UseDpiAutoScaleWithinDialogBudget()
+            SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
+            Dim glStore As New Services.GeneralLedgerAndStatementsTests.FakeGeneralLedgerStore()
+            Dim glSvc As New GeneralLedgerService(New StubTxRunner(), glStore)
+            Dim stmtSvc As New FinancialStatementsService(glStore)
+            Dim accts = glSvc.GetChartOfAccountsAsync(False).GetAwaiter().GetResult()
+            Dim recon = stmtSvc.GetSubLedgerReconciliationAsync(ReportPeriodScope.Monthly, 2026, 12).GetAwaiter().GetResult()
+
+            Dim incSvc As New IncomeStatementService(New StubTxRunner(), New StubLedgerStore(), glStore)
+            Dim expAccts = incSvc.GetPostableOperatingExpenseAccountsAsync().GetAwaiter().GetResult()
+
+            For Each dlg As Form In New Form() {
+                New AdjustingEntryDialog(glSvc, accts),
+                New ChartOfAccountsDialog(glSvc, accts),
+                New OpeningBalancesDialog(glSvc, accts),
+                New SubLedgerReconciliationDialog(recon),
+                New OperatingExpenseDialog(incSvc, expAccts),
+                New TaxRemittanceDialog(glSvc)
+            }
+                Using dlg
+                    Assert.Equal(AutoScaleMode.Dpi, dlg.AutoScaleMode)
+                    Assert.Equal(New SizeF(96.0F, 96.0F), dlg.AutoScaleDimensions)
+                    Assert.True(dlg.ClientSize.Width <= 960)
+                    Assert.True(dlg.ClientSize.Height <= 640)
+                End Using
+            Next
+        End Sub
+
+        Private Shared Iterator Function GetAllControls(root As Control) As IEnumerable(Of Control)
+            For Each c As Control In root.Controls
+                Yield c
+                For Each child As Control In GetAllControls(c)
+                    Yield child
+                Next
+            Next
+        End Function
+
+        Private NotInheritable Class StubTx
+            Implements IAccountingTransaction
+
+            Public Function DisposeAsync() As ValueTask Implements IAsyncDisposable.DisposeAsync
+                Return ValueTask.CompletedTask
+            End Function
+        End Class
+
+        Private NotInheritable Class StubTxRunner
+            Implements IAccountingTransactionRunner
+
+            Public Async Function RunInTransactionAsync(Of T)(work As Func(Of IAccountingTransaction, CancellationToken, Task(Of T)), Optional ct As CancellationToken = Nothing) As Task(Of T) Implements IAccountingTransactionRunner.RunInTransactionAsync
+                Return Await work(New StubTx(), ct)
+            End Function
+
+            Public Function RunInTransactionAsync(work As Func(Of IAccountingTransaction, CancellationToken, Task), Optional ct As CancellationToken = Nothing) As Task Implements IAccountingTransactionRunner.RunInTransactionAsync
+                Return work(New StubTx(), ct)
+            End Function
+        End Class
+
+        Private NotInheritable Class StubLedgerStore
+            Implements ILedgerAndPeriodStore
+
+            Public Function GetIncomeStatementAggregatesAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of (Revenue As RevenueAggregateSnapshot, Expenses As ExpenseAggregateSnapshot, ProductMargins As IReadOnlyList(Of ProductMarginAggregateRow))) Implements ILedgerAndPeriodStore.GetIncomeStatementAggregatesAsync
+                Dim rev As New RevenueAggregateSnapshot() With {.GrossSales = 152000D, .SalesDiscounts = 3200D, .ReturnAndVoidReversals = 1800D, .TotalOutputVat = 11200D, .TotalCOGS = 98500D}
+                Dim exp As New ExpenseAggregateSnapshot() With {.ShrinkageExpenses = 1200D, .OperatingExpenses = 6400D}
+                Dim pm As IReadOnlyList(Of ProductMarginAggregateRow) = Array.Empty(Of ProductMarginAggregateRow)()
+                Return Task.FromResult((rev, exp, pm))
+            End Function
+
+            Public Function GetExpenseRecordsAsync(startUtc As DateTime, endUtcExclusive As DateTime, categoryFilter As ExpenseCategoryFilter, Optional limit As Integer? = 500, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ExpenseRecord)) Implements ILedgerAndPeriodStore.GetExpenseRecordsAsync
+                Dim list As IReadOnlyList(Of ExpenseRecord) = Array.Empty(Of ExpenseRecord)()
+                Return Task.FromResult(list)
+            End Function
+
+            Public Function GetOperationalSnapshotAsync(todayStartUtc As DateTime, todayEndUtcExclusive As DateTime, monthStartUtc As DateTime, monthEndUtcExclusive As DateTime, thirtyDaysAgoUtc As DateTime, yearStartUtc As DateTime, priorMonthStartUtc As DateTime, approachingApDueEndUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of OperationalSnapshot) Implements ILedgerAndPeriodStore.GetOperationalSnapshotAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetSixMonthTrendAsync(manilaEndMonthStartUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of SixMonthTrendPointDto)) Implements ILedgerAndPeriodStore.GetSixMonthTrendAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetTopProductsAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional limit As Integer = 5, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of TopProductSalesRowDto)) Implements ILedgerAndPeriodStore.GetTopProductsAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetSalesSummaryAggregatesAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of (Revenue As RevenueAggregateSnapshot, TxCount As Integer, PaymentBuckets As IReadOnlyList(Of PaymentBreakdownRowDto), TopProducts As IReadOnlyList(Of TopProductSalesRowDto))) Implements ILedgerAndPeriodStore.GetSalesSummaryAggregatesAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function IsManilaPeriodOpenAsync(tx As IAccountingTransaction, utcTimestamp As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Boolean) Implements ILedgerAndPeriodStore.IsManilaPeriodOpenAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function InsertOperatingExpenseAsync(tx As IAccountingTransaction, expense As ExpenseRecord, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.InsertOperatingExpenseAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetFinancialPeriodsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of FinancialPeriod)) Implements ILedgerAndPeriodStore.GetFinancialPeriodsAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetFinancialPeriodByIdAsync(id As Integer, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of FinancialPeriod) Implements ILedgerAndPeriodStore.GetFinancialPeriodByIdAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function InsertFinancialPeriodAsync(tx As IAccountingTransaction, period As FinancialPeriod, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.InsertFinancialPeriodAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function CloseFinancialPeriodAsync(tx As IAccountingTransaction, id As Integer, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.CloseFinancialPeriodAsync
+                Throw New NotImplementedException()
+            End Function
+        End Class
+
+        Private NotInheritable Class StubVatStore
+            Implements IVatReportingStore
+
+            Public Function GetVatConfigurationAsync(Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of VatConfigurationSnapshot) Implements IVatReportingStore.GetVatConfigurationAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetLiveTaxPreviewScalarAsync(monthStartUtc As DateTime, monthEndUtcExclusive As DateTime, quarterStartUtc As DateTime, quarterEndUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of TaxPreviewScalarResult) Implements IVatReportingStore.GetLiveTaxPreviewScalarAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetHistoricalVatRegistrationSnapshotAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Boolean?) Implements IVatReportingStore.GetHistoricalVatRegistrationSnapshotAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function LockCoveringMonthlyPeriodsAsync(tx As IAccountingTransaction, startUtc As DateTime, endUtcExclusive As DateTime, Optional lockMode As RowLockMode = RowLockMode.ForUpdate, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of FinancialPeriod)) Implements IVatReportingStore.LockCoveringMonthlyPeriodsAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetSourceSalesForVatPeriodAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatSourceSaleLine)) Implements IVatReportingStore.GetSourceSalesForVatPeriodAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetSourcePurchasesForVatPeriodAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatSourcePurchaseLine)) Implements IVatReportingStore.GetSourcePurchasesForVatPeriodAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetLatestVatReturnAsync(year As Integer, period As Integer, periodType As VatReturnPeriodType, formType As BirFormType, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of VatReturn) Implements IVatReportingStore.GetLatestVatReturnAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetVatReturnByIdAsync(id As Integer, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of VatReturn) Implements IVatReportingStore.GetVatReturnByIdAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetVatReturnHistoryAsync(year As Integer, period As Integer, periodType As VatReturnPeriodType, formType As BirFormType, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReturnVersionOption)) Implements IVatReportingStore.GetVatReturnHistoryAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetVatReturnLinesAsync(vatReturnId As Integer, Optional limit As Integer? = 500, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReturnLine)) Implements IVatReportingStore.GetVatReturnLinesAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetVatReturnMonthlySubtotalsAsync(vatReturnId As Integer, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of (MonthlySubtotals As IReadOnlyList(Of VatReturnMonthSubtotal), TotalLineCount As Integer)) Implements IVatReportingStore.GetVatReturnMonthlySubtotalsAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function DeleteVatReturnLinesAsync(tx As IAccountingTransaction, vatReturnId As Integer, Optional ct As CancellationToken = Nothing) As Task Implements IVatReportingStore.DeleteVatReturnLinesAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function UpdateVatReturnAsync(tx As IAccountingTransaction, record As VatReturn, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVatReportingStore.UpdateVatReturnAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function InsertVatReturnAsync(tx As IAccountingTransaction, record As VatReturn, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVatReportingStore.InsertVatReturnAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function InsertVatReturnLinesAsync(tx As IAccountingTransaction, lines As IReadOnlyList(Of VatReturnLine), Optional ct As CancellationToken = Nothing) As Task Implements IVatReportingStore.InsertVatReturnLinesAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetVatReliefSalesAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional limit As Integer? = 500, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReliefRowDto)) Implements IVatReportingStore.GetVatReliefSalesAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetVatReliefPurchasesAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional limit As Integer? = 500, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReliefRowDto)) Implements IVatReportingStore.GetVatReliefPurchasesAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetVatReliefPeriodTotalsAsync(startUtc As DateTime, endUtcExclusive As DateTime, reliefType As VatReliefType, Optional ct As CancellationToken = Nothing) As Task(Of VatReliefPeriodTotals) Implements IVatReportingStore.GetVatReliefPeriodTotalsAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function GetVatReliefMonthlyTrendAsync(trailing12StartUtc As DateTime, endUtcExclusive As DateTime, reliefType As VatReliefType, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReliefTrendRowDto)) Implements IVatReportingStore.GetVatReliefMonthlyTrendAsync
+                Throw New NotImplementedException()
+            End Function
+        End Class
+    End Class
+End Namespace

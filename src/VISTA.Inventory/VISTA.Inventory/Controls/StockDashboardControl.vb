@@ -1,0 +1,399 @@
+Option Strict On
+Option Explicit On
+Option Compare Binary
+
+Imports System.Drawing
+Imports System.Threading
+Imports System.Windows.Forms
+Imports VISTA.Inventory.Domain
+Imports VISTA.Inventory.Exporting
+Imports VISTA.Inventory.Services
+Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Exporting
+Imports VISTA.Shared.UI
+
+Public Class StockDashboardControl
+    Private ReadOnly _dashboardService As StockDashboardService
+    Private ReadOnly _catalogService As ProductCatalogService
+    Private ReadOnly _role As UserRole
+    Private _refreshCts As CancellationTokenSource
+    Private _lastData As StockDashboardDto
+
+    Public Sub New(dashboardService As StockDashboardService, catalogService As ProductCatalogService, role As UserRole)
+        InitializeComponent()
+        _dashboardService = dashboardService
+        _catalogService = catalogService
+        _role = role
+
+        ApplyTheme()
+        ConfigureGrid()
+        BindFilterDropdowns()
+
+        If role = UserRole.Owner Then
+            btnAlertSettings.Visible = False
+        End If
+    End Sub
+
+    Private Sub ApplyTheme()
+        BackColor = UiThemePalette.Bg
+        Font = UiThemePalette.BodyFont
+
+        pnlKpiSkus.AccentColor = UiThemePalette.Primary
+        pnlKpiValue.AccentColor = UiThemePalette.PrimaryHover
+        pnlKpiLow.AccentColor = UiThemePalette.Warning
+        pnlKpiNearExp.AccentColor = UiThemePalette.Warning
+        pnlKpiExpired.AccentColor = UiThemePalette.Danger
+        For Each card As VistaCardPanel In {pnlKpiSkus, pnlKpiValue, pnlKpiLow, pnlKpiNearExp, pnlKpiExpired, pnlToolbarCard, pnlGridCard}
+            card.CardPaddingLogical = 10
+        Next
+        For Each tlp As TableLayoutPanel In {tlpKpiSkus, tlpKpiValue, tlpKpiLow, tlpKpiNearExp, tlpKpiExpired}
+            tlp.BackColor = UiThemePalette.Surface
+        Next
+        pnlToolbar.BackColor = UiThemePalette.Surface
+
+        For Each cap As Label In {lblKpiSkusCap, lblKpiValueCap, lblKpiLowCap, lblKpiNearExpCap, lblKpiExpiredCap}
+            cap.Font = UiThemePalette.CaptionFont
+            cap.ForeColor = UiThemePalette.Muted
+        Next
+        For Each valLbl As Label In {lblKpiSkusVal, lblKpiValueVal}
+            valLbl.Font = UiThemePalette.TitleFont
+            valLbl.ForeColor = UiThemePalette.Text
+        Next
+        lblKpiLowVal.Font = UiThemePalette.TitleFont
+        lblKpiLowVal.ForeColor = UiThemePalette.WarningText
+        lblKpiNearExpVal.Font = UiThemePalette.TitleFont
+        lblKpiNearExpVal.ForeColor = UiThemePalette.WarningText
+        lblKpiExpiredVal.Font = UiThemePalette.TitleFont
+        lblKpiExpiredVal.ForeColor = UiThemePalette.DangerText
+
+        VistaControlStyling.StyleSecondaryButton(btnViewDetail, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnAlertSettings, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StylePrimaryButton(btnRefresh, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnExportTools, UiDensityProfile.ErpOperational)
+
+        dgvStock.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
+    End Sub
+
+    Private Sub ConfigureGrid()
+        dgvStock.Columns.Clear()
+
+        Dim colProduct = dgvStock.AddNotSortableColumn("colProduct", "Product", 155, VistaColumnKind.EllipsizableText)
+        colProduct.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+        colProduct.MinimumWidth = VistaDpiHelper.ScalePx(155, Me)
+
+        dgvStock.AddNotSortableColumn("colCategory", "Category", VistaDpiHelper.ScalePx(124, Me), VistaColumnKind.EllipsizableText)
+
+        Dim colStock = dgvStock.AddNotSortableColumn("colStock", "Stock", VistaDpiHelper.ScalePx(70, Me), VistaColumnKind.CriticalData)
+        colStock.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
+        colStock.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
+
+        Dim colRetail = dgvStock.AddNotSortableColumn("colRetail", "Retail", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
+        colRetail.ApplyCurrencyColumn()
+
+        Dim colFifoCost = dgvStock.AddNotSortableColumn("colFifoCost", "FIFO Cost", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
+        colFifoCost.ApplyCurrencyColumn()
+
+        Dim colValue = dgvStock.AddNotSortableColumn("colValue", "Value", VistaDpiHelper.ScalePx(94, Me), VistaColumnKind.CriticalData)
+        colValue.ApplyCurrencyColumn()
+
+        dgvStock.AddNotSortableColumn("colVelocity", "Velocity", VistaDpiHelper.ScalePx(114, Me), VistaColumnKind.CriticalData)
+        dgvStock.AddNotSortableColumn("colRunway", "Runway (d)", VistaDpiHelper.ScalePx(106, Me), VistaColumnKind.CriticalData)
+        dgvStock.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(78, Me), VistaColumnKind.CriticalData)
+        dgvStock.AddNotSortableColumn("colExpiry", "Expiry", VistaDpiHelper.ScalePx(90, Me), VistaColumnKind.CriticalData)
+    End Sub
+
+    Private Sub BindFilterDropdowns()
+        cboCategory.Items.Clear()
+        cboCategory.Items.Add("All Categories")
+        cboCategory.SelectedIndex = 0
+
+        cboFilterMode.DataSource = New DashboardFilterMode() {
+            DashboardFilterMode.All,
+            DashboardFilterMode.LowOrOut,
+            DashboardFilterMode.NearExpiry,
+            DashboardFilterMode.Expired,
+            DashboardFilterMode.VelocityFast,
+            DashboardFilterMode.VelocityModerate,
+            DashboardFilterMode.VelocitySlow,
+            DashboardFilterMode.VelocityDead
+        }
+    End Sub
+
+    Public Sub CancelPendingRefresh()
+        If _refreshCts IsNot Nothing Then
+            Try
+                _refreshCts.Cancel()
+            Catch
+            End Try
+            _refreshCts.Dispose()
+            _refreshCts = Nothing
+        End If
+    End Sub
+
+    Public Async Function RefreshDataAsync() As Task
+        If _dashboardService Is Nothing OrElse IsDisposed OrElse Disposing Then Return
+
+        CancelPendingRefresh()
+        Dim cts As New CancellationTokenSource()
+        _refreshCts = cts
+
+        Try
+            Dim data As StockDashboardDto = Await _dashboardService.GetDashboardDataAsync(cts.Token)
+            If cts.IsCancellationRequested OrElse IsDisposed OrElse Disposing Then Return
+            _lastData = data
+            SyncCategoryFilter(data.Products)
+            RenderDashboard(data)
+        Catch ex As OperationCanceledException
+            ' Expected on tab switch, idle lock, or form close
+        Catch ex As Exception
+            If IsDisposed OrElse Disposing Then Return
+            dgvStock.Rows.Clear()
+            dgvStock.Visible = False
+            stateOverlay.ShowError(
+                "Unable to load stock dashboard",
+                ex.Message,
+                "Retry",
+                Sub()
+                    Dim t = RefreshDataAsync()
+                End Sub)
+        End Try
+    End Function
+
+    Private Sub SyncCategoryFilter(products As IReadOnlyList(Of ProductDashboardRowDto))
+        Dim prev As String = If(TryCast(cboCategory.SelectedItem, String), "All Categories")
+        Dim cats = products.Select(Function(p) p.CategoryName).Where(Function(c) Not String.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(Function(c) c).ToList()
+        cboCategory.Items.Clear()
+        cboCategory.Items.Add("All Categories")
+        For Each c As String In cats
+            cboCategory.Items.Add(c)
+        Next
+        Dim idx As Integer = cboCategory.Items.IndexOf(prev)
+        cboCategory.SelectedIndex = If(idx >= 0, idx, 0)
+    End Sub
+
+    Private Sub RenderDashboard(data As StockDashboardDto)
+        If IsDisposed OrElse Disposing Then Return
+
+        lblKpiSkusVal.Text = data.TotalActiveProducts.ToString("N0")
+        lblKpiValueVal.Text = $"₱{data.TotalStockValue:N2}"
+        lblKpiLowVal.Text = data.LowStockCount.ToString("N0")
+        lblKpiNearExpVal.Text = data.NearExpiryBatchCount.ToString("N0")
+        lblKpiExpiredVal.Text = data.ExpiredBatchCount.ToString("N0")
+
+        Dim selectedCategory As String = If(TryCast(cboCategory.SelectedItem, String), "All Categories")
+        Dim mode As DashboardFilterMode = If(cboFilterMode.SelectedItem IsNot Nothing, CType(cboFilterMode.SelectedItem, DashboardFilterMode), DashboardFilterMode.All)
+
+        dgvStock.Rows.Clear()
+        For Each r As ProductDashboardRowDto In data.Products
+            If selectedCategory <> "All Categories" AndAlso Not String.Equals(r.CategoryName, selectedCategory, StringComparison.OrdinalIgnoreCase) Then
+                Continue For
+            End If
+            If Not MatchesFilter(r, mode) Then Continue For
+
+            Dim runwayText As String = If(r.DaysUntilStockout.HasValue, $"{r.DaysUntilStockout.Value:N1} ({r.StockoutRisk})", "—")
+            Dim expiryText As String = FormatExpiryBucket(r.ExpiryBucket)
+            Dim idx As Integer = dgvStock.Rows.Add(
+                r.ProductName,
+                r.CategoryName,
+                $"{r.CurrentStock} {r.Unit}",
+                r.RetailPrice,
+                r.FifoOldestUnitCost,
+                r.StockValue,
+                $"{r.VelocityTier} ({r.AvgDailySales:N2})",
+                runwayText,
+                r.StockStatus,
+                expiryText)
+            dgvStock.Rows(idx).Tag = r
+
+            Dim statusTone As VistaStatusTone = ResolveStockStatusTone(r.StockStatus)
+            dgvStock.Rows(idx).Cells("colStatus").ApplyStatusCellStyle(statusTone)
+
+            Dim expiryTone As VistaStatusTone = ResolveExpiryTone(r.ExpiryBucket)
+            dgvStock.Rows(idx).Cells("colExpiry").ApplyStatusCellStyle(expiryTone)
+        Next
+
+        If dgvStock.Rows.Count = 0 Then
+            dgvStock.Visible = False
+            stateOverlay.ShowEmpty(
+                "No inventory items match these filters",
+                "Clear the category or view filter to display all active stock keeping units.",
+                "Clear Filters",
+                AddressOf ClearFiltersAndRender)
+        Else
+            dgvStock.Visible = True
+            stateOverlay.HideOverlay()
+        End If
+    End Sub
+
+    Private Shared Function FormatExpiryBucket(bucket As ExpiryBucket) As String
+        Select Case bucket
+            Case ExpiryBucket.NearExpiry
+                Return "Near Expiry"
+            Case ExpiryBucket.Expired
+                Return "Expired"
+            Case Else
+                Return "Ok"
+        End Select
+    End Function
+
+    Private Shared Function ResolveStockStatusTone(status As String) As VistaStatusTone
+        Select Case status
+            Case "Out"
+                Return VistaStatusTone.Danger
+            Case "Low"
+                Return VistaStatusTone.Warning
+            Case "Alerts Off"
+                Return VistaStatusTone.Info
+            Case Else
+                Return VistaStatusTone.Success
+        End Select
+    End Function
+
+    Private Shared Function ResolveExpiryTone(bucket As ExpiryBucket) As VistaStatusTone
+        Select Case bucket
+            Case ExpiryBucket.Expired
+                Return VistaStatusTone.Danger
+            Case ExpiryBucket.NearExpiry
+                Return VistaStatusTone.Warning
+            Case Else
+                Return VistaStatusTone.Success
+        End Select
+    End Function
+
+    Private Sub ClearFiltersAndRender()
+        cboCategory.SelectedIndex = 0
+        cboFilterMode.SelectedItem = DashboardFilterMode.All
+        If _lastData IsNot Nothing Then
+            RenderDashboard(_lastData)
+        Else
+            Dim t = RefreshDataAsync()
+        End If
+    End Sub
+
+    Private Shared Function MatchesFilter(r As ProductDashboardRowDto, mode As DashboardFilterMode) As Boolean
+        Select Case mode
+            Case DashboardFilterMode.LowOrOut
+                Return r.IsAlertEnabled AndAlso r.CurrentStock <= r.MinimumThreshold
+            Case DashboardFilterMode.NearExpiry
+                Return r.ExpiryBucket = ExpiryBucket.NearExpiry
+            Case DashboardFilterMode.Expired
+                Return r.ExpiryBucket = ExpiryBucket.Expired
+            Case DashboardFilterMode.VelocityFast
+                Return r.VelocityTier = VelocityTier.Fast
+            Case DashboardFilterMode.VelocityModerate
+                Return r.VelocityTier = VelocityTier.Moderate
+            Case DashboardFilterMode.VelocitySlow
+                Return r.VelocityTier = VelocityTier.Slow
+            Case DashboardFilterMode.VelocityDead
+                Return r.VelocityTier = VelocityTier.Dead
+            Case Else
+                Return True
+        End Select
+    End Function
+
+    Public Sub LoadPreviewSampleData(role As UserRole)
+        Dim sample As New StockDashboardDto() With {
+            .TotalActiveProducts = 20,
+            .TotalStockValue = 148500.00D,
+            .LowStockCount = 3,
+            .NearExpiryBatchCount = 2,
+            .ExpiredBatchCount = 1,
+            .Products = New ProductDashboardRowDto() {
+                New ProductDashboardRowDto() With {.ProductId = 1, .Sku = "FERT-001", .ProductName = "Complete Fertilizer 14-14-14", .CategoryName = "Fertilizers", .CurrentStock = 42, .Unit = "bag", .RetailPrice = 1250D, .FifoOldestUnitCost = 1000D, .StockValue = 42000D, .MinimumThreshold = 10, .IsAlertEnabled = True, .VelocityTier = VelocityTier.Fast, .AvgDailySales = 3.2D, .DaysUntilStockout = 13.1D, .StockoutRisk = StockoutRiskLevel.Warning, .StockStatus = "Normal", .ExpiryBucket = ExpiryBucket.Ok},
+                New ProductDashboardRowDto() With {.ProductId = 6, .Sku = "PEST-001", .ProductName = "Malathion 57 EC", .CategoryName = "Pesticides/Chemicals", .CurrentStock = 4, .Unit = "bottle", .RetailPrice = 480D, .FifoOldestUnitCost = 360D, .StockValue = 1440D, .MinimumThreshold = 5, .IsAlertEnabled = True, .VelocityTier = VelocityTier.Moderate, .AvgDailySales = 0.8D, .DaysUntilStockout = 5.0D, .StockoutRisk = StockoutRiskLevel.Critical, .StockStatus = "Low", .ExpiryBucket = ExpiryBucket.NearExpiry},
+                New ProductDashboardRowDto() With {.ProductId = 11, .Sku = "SEED-001", .ProductName = "Hybrid Rice RC222", .CategoryName = "Seeds", .CurrentStock = 0, .Unit = "kg", .RetailPrice = 1950D, .FifoOldestUnitCost = 0D, .StockValue = 0D, .MinimumThreshold = 5, .IsAlertEnabled = True, .VelocityTier = VelocityTier.Dead, .AvgDailySales = 0D, .StockoutRisk = StockoutRiskLevel.Ok, .StockStatus = "Out", .ExpiryBucket = ExpiryBucket.Expired}
+            }
+        }
+        _lastData = sample
+        SyncCategoryFilter(sample.Products)
+        RenderDashboard(sample)
+    End Sub
+
+#If DEBUG Then
+    Friend Sub ApplyPreviewState(state As String)
+        Select Case If(state, String.Empty).Trim().ToLowerInvariant()
+            Case "empty"
+                dgvStock.Rows.Clear()
+                dgvStock.Visible = False
+                stateOverlay.ShowEmpty(
+                    "No inventory items match these filters",
+                    "Clear the category or view filter to display all active stock keeping units.",
+                    "Clear Filters",
+                    AddressOf ClearFiltersAndRender)
+            Case "error"
+                dgvStock.Rows.Clear()
+                dgvStock.Visible = False
+                stateOverlay.ShowError(
+                    "Unable to load stock dashboard",
+                    "The inventory client could not reach the central database. Check your LAN connection and retry.",
+                    "Retry",
+                    Sub()
+                        Dim t = RefreshDataAsync()
+                    End Sub)
+            Case Else
+                dgvStock.Visible = True
+                stateOverlay.HideOverlay()
+        End Select
+    End Sub
+#End If
+
+    Private Sub cboCategory_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboCategory.SelectedIndexChanged
+        If _lastData IsNot Nothing Then RenderDashboard(_lastData)
+    End Sub
+
+    Private Sub cboFilterMode_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboFilterMode.SelectedIndexChanged
+        If _lastData IsNot Nothing Then RenderDashboard(_lastData)
+    End Sub
+
+    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
+        Await RefreshDataAsync()
+    End Sub
+
+    Private Async Sub btnViewDetail_Click(sender As Object, e As EventArgs) Handles btnViewDetail.Click
+        If _dashboardService Is Nothing OrElse dgvStock.SelectedRows.Count = 0 Then Return
+        Dim row = TryCast(dgvStock.SelectedRows(0).Tag, ProductDashboardRowDto)
+        If row Is Nothing Then Return
+        Try
+            Dim detail = Await _dashboardService.GetProductDetailAsync(row.ProductId)
+            Using dlg As New ProductDetailDialog(detail)
+                dlg.ShowDialog(Me)
+            End Using
+        Catch ex As Exception
+            InventoryShellHelper.ShowWarning(Me, ex.Message)
+        End Try
+    End Sub
+
+    Private Async Sub btnAlertSettings_Click(sender As Object, e As EventArgs) Handles btnAlertSettings.Click
+        If _catalogService Is Nothing OrElse _role = UserRole.Owner OrElse dgvStock.SelectedRows.Count = 0 Then Return
+        Dim row = TryCast(dgvStock.SelectedRows(0).Tag, ProductDashboardRowDto)
+        If row Is Nothing Then Return
+        Try
+            Dim cfg = Await _catalogService.GetAlertConfigAsync(row.ProductId)
+            Using dlg As New AlertConfigDialog(_catalogService, cfg)
+                If dlg.ShowDialog(Me) = DialogResult.OK Then
+                    Await RefreshDataAsync()
+                End If
+            End Using
+        Catch ex As Exception
+            InventoryShellHelper.ShowWarning(Me, ex.Message)
+        End Try
+    End Sub
+
+    Private Sub btnExportTools_Click(sender As Object, e As EventArgs) Handles btnExportTools.Click
+        InventoryShellHelper.ShowToolsMenu(btnExportTools, {
+            ("Stock Valuation PDF...", _lastData IsNot Nothing, Sub() ExportValuationPdf())
+        })
+    End Sub
+
+    Private Sub ExportValuationPdf()
+        If _lastData Is Nothing Then Return
+        Try
+            Dim pdf As ReportPdfResult = InventoryPdfReportExporter.GenerateStockValuationPdf(_lastData)
+            Using dlg As New ReportPreviewDialog(pdf)
+                dlg.ShowDialog(FindForm())
+            End Using
+        Catch ex As Exception
+            InventoryShellHelper.ShowWarning(FindForm(), ex.Message)
+        End Try
+    End Sub
+End Class

@@ -1,0 +1,303 @@
+Option Strict On
+Option Explicit On
+Option Compare Binary
+
+Imports System.Drawing
+Imports System.Windows.Forms
+Imports VISTA.PointOfSale.Services
+Imports VISTA.Shared.Enums
+Imports VISTA.Shared.UI
+
+Public Class PosOwnerShellForm
+    Private Shared ReadOnly NavItems As (Key As String, ButtonName As String)() = {
+        ("Shifts (X/Z)", "btnNavShifts"),
+        ("Transactions", "btnNavTransactions"),
+        ("Utang (Credit)", "btnNavUtang")
+    }
+
+    Private ReadOnly _username As String
+    Private ReadOnly _role As UserRole
+    Private ReadOnly _services As PosServices
+    Private ReadOnly _healthMonitor As ConnectionHealthMonitor
+    Private ReadOnly _idleMonitor As WinFormsIdleMonitor
+    Private ReadOnly _onExitReason As Action(Of PosShellExitReason)
+    Private ReadOnly _unlockPrompt As Func(Of Form, Boolean)
+    Private ReadOnly _initialPreviewScreen As String
+    Private _navButtons As IReadOnlyDictionary(Of String, Button) = New Dictionary(Of String, Button)(StringComparer.Ordinal)
+
+    Private _bell As NotificationBellControl
+    Private _isOnline As Boolean = True
+    Private _timeoutWarningOpen As Boolean
+    Private _idleLockActive As Boolean
+    Private _initialLoadTask As Task = Task.CompletedTask
+
+    Friend ReadOnly Property InitialLoadTask As Task
+        Get
+            Return _initialLoadTask
+        End Get
+    End Property
+
+    Friend Sub New(
+        username As String,
+        role As UserRole,
+        Optional healthMonitor As ConnectionHealthMonitor = Nothing,
+        Optional idleMonitor As WinFormsIdleMonitor = Nothing,
+        Optional onExitReason As Action(Of PosShellExitReason) = Nothing,
+        Optional services As PosServices = Nothing,
+        Optional initialPreviewScreen As String = Nothing,
+        Optional unlockPrompt As Func(Of Form, Boolean) = Nothing)
+
+        InitializeComponent()
+        _username = username
+        _role = role
+        _services = services
+        _healthMonitor = healthMonitor
+        _idleMonitor = idleMonitor
+        _onExitReason = onExitReason
+        _initialPreviewScreen = initialPreviewScreen
+        _unlockPrompt = unlockPrompt
+
+        Dim termId As String = If(services IsNot Nothing, services.TerminalId, "POS-01")
+        lblShellTitle.Text = $"VISTA POS ({termId})"
+        lblHeaderTitle.Text = "POS (Read-Only)"
+        lblUserBadge.Text = $"{username} ({role})"
+        stsTerminal.Text = $"Terminal: {termId}"
+        pnlOwnerBanner.Visible = True
+
+        ApplyTheme()
+        BuildNavigation()
+        _bell = PosShellHelper.AttachNotificationBell(
+            tlpHeader,
+            lblUserBadge,
+            Async Function()
+                If _services?.Notifications Is Nothing Then Return Array.Empty(Of NotificationItemDto)()
+                Return Await _services.Notifications.GetNotificationsAsync()
+            End Function,
+            AddressOf OnNotificationNavigate)
+
+        If _healthMonitor IsNot Nothing Then
+            _isOnline = _healthMonitor.IsOnline
+            stsConnection.Text = If(_isOnline, "Database: Online", "Database: Reconnecting...")
+            AddHandler _healthMonitor.ConnectionStateChanged, AddressOf OnConnectionStateChanged
+        End If
+        If _idleMonitor IsNot Nothing Then
+            AddHandler _idleMonitor.WarningTick, AddressOf OnIdleWarningTick
+            AddHandler _idleMonitor.WarningCancelled, AddressOf OnIdleWarningCancelled
+            AddHandler _idleMonitor.SessionTimedOut, AddressOf OnSessionTimedOut
+        End If
+
+        AddHandler Shown, Async Sub(s, e)
+                                _initialLoadTask = HandleShownAsync()
+                                Await _initialLoadTask
+                            End Sub
+    End Sub
+
+    Private Async Function HandleShownAsync() As Task
+        If Not String.IsNullOrWhiteSpace(_initialPreviewScreen) AndAlso _services IsNot Nothing Then
+            Await ShowPreviewScreenAsync(_initialPreviewScreen)
+        ElseIf _services IsNot Nothing Then
+            Await NavigateToAsync("Shifts (X/Z)")
+            If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+        Else
+            ShowPreviewScreen(If(String.IsNullOrWhiteSpace(_initialPreviewScreen), "Shifts (X/Z)", _initialPreviewScreen))
+        End If
+    End Function
+
+    Friend Async Function ShowPreviewScreenAsync(screenKey As String) As Task
+        Await NavigateToAsync(screenKey)
+    End Function
+
+    Friend Sub ShowPreviewScreen(screenKey As String)
+        Dim created = CreateScreenControl(screenKey, True)
+        PosShellHelper.HostUserControl(pnlContentHost, created.Control, Nothing)
+        lblHeaderTitle.Text = $"POS (Read-Only) — {screenKey}"
+        PosShellHelper.HighlightActiveNavButton(_navButtons, screenKey)
+    End Sub
+
+    Private Sub ApplyTheme()
+        BackColor = UiThemePalette.Bg
+        pnlSidebar.BackColor = UiThemePalette.Surface
+        pnlNavHost.BackColor = UiThemePalette.Surface
+        pnlSidebarFooter.BackColor = UiThemePalette.Surface
+        pnlBrand.BackColor = UiThemePalette.Primary
+        lblShellTitle.Font = UiThemePalette.HeaderFont
+        lblShellTitle.ForeColor = Color.White
+        pnlHeader.BackColor = UiThemePalette.Surface
+        tlpHeader.BackColor = UiThemePalette.Surface
+        lblHeaderTitle.Font = UiThemePalette.TitleFont
+        lblHeaderTitle.ForeColor = UiThemePalette.Text
+        lblUserBadge.Font = UiThemePalette.BodyFont
+        lblUserBadge.ForeColor = UiThemePalette.Muted
+        VistaControlStyling.StyleReadOnlyBanner(pnlOwnerBanner, lblOwnerBanner)
+        PosShellHelper.ConfigureContentHost(pnlContentHost)
+        VistaControlStyling.StyleSecondaryButton(btnSignOut, UiDensityProfile.ErpOperational)
+    End Sub
+
+    Private Sub BuildNavigation()
+        Dim nav = PosShellHelper.BuildSidebarNavigation(pnlNavHost, NavItems, AddressOf NavigateToAsync)
+        _navButtons = nav.Buttons
+    End Sub
+
+    Private Function CreateScreenControl(screenKey As String, isPreview As Boolean) As (Control As UserControl, RefreshAction As Func(Of Task))
+        Dim termId As String = If(_services IsNot Nothing, _services.TerminalId, "POS-01")
+        Select Case screenKey
+            Case "Shifts (X/Z)", "Daily Summary"
+                Dim ctrl As New ShiftManagementControl(
+                    _services?.CashierShift,
+                    _services?.DailySummary,
+                    _services?.VatSettings,
+                    _services?.Auth,
+                    termId,
+                    True,
+                    _services?.PaymentIntent)
+                If isPreview Then ctrl.LoadPreviewSampleData()
+                Return (ctrl, Function() ctrl.RefreshDataAsync())
+            Case "Transactions", "Transaction History"
+                Dim ctrl As New TransactionHistoryControl(
+                    _services?.Checkout,
+                    _services?.ReceiptIntegrity,
+                    _services?.SalesReturn,
+                    _services?.VoidTransaction,
+                    _services?.Auth,
+                    _services?.Printer,
+                    _role,
+                    True,
+                    _services?.PaymentIntent,
+                    _services?.CashierShift,
+                    termId)
+                If isPreview Then ctrl.LoadPreviewSampleData()
+                Return (ctrl, Function() ctrl.RefreshDataAsync())
+            Case "Utang (Credit)", "Customer Utang"
+                Dim ctrl As New CreditManagementControl(_services?.Credit, True, _services?.CashierShift, _services?.VatSettings, termId)
+                If isPreview Then ctrl.LoadPreviewSampleData()
+                Return (ctrl, Function() ctrl.RefreshDataAsync())
+            Case Else
+                Throw New ArgumentException($"Unknown POS Owner screen '{screenKey}'.", NameOf(screenKey))
+        End Select
+    End Function
+
+    Private Sub OnNotificationNavigate(item As NotificationItemDto)
+        If item Is Nothing OrElse String.IsNullOrWhiteSpace(item.TargetTabKey) Then Return
+        Dim targetTab As String = item.TargetTabKey
+        If String.Equals(targetTab, "Counter Checkout", StringComparison.OrdinalIgnoreCase) Then
+            targetTab = "Shifts (X/Z)"
+        End If
+        Dim t = NavigateToAsync(targetTab, item.TargetSubTabKey)
+    End Sub
+
+    Private Async Function NavigateToAsync(screenKey As String, Optional subTabKey As String = Nothing) As Task
+        lblHeaderTitle.Text = $"POS (Read-Only) — {screenKey}"
+        PosShellHelper.HighlightActiveNavButton(_navButtons, screenKey)
+
+        Dim isPreview As Boolean = (_services Is Nothing)
+        Dim created = CreateScreenControl(screenKey, isPreview)
+        Dim histCtrl As TransactionHistoryControl = TryCast(created.Control, TransactionHistoryControl)
+        If histCtrl IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(subTabKey) Then
+            histCtrl.SelectSubTab(subTabKey)
+        End If
+        Dim shiftCtrl As ShiftManagementControl = TryCast(created.Control, ShiftManagementControl)
+        If shiftCtrl IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(subTabKey) Then
+            Await shiftCtrl.SelectSubTabAsync(subTabKey)
+        End If
+        PosShellHelper.HostUserControl(pnlContentHost, created.Control, Nothing)
+        If Not isPreview Then
+            Try
+                Await created.RefreshAction()
+            Catch ex As Exception
+                UiPreviewContext.ShowWarning(Me, ex.Message, "VISTA Point of Sale")
+            End Try
+        End If
+    End Function
+
+    Private Sub btnSignOut_Click(sender As Object, e As EventArgs) Handles btnSignOut.Click
+        PosShellHelper.CancelActiveControlRefresh(pnlContentHost)
+        PosShellHelper.CloseOwnedModalDialogs(Me)
+        If _onExitReason IsNot Nothing Then _onExitReason.Invoke(PosShellExitReason.SignOut)
+        Close()
+    End Sub
+
+    Private Sub OnConnectionStateChanged(sender As Object, isOnline As Boolean)
+        If IsDisposed Then Return
+        If InvokeRequired Then
+            BeginInvoke(Sub() OnConnectionStateChanged(sender, isOnline))
+            Return
+        End If
+
+        _isOnline = isOnline
+        If Not _timeoutWarningOpen Then
+            stsConnection.Text = If(isOnline, "Database: Online", "Database: Reconnecting...")
+        End If
+    End Sub
+
+    Private Sub OnIdleWarningTick(sender As Object, secondsRemaining As Integer)
+        If IsDisposed Then Return
+        stsConnection.Text = $"Inactivity lock in {secondsRemaining}s"
+        If _timeoutWarningOpen OrElse _idleMonitor Is Nothing Then Return
+
+        _timeoutWarningOpen = True
+        Dim lockedOut As Boolean = False
+        Try
+            Using dlg As New SessionTimeoutWarningForm(_idleMonitor)
+                dlg.UpdateCountdown(secondsRemaining)
+                lockedOut = (dlg.ShowDialog(Me) = DialogResult.Abort)
+            End Using
+        Finally
+            _timeoutWarningOpen = False
+            If Not IsDisposed Then
+                stsConnection.Text = If(_isOnline, "Database: Online", "Database: Reconnecting...")
+            End If
+        End Try
+
+        If lockedOut AndAlso Not IsDisposed Then
+            TriggerIdleLock()
+        End If
+    End Sub
+
+    Private Sub OnIdleWarningCancelled(sender As Object, e As EventArgs)
+        If IsDisposed Then Return
+        stsConnection.Text = If(_isOnline, "Database: Online", "Database: Reconnecting...")
+    End Sub
+
+    Private Sub OnSessionTimedOut(sender As Object, e As EventArgs)
+        If IsDisposed OrElse _timeoutWarningOpen OrElse _idleLockActive Then Return
+        TriggerIdleLock()
+    End Sub
+
+    Private Sub TriggerIdleLock()
+        If _idleLockActive OrElse IsDisposed Then Return
+        _idleLockActive = True
+        Try
+            PosShellHelper.CancelActiveControlRefresh(pnlContentHost)
+            Dim outcome As PosIdleLockOutcome = PosShellHelper.HandleIdleLock(Me, _username, _role, _idleMonitor, _unlockPrompt)
+            Select Case outcome
+                Case PosIdleLockOutcome.ResumeSameUser
+                    lblUserBadge.Text = $"{_username} ({_role})"
+                    stsConnection.Text = If(_isOnline, "Database: Online", "Database: Reconnecting...")
+                Case PosIdleLockOutcome.SwitchUser
+                    If _onExitReason IsNot Nothing Then _onExitReason.Invoke(PosShellExitReason.SwitchUser)
+                    Close()
+                Case PosIdleLockOutcome.SignOut
+                    If _onExitReason IsNot Nothing Then _onExitReason.Invoke(PosShellExitReason.SignOut)
+                    Close()
+                Case Else
+                    If _onExitReason IsNot Nothing Then _onExitReason.Invoke(PosShellExitReason.ExitApp)
+                    Close()
+            End Select
+        Finally
+            _idleLockActive = False
+        End Try
+    End Sub
+
+    Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
+        PosShellHelper.HostUserControl(pnlContentHost, New UserControl(), Nothing)
+        If _healthMonitor IsNot Nothing Then
+            RemoveHandler _healthMonitor.ConnectionStateChanged, AddressOf OnConnectionStateChanged
+        End If
+        If _idleMonitor IsNot Nothing Then
+            RemoveHandler _idleMonitor.WarningTick, AddressOf OnIdleWarningTick
+            RemoveHandler _idleMonitor.WarningCancelled, AddressOf OnIdleWarningCancelled
+            RemoveHandler _idleMonitor.SessionTimedOut, AddressOf OnSessionTimedOut
+        End If
+        MyBase.OnFormClosed(e)
+    End Sub
+End Class

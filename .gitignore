@@ -1,0 +1,40 @@
+## Visual Studio & .NET Build Artifacts
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+## Visual Studio Cache & Settings
+.vs/
+.vscode/
+
+## SQLite & Local Databases
+*.db
+*.db-wal
+*.db-shm
+
+## Test Results & Diagnostic Reports
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+*.coveragexml
+
+## Windows OS files
+[Tt]humbs.db
+ehthumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+
+## Ephemeral Pipeline Hand-Off Artifacts
+ACTION_ENVELOPE.xml
+
+## VISTA Live Credentials & UI Preview Captures
+**/appsettings.json
+**/appsettings.Production.json
+**/appsettings.Local.json
+artifacts/ui-previews/
+artifacts/qa-stage/
+artifacts/qa-reports/

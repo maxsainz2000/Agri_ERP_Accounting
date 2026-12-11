@@ -1,0 +1,161 @@
+Option Strict On
+Option Explicit On
+Option Compare Binary
+
+Imports System.Drawing
+Imports System.Windows.Forms
+Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
+Imports VISTA.Shared.UI
+
+Public Class LoginForm
+    Private ReadOnly _authService As AuthenticationService
+    Private ReadOnly _allowedRoles As UserRole()
+    Private _pendingRotationUsername As String = String.Empty
+    Private _pendingCurrentPassword As String = String.Empty
+
+    Public Sub New(appTitle As String, Optional authService As AuthenticationService = Nothing, Optional allowedRoles As UserRole() = Nothing)
+        InitializeComponent()
+        _authService = authService
+        _allowedRoles = allowedRoles
+        lblAppTitle.Text = If(String.IsNullOrWhiteSpace(appTitle), "VISTA Inventory", appTitle)
+        ApplyTheme()
+    End Sub
+
+#If DEBUG Then
+    Friend Sub ApplyPreviewState(state As String)
+        Select Case If(state, String.Empty).Trim().ToLowerInvariant()
+            Case "rotation"
+                txtUsername.Text = "inv_clerk"
+                txtPassword.Text = "••••••••"
+                txtUsername.Enabled = False
+                txtPassword.Enabled = False
+                pnlRotation.Visible = True
+                lblError.Visible = False
+                btnSignIn.Text = "Update Password & Sign In"
+                lblSubtitle.Text = "First-login password rotation required (>= 8 chars)."
+            Case "error"
+                txtUsername.Text = "inv_clerk"
+                txtPassword.Text = "••••"
+                txtUsername.Enabled = True
+                txtPassword.Enabled = True
+                pnlRotation.Visible = False
+                btnSignIn.Text = "Sign In"
+                lblSubtitle.Text = "Sign in with your assigned VISTA credentials."
+                ShowError("Invalid username or password. 4 attempt(s) remaining before lockout.")
+            Case Else
+                txtUsername.Text = "inv_clerk"
+                txtPassword.Text = String.Empty
+                txtUsername.Enabled = True
+                txtPassword.Enabled = True
+                pnlRotation.Visible = False
+                lblError.Visible = False
+                btnSignIn.Text = "Sign In"
+                lblSubtitle.Text = "Sign in with your assigned VISTA credentials."
+        End Select
+    End Sub
+#End If
+
+    Private Sub ApplyTheme()
+        BackColor = UiThemePalette.Bg
+        pnlCard.AccentColor = UiThemePalette.Primary
+        pnlCard.CardPaddingLogical = 20
+        tlpCard.BackColor = UiThemePalette.Surface
+        pnlRotation.BackColor = UiThemePalette.Surface
+        tlpButtons.BackColor = UiThemePalette.Surface
+
+        lblAppTitle.Font = UiThemePalette.TitleFont
+        lblAppTitle.ForeColor = UiThemePalette.Primary
+        lblSubtitle.Font = UiThemePalette.BodyFont
+        lblSubtitle.ForeColor = UiThemePalette.Muted
+        lblUsername.Font = UiThemePalette.HeaderFont
+        lblUsername.ForeColor = UiThemePalette.Text
+        lblPassword.Font = UiThemePalette.HeaderFont
+        lblPassword.ForeColor = UiThemePalette.Text
+        lblNewPassword.Font = UiThemePalette.HeaderFont
+        lblNewPassword.ForeColor = UiThemePalette.Text
+        lblConfirmPassword.Font = UiThemePalette.HeaderFont
+        lblConfirmPassword.ForeColor = UiThemePalette.Text
+        lblError.Font = UiThemePalette.BodyFont
+        lblError.ForeColor = UiThemePalette.DangerText
+
+        VistaControlStyling.StylePrimaryButton(btnSignIn, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnCancel, UiDensityProfile.ErpOperational)
+    End Sub
+
+    Private Async Sub btnSignIn_Click(sender As Object, e As EventArgs) Handles btnSignIn.Click
+        lblError.Visible = False
+        If _authService Is Nothing Then
+            DialogResult = DialogResult.Cancel
+            Close()
+            Return
+        End If
+
+        btnSignIn.Enabled = False
+        Try
+            If pnlRotation.Visible Then
+                If Not String.Equals(txtNewPassword.Text, txtConfirmPassword.Text, StringComparison.Ordinal) Then
+                    ShowError("New password and confirmation do not match.")
+                    Return
+                End If
+
+                Dim rotResult As AuthResult = Await _authService.ChangePasswordAsync(_pendingRotationUsername, _pendingCurrentPassword, txtNewPassword.Text)
+                If Not rotResult.Succeeded Then
+                    ShowError(rotResult.ErrorMessage)
+                    Return
+                End If
+
+                DialogResult = DialogResult.OK
+                Close()
+                Return
+            End If
+
+            Dim result As AuthResult = Await _authService.AuthenticateAsync(txtUsername.Text, txtPassword.Text, _allowedRoles)
+            If Not result.Succeeded Then
+                ShowError(result.ErrorMessage)
+                Return
+            End If
+
+            If _allowedRoles IsNot Nothing AndAlso _allowedRoles.Length > 0 AndAlso Not _allowedRoles.Contains(result.Role) Then
+                SessionContext.ClearSession()
+                ShowError($"Role '{result.Role}' is not permitted to sign into this application.")
+                Return
+            End If
+
+            If result.RequiresPasswordChange Then
+                _pendingRotationUsername = result.Username
+                _pendingCurrentPassword = txtPassword.Text
+                pnlRotation.Visible = True
+                txtUsername.Enabled = False
+                txtPassword.Enabled = False
+                btnSignIn.Text = "Update Password & Sign In"
+                lblSubtitle.Text = "First-login password rotation required (>= 8 chars)."
+                txtNewPassword.Focus()
+                Return
+            End If
+
+            DialogResult = DialogResult.OK
+            Close()
+        Finally
+            btnSignIn.Enabled = True
+        End Try
+    End Sub
+
+    Private Sub btnCancel_Click(sender As Object, e As EventArgs) Handles btnCancel.Click
+        SessionContext.ClearSession()
+        DialogResult = DialogResult.Cancel
+        Close()
+    End Sub
+
+    Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
+        If DialogResult <> DialogResult.OK Then
+            SessionContext.ClearSession()
+        End If
+        MyBase.OnFormClosed(e)
+    End Sub
+
+    Private Sub ShowError(message As String)
+        lblError.Text = message
+        lblError.Visible = True
+    End Sub
+End Class

@@ -1,0 +1,30 @@
+[mysqld]
+# Network & Multi-Terminal LAN Access
+bind-address = 0.0.0.0
+port = 3306
+max_connections = 300
+max_allowed_packet = 16M
+
+# InnoDB Memory, ACID Durability, Strict SQL & Deadlock Fast-Fail
+innodb_buffer_pool_size = 512M
+innodb_flush_log_at_trx_commit = 1
+innodb_lock_wait_timeout = 5
+transaction-isolation = READ-COMMITTED
+sql_mode = STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+
+# Timezone & UTF-8 Encoding Invariants
+default_time_zone = '+00:00'
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+
+# Optional Production Binary Logging & Off-Host PITR (uncomment in production; 10.4.32 & 11.4.x compatible)
+# server-id = 1
+# log_bin = mysql-bin
+# binlog_format = ROW
+# expire_logs_days = 7
+# log_bin_trust_function_creators = 1
+
+# LAN TLS Directives (uncomment after generating PEM certificates in C:/xampp/mysql/certs/)
+# ssl-ca = C:/xampp/mysql/certs/ca-cert.pem
+# ssl-cert = C:/xampp/mysql/certs/server-cert.pem
+# ssl-key = C:/xampp/mysql/certs/server-key.pem

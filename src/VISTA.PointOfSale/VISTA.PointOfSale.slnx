@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="VISTA.PointOfSale/VISTA.PointOfSale.vbproj" />
+  <Project Path="VISTA.PointOfSale.Tests/VISTA.PointOfSale.Tests.vbproj" />
+</Solution>

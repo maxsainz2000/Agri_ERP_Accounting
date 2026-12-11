@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="VISTA.Accounting/VISTA.Accounting.vbproj" />
+  <Project Path="VISTA.Accounting.Tests/VISTA.Accounting.Tests.vbproj" />
+</Solution>

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="VISTA.Procurement/VISTA.Procurement.vbproj" />
+  <Project Path="VISTA.Procurement.Tests/VISTA.Procurement.Tests.vbproj" />
+</Solution>
