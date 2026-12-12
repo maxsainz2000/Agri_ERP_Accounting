@@ -113,6 +113,145 @@ internal static class Uia
         return node;
     }
 
+    public static (List<string> Controls, bool Truncated) DumpCompactControls(
+        AutomationElement root,
+        int maxDepth,
+        string? match,
+        int maxItems)
+    {
+        var results = new List<string>();
+        bool truncated = false;
+
+        void Walk(AutomationElement el, int depth)
+        {
+            if (results.Count >= maxItems)
+            {
+                truncated = true;
+                return;
+            }
+
+            string id = string.Empty;
+            string name = string.Empty;
+            string typeName = string.Empty;
+            ControlType controlType = ControlType.Unknown;
+            string? value = null;
+            string? toggle = null;
+            bool? selected = null;
+            bool enabled = true;
+            bool offscreen = false;
+
+            try
+            {
+                id = el.AutomationId ?? string.Empty;
+                name = el.Name ?? string.Empty;
+                controlType = el.ControlType;
+                typeName = controlType.ToString();
+                value = SafeValue(el);
+                toggle = SafeToggle(el);
+                selected = SafeSelected(el);
+                enabled = el.IsEnabled;
+                offscreen = el.IsOffscreen;
+            }
+            catch
+            {
+                // Transient or virtualized element; skip emitting and continue.
+            }
+
+            bool isStructural = controlType is ControlType.Pane
+                or ControlType.Group
+                or ControlType.ScrollBar
+                or ControlType.Thumb
+                or ControlType.TitleBar
+                or ControlType.MenuBar
+                or ControlType.Header
+                or ControlType.HeaderItem;
+
+            bool hasContent = !string.IsNullOrEmpty(id)
+                || !string.IsNullOrEmpty(name)
+                || !string.IsNullOrEmpty(value);
+
+            if (hasContent && (!isStructural || !string.IsNullOrEmpty(id)))
+            {
+                bool isMatch = string.IsNullOrWhiteSpace(match)
+                    || id.Contains(match, StringComparison.OrdinalIgnoreCase)
+                    || name.Contains(match, StringComparison.OrdinalIgnoreCase)
+                    || typeName.Contains(match, StringComparison.OrdinalIgnoreCase)
+                    || (value is not null && value.Contains(match, StringComparison.OrdinalIgnoreCase));
+
+                if (isMatch)
+                {
+                    string cleanName = TruncateInline(name, 100);
+                    var parts = new List<string> { $"{id} | {typeName} | {cleanName}" };
+
+                    if (!string.IsNullOrEmpty(value) && !string.Equals(value, name, StringComparison.Ordinal))
+                    {
+                        parts.Add($"value=\"{TruncateInline(value, 100)}\"");
+                    }
+
+                    if (!enabled)
+                    {
+                        parts.Add("disabled");
+                    }
+
+                    if (offscreen)
+                    {
+                        parts.Add("offscreen");
+                    }
+
+                    if (toggle is not null)
+                    {
+                        parts.Add($"toggle={toggle}");
+                    }
+
+                    if (selected == true)
+                    {
+                        parts.Add("selected");
+                    }
+
+                    results.Add(string.Join(" | ", parts));
+                    if (results.Count >= maxItems)
+                    {
+                        truncated = true;
+                        return;
+                    }
+                }
+            }
+
+            if (maxDepth <= 0 || depth < maxDepth)
+            {
+                try
+                {
+                    foreach (AutomationElement child in el.FindAllChildren())
+                    {
+                        Walk(child, depth + 1);
+                        if (truncated)
+                        {
+                            return;
+                        }
+                    }
+                }
+                catch
+                {
+                    // A virtualized or transient child can disappear mid-walk; keep partial results.
+                }
+            }
+        }
+
+        Walk(root, 0);
+        return (results, truncated);
+    }
+
+    private static string TruncateInline(string text, int maxLen)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        string singleLine = text.Replace("\r", " ").Replace("\n", " ").Trim();
+        return singleLine.Length <= maxLen ? singleLine : singleLine[..(maxLen - 3)] + "...";
+    }
+
     public static void ClickElement(AutomationElement element, IntPtr hwnd, bool doubleClick, bool requireForeground)
     {
         Rectangle rect = SafeRect(element);

@@ -20,7 +20,8 @@ Output: `tools/vista-uia-cli/bin/Release/net10.0-windows/vista-uia-cli.exe`.
 launch <exe> [--arg <value>]... [--working-dir <dir>] [--title <text>] [--timeout <ms>]
 windows [--pid <pid> | --process <name>] [--all] [--wait --title <text>]
 wait-window --pid <pid> [--title <text>] [--timeout <ms>]
-tree [--pid | --window] [--id <automationId>] [--nth <n>] [--depth <n>] [--delay <ms>]
+controls [--pid | --window] [--id <automationId>] [--match <text>] [--depth <n>] [--max <n>] [--delay <ms>]
+tree [--pid | --window] [--id <automationId>] [--nth <n>] [--depth <n>] [--compact] [--delay <ms>]
 click-id <automationId> [--pid | --window] [--nth <n>] [--no-foreground-check]
 set-text <automationId> <text> [--pid | --window] [--nth <n>]
 dblclick-grid-row <automationId> [--row <n> | --match <text>] [--column <n>] [--pid | --window]
@@ -40,7 +41,7 @@ $cli = "tools\vista-uia-cli\bin\Release\net10.0-windows\vista-uia-cli.exe"
 # Launch and inspect.
 $pid = (& $cli launch "artifacts\qa-stage\VISTA.Inventory\VISTA.Inventory.exe" | ConvertFrom-Json).result.pid
 & $cli windows --pid $pid
-& $cli tree --pid $pid --depth 3
+& $cli controls --pid $pid --match "btn"
 
 # Fill a form and click without waiting for input idle.
 & $cli set-text txtUsername inv_clerk --pid $pid
@@ -65,6 +66,7 @@ $pid = (& $cli launch "artifacts\qa-stage\VISTA.Inventory\VISTA.Inventory.exe" |
 
 - **No input-idle wait.** Clicks use `SetCursorPos` + `SendInput` mouse down/up. `click-id` returns after mouse-up and never observes the app.
 - **Modal discovery by PID.** `windows` enumerates top-level windows (including owned popups and `#32770` dialogs) with HWND, title, class, bounds, owner, and `isForeground`.
+- **Compact control inspection (`controls`).** `controls` (or `tree --compact`) emits concise `id | type | name | state` lines and skips unnamed structural panes, avoiding large nested JSON dumps in QA subagent contexts.
 - **UIA targeting.** `set-text`, `select-item`, `tree`, and grid helpers use FlaUI `UIA3Automation` against the resolved window handle. WinForms `.Name` is the AutomationId.
 - **Grid double-click.** Tries `GridPattern`, then `DataGridView`, then `DataItem` rows; double-clicks the cell center with SendInput.
 - **Screenshots.** `PrintWindow(PW_RENDERFULLCONTENT)` cropped to the window, with a screen-crop fallback. Works on main windows and modals.

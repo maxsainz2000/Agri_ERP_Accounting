@@ -58,6 +58,11 @@ internal static class Commands
 
     public static object Tree(CliOptions options)
     {
+        if (options.Has("compact"))
+        {
+            return Controls(options);
+        }
+
         WindowInfo window = Windows.Resolve(options);
         using var automation = Uia.Create();
         AutomationElement root = Uia.WindowElement(automation, window.Handle);
@@ -73,6 +78,31 @@ internal static class Commands
         {
             window = DescribeWindow(window),
             tree = Uia.DumpTree(start, 0, depth),
+        };
+    }
+
+    public static object Controls(CliOptions options)
+    {
+        WindowInfo window = Windows.Resolve(options);
+        using var automation = Uia.Create();
+        AutomationElement root = Uia.WindowElement(automation, window.Handle);
+        AutomationElement start = root;
+        string? id = options.Get("id");
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            start = Uia.FindById(root, id, options.GetInt("nth", 0));
+        }
+
+        int depth = options.GetInt("depth", 8);
+        string? match = options.Get("match");
+        int max = options.GetInt("max", 120);
+        (List<string> controls, bool truncated) = Uia.DumpCompactControls(start, depth, match, max);
+        return new
+        {
+            window = DescribeWindow(window),
+            count = controls.Count,
+            truncated,
+            controls,
         };
     }
 

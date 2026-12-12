@@ -31,4 +31,4 @@ Run from the repository root before signaling completion:
 - **Design Spec Sitemap:** [`docs/designs/SITEMAP.md`](docs/designs/SITEMAP.md)
 - **WinForms Design System Skill (mandatory for UI edits):** [`.agents/skills/vista-winforms-design/SKILL.md`](.agents/skills/vista-winforms-design/SKILL.md)
 - **Adversarial Desktop QA Skill:** [`.agents/skills/vista-adversarial-qa/SKILL.md`](.agents/skills/vista-adversarial-qa/SKILL.md)
-- **ZCode Standalone QA Adapter:** [`.agents/skills/vista-adversarial-qa/references/adapters/zcode_standalone.md`](.agents/skills/vista-adversarial-qa/references/adapters/zcode_standalone.md)
+- **ZCode QA Adapter (Primary — FlaUI CLI, Computer Use OFF):** [`.agents/skills/vista-adversarial-qa/references/adapters/flaui_cli.md`](.agents/skills/vista-adversarial-qa/references/adapters/flaui_cli.md)

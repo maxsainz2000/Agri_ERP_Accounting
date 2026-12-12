@@ -42,14 +42,17 @@ Defect & summary schema: [`references/defect_report_template.md`](references/def
    - Test strictly against dummy `vista_test` data (`Vista2026!`). Never expose personal passwords, tokens, or `vista_test_*` DB credentials in screenshots, `defect-report.md`, `sql-audits/`, or `run-manifest.json`.
 6. **Defect Triage Routing:**
    - Classify every finding using [`defect_report_template.md`](references/defect_report_template.md): `BLOCKER|MAJOR|MINOR|NIT` mapped to `Tier-1 Code Defect | Tier-2 Spec Inaccuracy | Tier-3 Non-Contract Noise` per [`GEMINI.md`](../../../GEMINI.md).
+7. **Per-Charter Fresh Subagent Isolation (Context-Window Hygiene):**
+   - Multi-charter runs (`00`–`06`) must use a thin parent orchestrator that dispatches **one fresh subagent per charter sequentially** (one staged EXE at a time).
+   - Each subagent returns only a concise `<= 15`-line verdict and writes its phase `defect-report.md`, keeping UIA outputs and screenshots isolated from subsequent charters.
 
 ---
 
 ## 3. Runner Adapters
 
 - **Antigravity (`cua-driver` MCP + Fresh Read-Only Subagent):** [`references/adapters/antigravity_cua.md`](references/adapters/antigravity_cua.md)
-- **Standalone ZCode (Computer Use, Antigravity Closed):** [`references/adapters/zcode_standalone.md`](references/adapters/zcode_standalone.md)
-- **ZCode FlaUI.UIA3 CLI Bridge (Modal-Safe Fallback):** [`references/adapters/flaui_cli.md`](references/adapters/flaui_cli.md) — use when a click opens a synchronous modal and Computer Use deadlocks on the post-click settle.
+- **ZCode Primary (`FlaUI.UIA3` CLI + Fresh Subagent Per Charter, Computer Use OFF):** [`references/adapters/flaui_cli.md`](references/adapters/flaui_cli.md) — default ZCode adapter; avoids modal post-click settle deadlocks and context bloat.
+- **ZCode Legacy (Computer Use — Superseded on Windows WinForms):** [`references/adapters/zcode_standalone.md`](references/adapters/zcode_standalone.md) — superseded due to synchronous `ShowDialog()`/`MessageBox` broker hangs and main-agent-only restriction.
 
 ---
 

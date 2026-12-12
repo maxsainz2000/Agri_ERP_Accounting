@@ -1,6 +1,8 @@
-# Standalone ZCode Computer Use Runner Adapter
+# Standalone ZCode Computer Use Runner Adapter (Superseded on Windows WinForms)
 
-Use this adapter for an **optional second-model QA pass** (GLM) after closing Antigravity so the `5.9 GB` usable RAM (`~1.1 GB` free) host does not run two Electron IDEs concurrently.
+> **Superseded:** On Windows WinForms, ZCode's Computer Use plugin deadlocks on synchronous `ShowDialog()` / Win32 `#32770` `MessageBox` modals and restricts execution to the main agent only. Use [`flaui_cli.md`](flaui_cli.md) with ZCode's Computer Use plugin turned **Off** for all VISTA adversarial QA runs.
+
+Use this adapter only if explicitly testing ZCode's native Computer Use plugin after closing Antigravity so the `5.9 GB` usable RAM (`~1.1 GB` free) host does not run two Electron IDEs concurrently.
 
 ---
 

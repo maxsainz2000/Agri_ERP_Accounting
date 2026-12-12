@@ -1,8 +1,8 @@
-# FlaUI.UIA3 CLI Bridge Runner Adapter (ZCode Modal-Safe)
+# FlaUI.UIA3 CLI Bridge Runner Adapter (ZCode Primary, Modal-Safe)
 
-Use this adapter when **ZCode Computer Use deadlocks on a synchronous modal**. The bridge lives at `tools/vista-uia-cli/` and is a standalone `.NET 10` `FlaUI.UIA3` console app. It is outside `src/`, so it is invisible to `scripts/verify_shared_primitives.ps1` and `scripts/build_all.ps1`.
+Use this as the **primary ZCode adapter** for VISTA WinForms QA. The bridge lives at `tools/vista-uia-cli/` and is a standalone `.NET 10` `FlaUI.UIA3` console app. It is outside `src/`, so it is invisible to `scripts/verify_shared_primitives.ps1` and `scripts/build_all.ps1`.
 
-The charters remain driver-agnostic: this adapter only maps their abstract verbs (`launch`, `tree`, `click-id`, `set-text`, `dblclick-grid-row`, `screenshot`, `close`) to the bridge.
+The charters remain driver-agnostic: this adapter only maps their abstract verbs (`launch`, `controls`, `tree`, `click-id`, `set-text`, `dblclick-grid-row`, `screenshot`, `close`) to the bridge.
 
 ---
 
@@ -18,6 +18,22 @@ The bridge avoids the problem by design:
 - Clicks use `SendInput` (`SetCursorPos` + mouse down/up) and **return immediately** — no `WaitForInputIdle`, no post-click UIA observation, no `InvokePattern`.
 - Modals are discovered with `EnumWindows` by PID and attached to by `HWND`/title, covering both WinForms `Form.ShowDialog()` dialogs and Win32 `#32770` dialogs (`MessageBox`, `Save Print Output As`).
 - Screenshots use `PrintWindow(PW_RENDERFULLCONTENT)` with a screen-crop fallback, on either the main window or a modal.
+
+---
+
+## ZCode Host Setup & Thin-Orchestrator Subagent Architecture
+
+1. **Disable ZCode Computer Use plugin (`Settings → Computer Use / Plugins → Off`, then restart ZCode):**
+   - Eliminates the deadlocking Computer Use broker, saves host RAM and system-prompt tokens, and removes the "main-agent only" restriction so ZCode can run per-charter fresh subagents.
+2. **Thin Main-Agent Orchestrator (Multi-Charter Runs):**
+   - Creates `artifacts/qa-reports/<YYYYMMDD-HHmmss>_<sha>/`.
+   - Dispatches **one fresh subagent per charter sequentially** (`00` → `06`) so only one staged `VISTA.*.exe` runs at a time and each charter starts with a clean `0`-token context.
+   - Never runs `vista-uia-cli` directly in the main thread during multi-charter runs; verifies `git status --short` is clean after each subagent returns, and writes the consolidated `SUMMARY.md` and `run-manifest.json` at the end.
+3. **Per-Charter Subagent Contract:**
+   - Runs one charter end-to-end: `stage_qa.ps1` → `printer_ctl.ps1` (if POS) → `vista-uia-cli` + `qa_probe.ps1 -Mode inject` → `qa_probe.ps1 -Mode audit` → `defect-report.md` → `qa_probe.ps1 -Mode teardown` → `git status --short` check.
+   - Returns only a concise `<= 15`-line verdict (status, finding counts, artifact paths, `git status` clean) so its UIA/screenshot context is discarded.
+4. **Low-Token Inspection Rule:**
+   - Always use `vista-uia-cli controls [--match <text>]` or `vista-uia-cli tree --id <automationId>` — never dump full unfiltered `vista-uia-cli tree` JSON to stdout.
 
 ---
 
@@ -51,7 +67,8 @@ All commands emit JSON (`{ "ok": true|false, "command": ..., "result": ... }`). 
 | `launch <exe>` | Start a staged EXE; waits for the first visible window, never for input idle. |
 | `windows --pid <pid>` | Enumerate top-level windows with HWND, title, class, bounds, `isForeground`, owner. |
 | `wait-window --pid <pid> --title <text>` | Poll for a modal/main window after a click. |
-| `tree [--id <automationId>] [--depth <n>]` | Dump the UIA tree as JSON (`--depth 0` = unlimited). |
+| `controls [--id <automationId>] [--match <text>] [--depth <n>] [--max <n>]` | Compact 1-line-per-control list (`id | type | name | state`), skipping unnamed panes. Default low-token inspection command. |
+| `tree [--id <automationId>] [--depth <n>] [--compact]` | Dump the UIA tree as JSON (`--depth 0` = unlimited; `--compact` aliases `controls`). |
 | `click-id <automationId>` | SendInput click at the element center; returns immediately. |
 | `set-text <automationId> <text>` | Set via UIA `ValuePattern`; fallback focus + `Ctrl+A` + Unicode typing. |
 | `dblclick-grid-row <automationId> --match <text>` | Double-click a grid row by text (or `--row <n>`, 0-based). |

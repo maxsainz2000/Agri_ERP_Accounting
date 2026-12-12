@@ -34,6 +34,7 @@ internal static class Program
             object result = options.Command.ToLowerInvariant() switch
             {
                 "launch" => Commands.Launch(options),
+                "controls" => Commands.Controls(options),
                 "tree" => Commands.Tree(options),
                 "click-id" => Commands.ClickId(options),
                 "set-text" => Commands.SetText(options),
@@ -103,9 +104,14 @@ Commands:
   wait-window --pid <pid> [--title <text>] [--timeout <ms>]
       Poll for a top-level window, typically a modal just opened by a click.
 
+  controls [--pid <pid> | --window <title-or-hwnd>] [--id <automationId>] [--nth <n>]
+           [--match <text>] [--depth <n>] [--max <n>] [--delay <ms>]
+      Emit a compact 1-line-per-control list (id | type | name | state), skipping
+      unnamed structural panes. Default low-token inspection command (depth 8, max 120).
+
   tree [--pid <pid> | --window <title-or-hwnd>] [--id <automationId>] [--nth <n>]
-       [--depth <n>] [--delay <ms>]
-      Dump the UIA tree as JSON. depth 0 = unlimited; default 6.
+       [--depth <n>] [--compact] [--delay <ms>]
+      Dump the UIA tree as JSON. depth 0 = unlimited; default 6. --compact aliases controls.
 
   click-id <automationId> [--pid <pid> | --window <title-or-hwnd>] [--nth <n>]
            [--no-foreground-check] [--delay <ms>]
