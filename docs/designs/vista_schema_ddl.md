@@ -961,7 +961,7 @@ Decorate all four `*DbContractTests` classes with `<Trait("Category", "CUJ")>` s
     *   Run `scripts/test_all.ps1 -IncludeCuj` against `vista_test` (`VISTA.Procurement.Tests -> VISTA.Accounting.Tests -> VISTA.Inventory.Tests -> VISTA.PointOfSale.Tests`) and confirm `100%` pass (`0` skipped assertions) across all 4 `.Tests` assemblies covering the Item 9 contracts.
 *   **Workspace & Hygiene Gate:**
     *   Run [`scripts/build_all.ps1`](../../scripts/build_all.ps1) and [`scripts/test_all.ps1`](../../scripts/test_all.ps1) (`100%` pass, `0` skipped assertions).
-    *   Verify `GEMINI.md <= 24,000` bytes (sole root `.md`), confirm [`db/05_grants.sql`](../../db/05_grants.sql) retains only `__VISTA_*_USER__` / `__VISTA_*_PWD__` placeholders, verify [`db/05_grants.sql`](../../db/05_grants.sql) and `§2`–`§6` counts match [`vista_4app_architecture.md`](vista_4app_architecture.md) and `vista_schema_ddl.md` is registered in [`SITEMAP.md`](SITEMAP.md), and confirm a clean working tree (`git status --short` returns empty).
+    *   Verify [`GEMINI.md`](../../GEMINI.md) and [`AGENTS.md`](../../AGENTS.md) (each `<= 24,000` bytes, only root `.md` files), confirm [`db/05_grants.sql`](../../db/05_grants.sql) retains only `__VISTA_*_USER__` / `__VISTA_*_PWD__` placeholders, verify [`db/05_grants.sql`](../../db/05_grants.sql) and `§2`–`§6` counts match [`vista_4app_architecture.md`](vista_4app_architecture.md) and `vista_schema_ddl.md` is registered in [`SITEMAP.md`](SITEMAP.md), and confirm a clean working tree (`git status --short` returns empty).
 
 --------------------------------------------------------------------------------
 

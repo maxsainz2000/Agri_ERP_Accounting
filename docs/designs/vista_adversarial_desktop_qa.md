@@ -32,7 +32,7 @@ External IT evaluators will operate the four compiled VISTA desktop applications
 *   **G3 — Module-by-Module Then Cross-Module Adversarial Coverage:** Test all 4 modules individually first (`Auth/RBAC`, `VISTA.Procurement`, `VISTA.Inventory`, `VISTA.PointOfSale`, `VISTA.Accounting`) using minimal audited SQL fixtures (`scripts/qa/fixtures/`) for independent post-fix re-runs, then run a clean-seed ([db/04_seed.sql](../../db/04_seed.sql)) sequential 4-app cross-module synergy relay (`Procurement -> Inventory -> POS -> Accounting`).
 *   **G4 — Cover All Four Evaluator Attack Categories:** Verify (1) UI crashes, invalid/boundary inputs, re-entrancy, and modal cancel/reopen behavior; (2) RBAC, `Owner` read-only shells, forced password rotation, 5-strike lockout, and unrotated Manager override denial; (3) bit-exact UI-displayed vs. MariaDB financial/FIFO/VAT/BIR SHA-256 chain parity via deterministic read-only SQL audits (`vista_test_acc`); and (4) out-of-band SQL optimistic `RowVersion` conflicts (both modal `ConcurrencyConflictForm` and POS inline `lblNoticeBanner`) plus pessimistic `SELECT ... FOR UPDATE` lock contention.
 *   **G5 — Safe Desktop, Printer & Memory Discipline:** Enforce a strict 1-VISTA-executable-at-a-time sequential lifecycle, `dotnet build-server shutdown` after staging, PID/HWND foreground verification, Windows Event Viewer crash log capture (`.NET Runtime` Event ID 1026 / `Application Error` Event ID 1000), and a hybrid POS printer workflow (`VISTA-QA-Null` on `NUL:` for general runs + 1 explicit `Microsoft Print to PDF` Cancel -> `ReceiptPreviewDialog` fallback check, always restoring `EPSON L3110 Series` on teardown).
-*   **G6 — Actionable Triage Artifacts & Portable Runner Design:** Emit structured defect reports, failure screenshots, SQL audit dumps, and crash logs into gitignored `artifacts/qa-reports/<run-id>/` mapped directly to [GEMINI.md](../../GEMINI.md) §2.5 tiers (`Tier-1`/`Tier-2`/`Tier-3`) and QA severities (`BLOCKER`/`MAJOR`/`MINOR`/`NIT`, extending [visual_critic_rubric.md](../../.agents/skills/vista-winforms-design/references/visual_critic_rubric.md)'s `BLOCKER`/`MAJOR`/`NIT` with `MINOR` for functional QA). Keep PowerShell scripts (`scripts/qa/`) and `.agents/skills/vista-adversarial-qa/` charters runner-agnostic (with zero root `AGENTS.md`) so the user can optionally close Antigravity and run standalone ZCode second-model passes.
+*   **G6 — Actionable Triage Artifacts & Portable Runner Design:** Emit structured defect reports, failure screenshots, SQL audit dumps, and crash logs into gitignored `artifacts/qa-reports/<run-id>/` mapped directly to [GEMINI.md](../../GEMINI.md) §2.5 tiers (`Tier-1`/`Tier-2`/`Tier-3`) and QA severities (`BLOCKER`/`MAJOR`/`MINOR`/`NIT`, extending [visual_critic_rubric.md](../../.agents/skills/vista-winforms-design/references/visual_critic_rubric.md)'s `BLOCKER`/`MAJOR`/`NIT` with `MINOR` for functional QA). Keep PowerShell scripts (`scripts/qa/`) and `.agents/skills/vista-adversarial-qa/` charters runner-agnostic (supported by root [AGENTS.md](../../AGENTS.md) auto-discovery) so the user can optionally close Antigravity and run standalone ZCode second-model passes.
 
 ## Non-Goals
 
@@ -212,7 +212,7 @@ To ensure both Antigravity (`cua-driver`) and standalone ZCode (with Antigravity
         sql-audits/<scope>[_<label>]_audit.json
         exports/<exported-csv-or-pdf>
     ```
-*   **Repository Gate Parity:** Update `.gitignore` to ignore `artifacts/qa-stage/` and `artifacts/qa-reports/`, generalize [scripts/verify_docs_links.ps1](../../scripts/verify_docs_links.ps1) to scan `.agents/skills/` recursively (instead of only `vista-winforms-design`), and add one discovery pointer in [docs/README.md](../README.md) (zero root `AGENTS.md`, preserving [GEMINI.md](../../GEMINI.md) as the sole root `.md` file).
+*   **Repository Gate Parity:** Update `.gitignore` to ignore `artifacts/qa-stage/` and `artifacts/qa-reports/`, generalize [scripts/verify_docs_links.ps1](../../scripts/verify_docs_links.ps1) to scan `.agents/skills/` recursively (instead of only `vista-winforms-design`), and add one discovery pointer in [docs/README.md](../README.md) (paired with root [AGENTS.md](../../AGENTS.md) and `.zcode/` in `.gitignore`, permitting only [GEMINI.md](../../GEMINI.md) and [AGENTS.md](../../AGENTS.md) as root markdown files).
 
 ## Alternatives Considered
 
@@ -237,8 +237,8 @@ To ensure both Antigravity (`cua-driver`) and standalone ZCode (with Antigravity
 ### Alternative D: Root `AGENTS.md` File for ZCode Workspace Discovery
 
 *   **Pros**: Matches ZCode's default root instruction file convention without extra navigation.
-*   **Cons**: Immediately fails [scripts/verify_docs_links.ps1](../../scripts/verify_docs_links.ps1), which enforces [GEMINI.md](../../GEMINI.md) as the sole root markdown file (`<= 24,000` bytes).
-*   **Reason for Rejection**: Rejected by author: breaks repository governance Gate 5. Replaced by `.agents/skills/vista-adversarial-qa/` (natively discovered by both Antigravity and ZCode) plus one discovery link in [docs/README.md](../README.md).
+*   **Cons**: Initially failed [scripts/verify_docs_links.ps1](../../scripts/verify_docs_links.ps1) when Gate 5 enforced [GEMINI.md](../../GEMINI.md) as the sole root markdown file (`<= 24,000` bytes).
+*   **Reason for Rejection**: Initially rejected to preserve the single-root-markdown Gate 5 rule, and replaced by `.agents/skills/vista-adversarial-qa/` plus a discovery link in [docs/README.md](../README.md). Later adopted via commit `7f27282` by adding a concise root [AGENTS.md](../../AGENTS.md) forwarding to [GEMINI.md](../../GEMINI.md) and updating [scripts/verify_docs_links.ps1](../../scripts/verify_docs_links.ps1) to permit only [GEMINI.md](../../GEMINI.md) and [AGENTS.md](../../AGENTS.md) in the root (each `<= 24,000` bytes).
 
 ### Alternative E: Custom Second Local MCP Server for `vista_test` SQL Audits & Perturbations
 
@@ -320,7 +320,7 @@ All changes stay strictly outside production application code (`src/` and `share
 #### 3. [docs/README.md](../README.md) (Modify)
 
 *   **Type / Scope**: Master Documentation Portal
-*   **Rationale & Proposed Changes**: Register the finalized QA harness design document ([vista_adversarial_desktop_qa.md](vista_adversarial_desktop_qa.md)) in the active specification table and add one discovery link to `.agents/skills/vista-adversarial-qa/SKILL.md` so both Antigravity and standalone ZCode sessions can locate the QA harness without creating a root `AGENTS.md`.
+*   **Rationale & Proposed Changes**: Register the finalized QA harness design document ([vista_adversarial_desktop_qa.md](vista_adversarial_desktop_qa.md)) in the active specification table and add one discovery link to `.agents/skills/vista-adversarial-qa/SKILL.md` so both Antigravity and standalone ZCode sessions can locate the QA harness alongside root [AGENTS.md](../../AGENTS.md) auto-discovery.
 
 #### 4. [SITEMAP.md](SITEMAP.md) (Modify)
 
@@ -403,7 +403,7 @@ All changes stay strictly outside production application code (`src/` and `share
     *   `powershell -File scripts/verify_shared_primitives.ps1` — must pass with `0` drift across `shared-primitives/`, `.slnx`, `.vbproj`, and `src/`.
     *   `powershell -File scripts/build_all.ps1` — all 4 solutions compile cleanly in `Release` with `0` errors and `0` warnings.
     *   `powershell -File scripts/test_all.ps1` (and `-IncludeCuj` against `vista_test`) — `100%` passing tests, `0` failed, `0` skipped, coverage thresholds intact.
-    *   `powershell -File scripts/verify_docs_links.ps1` — generalized recursive `.agents/skills/` scan passes with `0` broken links/anchors, `0` bare existing repo paths in `docs/designs/vista_*.md`, complete [SITEMAP.md](SITEMAP.md), and [GEMINI.md](../../GEMINI.md) as sole root `.md`.
+    *   `powershell -File scripts/verify_docs_links.ps1` — generalized recursive `.agents/skills/` scan passes with `0` broken links/anchors, `0` bare existing repo paths in `docs/designs/vista_*.md`, complete [SITEMAP.md](SITEMAP.md), and only [GEMINI.md](../../GEMINI.md) and [AGENTS.md](../../AGENTS.md) as root markdown files (each `<= 24,000` bytes).
 *   **Harness Unit / Dry-Run Safety Checks:**
     *   Run `scripts/qa/stage_qa.ps1 -Build -Fixture clean -SkipPasswordRotation` and verify: `artifacts/qa-stage/` contains all 4 `Release` apps, zero inherited `appsettings*.json` files remain, every generated `appsettings.json` points exclusively to `vista_test` (`MaximumPoolSize=5`, POS has `TerminalId: "POS-01"`), `VBCSCompiler.exe` is shut down, and `git status --porcelain` is clean.
     *   Run [scripts/qa/stage_qa.ps1](../../scripts/qa/stage_qa.ps1) across every fixture (`inv_ready`, `pos_ready_nonvat`, `pos_ready_vat`, `acc_ready`) followed by `scripts/qa/qa_probe.ps1 -Mode audit`, confirming `vista_test_acc` produces valid JSON/Markdown parity reports with zero errors and zero leaked passwords.

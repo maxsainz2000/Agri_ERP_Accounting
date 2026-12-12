@@ -750,7 +750,7 @@ Forms, controls, and dialogs maintain `.vb`/`.Designer.vb`/`.resx` triads under 
     *   With [`db/my.vista.cnf`](../../db/my.vista.cnf) applied (`vista_schema_ddl.md` §7), run unmodified `scripts/test_all.ps1 -IncludeCuj` (`scripts/provision_db.ps1 -Database vista_test -Recreate` followed by sequential execution ending on `VISTA.PointOfSale`): must exit `0` with zero skipped assertions across `PosDbContractTests` and `PosCujTests`.
     *   Run [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1) across all `38` `VISTA.PointOfSale` `Strict` targets: must exit `0` with `0` violations in `artifacts/ui-previews/audit-report.json` and pass Layer-2 Blind Visual Critic review.
 *   **Workspace & Documentation Parity Gate:**
-    *   Confirm [`SITEMAP.md`](SITEMAP.md), [`docs/README.md`](../README.md), [`vista_4app_architecture.md`](vista_4app_architecture.md), and [`docs/designs/vista_pos.md`](vista_pos.md) match implemented status and test metrics, verify [`GEMINI.md`](../../GEMINI.md) (`<= 24,000` bytes) remains the sole root markdown file, and confirm a clean working tree (`git status --short`).
+    *   Confirm [`SITEMAP.md`](SITEMAP.md), [`docs/README.md`](../README.md), [`vista_4app_architecture.md`](vista_4app_architecture.md), and [`docs/designs/vista_pos.md`](vista_pos.md) match implemented status and test metrics, verify [`GEMINI.md`](../../GEMINI.md) and [`AGENTS.md`](../../AGENTS.md) (each `<= 24,000` bytes) remain the only root markdown files, and confirm a clean working tree (`git status --short`).
 
 ---
 

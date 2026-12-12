@@ -704,7 +704,7 @@ Every `DataGridView` (`RowHeadersVisible = False`) targets zero horizontal scrol
     *   Provision `vista_test` (`vista_schema_ddl.md` `§7–§8`) and execute `scripts/test_all.ps1 -IncludeCuj` (`vista_schema_ddl.md` Items `8–9`, unmodified) to verify `100%` pass across `ProcurementDbContractTests` and `ProcurementCujTests` with a clean post-run baseline.
     *   Run [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1) (`Exit 0`) under `AuditProfile = 'Strict'` across all `37` `VISTA.Procurement` captures (`1280x720`, `1920x1080`, natural modals, and `empty`/`error` states), and pass Layer-2 Blind Visual Critic review (`0 BLOCKER, 0 MAJOR`).
 *   **Workspace & Documentation Parity Gate:**
-    *   Verify [`SITEMAP.md`](SITEMAP.md) index fields, [`docs/README.md`](../README.md) active index, [`vista_4app_architecture.md`](vista_4app_architecture.md) `## Overview` status (`Draft` pre-implementation -> `Implemented` alongside `vista_procurement.md` `L4` upon Phase 3 completion), [`GEMINI.md`](../../GEMINI.md) (`<= 24,000` bytes, sole root `.md`), and an empty `git status --short`.
+    *   Verify [`SITEMAP.md`](SITEMAP.md) index fields, [`docs/README.md`](../README.md) active index, [`vista_4app_architecture.md`](vista_4app_architecture.md) `## Overview` status (`Draft` pre-implementation -> `Implemented` alongside `vista_procurement.md` `L4` upon Phase 3 completion), [`GEMINI.md`](../../GEMINI.md) and [`AGENTS.md`](../../AGENTS.md) (each `<= 24,000` bytes, only root `.md` files), and an empty `git status --short`.
 
 --------------------------------------------------------------------------------
 
