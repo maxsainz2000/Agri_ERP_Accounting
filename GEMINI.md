@@ -52,8 +52,8 @@ Before signaling completion or ending any session, the following automated gates
 4. **Automated UI Previews (`scripts/preview_ui.ps1`)**:
    - Any modification or addition to UI controls, layouts, forms, or themes must execute `scripts/preview_ui.ps1` (`VistaLayoutAuditor` batch capture -> `artifacts/ui-previews/audit-report.json`, gitignored) and pass the scoped Layer-2 Visual Critic per Document 7.
 5. **Documentation Links & Workspace Hygiene (`scripts/verify_docs_links.ps1`)**:
-   - Verifies zero broken relative links or local `#anchor` targets across `GEMINI.md`, `docs/README.md`, `docs/designs/SITEMAP.md`, and `docs/designs/vista_*.md`.
-   - Enforces clickable relative markdown links for every concrete repo file reference (`src/`, `db/`, `scripts/`, `shared-primitives/`, `docs/`, `GEMINI.md`) outside fenced code blocks in `docs/designs/vista_*.md`, zero links into `docs/archive/`, full `SITEMAP.md` registration, and `GEMINI.md` as the sole root markdown file (`<= 24,000` bytes).
+   - Verifies zero broken relative links or local `#anchor` targets across `GEMINI.md`, `AGENTS.md`, `docs/README.md`, `docs/designs/SITEMAP.md`, and `docs/designs/vista_*.md`.
+   - Enforces clickable relative markdown links for every concrete repo file reference (`src/`, `db/`, `scripts/`, `shared-primitives/`, `docs/`, `GEMINI.md`) outside fenced code blocks in `docs/designs/vista_*.md`, zero links into `docs/archive/`, full `SITEMAP.md` registration, and only `GEMINI.md` and `AGENTS.md` as root markdown files (each `<= 24,000` bytes).
 
 ### 2.2 Mandatory Atomic Git Commit Protocol
 1. **Zero Uncommitted Work Invariant**: Never conclude a turn or report a task complete while leaving uncommitted source code, tests, or documentation in the working tree.
@@ -61,7 +61,7 @@ Before signaling completion or ending any session, the following automated gates
 3. **Local Commit Safety**: Commits are created locally. Remote pushes (`git push`) require explicit user instruction.
 
 ### 2.3 Workspace Boundary Rules & File Hygiene
-1. **Output Destination Rule**: Never write new markdown documents, reports, or drafts to the workspace root directory (`GEMINI.md` only). Direct temporary scratch files to conversation artifact directories, system specs to `docs/designs/`, and active execution plans to `docs/plans/`.
+1. **Output Destination Rule**: Never write new markdown documents, reports, or drafts to the workspace root directory (`GEMINI.md` and `AGENTS.md` only). Direct temporary scratch files to conversation artifact directories, system specs to `docs/designs/`, and active execution plans to `docs/plans/`.
 2. **Plan Archival Definition of Done**: Completed execution plans in `docs/plans/` must be moved to `docs/archive/plans/YYYY-MM-DD_<name>/`.
 3. **Zero Archive Ingestion**: Never ingest or parse files inside `docs/archive/` during active development.
 

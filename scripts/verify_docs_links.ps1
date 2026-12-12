@@ -6,15 +6,19 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $failures = [System.Collections.Generic.List[string]]::new()
 
-# 1. Root workspace hygiene: GEMINI.md must be the sole .md in repo root and <= 24,000 bytes
-$rootMdFiles = @(Get-ChildItem -Path $repoRoot -Filter '*.md' -File)
-if ($rootMdFiles.Count -ne 1 -or $rootMdFiles[0].Name -ne 'GEMINI.md') {
+# 1. Root workspace hygiene: only GEMINI.md (required) and AGENTS.md (optional) allowed in repo root, each <= 24,000 bytes
+$allowedRootMd = @('GEMINI.md', 'AGENTS.md')
+$rootMdFiles = @(Get-ChildItem -Path $repoRoot -Filter '*.md' -File | Sort-Object Name)
+$disallowedRootMd = @($rootMdFiles | Where-Object { $allowedRootMd -notcontains $_.Name })
+$hasGemini = @($rootMdFiles | Where-Object { $_.Name -eq 'GEMINI.md' }).Count -eq 1
+if (-not $hasGemini -or $disallowedRootMd.Count -gt 0) {
     $names = ($rootMdFiles | ForEach-Object { $_.Name }) -join ', '
-    $failures.Add("Root workspace must contain only GEMINI.md (found: [$names]).")
+    $failures.Add("Root workspace may contain only GEMINI.md and AGENTS.md (found: [$names]).")
 } else {
-    $geminiBytes = $rootMdFiles[0].Length
-    if ($geminiBytes -gt 24000) {
-        $failures.Add("GEMINI.md exceeds 24,000-byte limit ($geminiBytes bytes).")
+    foreach ($rootDoc in $rootMdFiles) {
+        if ($rootDoc.Length -gt 24000) {
+            $failures.Add("$($rootDoc.Name) exceeds 24,000-byte limit ($($rootDoc.Length) bytes).")
+        }
     }
 }
 
@@ -74,9 +78,11 @@ function Get-GfmHeadingSlugs([string]$filePath) {
     return $set
 }
 
-# 3. Link & anchor validation across GEMINI.md, docs/README.md, docs/designs/SITEMAP.md, docs/designs/vista_*.md, and .agents/skills/
+# 3. Link & anchor validation across GEMINI.md, AGENTS.md (if present), docs/README.md, docs/designs/SITEMAP.md, docs/designs/vista_*.md, and .agents/skills/
 $docsToCheck = [System.Collections.Generic.List[System.IO.FileInfo]]::new()
 $docsToCheck.Add((Get-Item (Join-Path $repoRoot 'GEMINI.md')))
+$agentsMdPath = Join-Path $repoRoot 'AGENTS.md'
+if (Test-Path $agentsMdPath) { $docsToCheck.Add((Get-Item $agentsMdPath)) }
 $docsToCheck.Add((Get-Item (Join-Path $repoRoot 'docs\README.md')))
 if (Test-Path $sitemapPath) { $docsToCheck.Add((Get-Item $sitemapPath)) }
 foreach ($d in $designDocs) { $docsToCheck.Add($d) }
@@ -176,6 +182,6 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-$geminiSize = (Get-Item (Join-Path $repoRoot 'GEMINI.md')).Length
-Write-Output "PASS: verify_docs_links.ps1 — $totalLinksChecked links verified across $($docsToCheck.Count) docs, 0 broken links/anchors, 0 bare file paths, SITEMAP complete, GEMINI.md ($geminiSize bytes) sole root markdown."
+$rootSummary = ($rootMdFiles | ForEach-Object { "$($_.Name) ($($_.Length) bytes)" }) -join ', '
+Write-Output "PASS: verify_docs_links.ps1 — $totalLinksChecked links verified across $($docsToCheck.Count) docs, 0 broken links/anchors, 0 bare file paths, SITEMAP complete, root markdowns: $rootSummary."
 exit 0

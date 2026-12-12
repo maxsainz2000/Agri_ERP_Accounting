@@ -49,6 +49,6 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 ---
 
 ### Strict Boundary Invariants
-1. **Output Destination Rule:** Never write new markdown documents, reports, or drafts to the workspace root directory. `GEMINI.md` is the sole authorized markdown file in the root. Direct system architecture specifications to `docs/designs/` and active execution plans to `docs/plans/`.
+1. **Output Destination Rule:** Never write new markdown documents, reports, or drafts to the workspace root directory. `GEMINI.md` and `AGENTS.md` are the only authorized markdown files in the root. Direct system architecture specifications to `docs/designs/` and active execution plans to `docs/plans/`.
 2. **Plan Archival Definition of Done:** Completed execution plans in `docs/plans/` must be archived to `docs/archive/plans/YYYY-MM-DD_<name>/`.
-3. **Automated Documentation Gate (`scripts/verify_docs_links.ps1`):** Enforces zero broken relative links/anchors, clickable relative markdown links for all concrete repo file paths in `docs/designs/vista_*.md`, full `SITEMAP.md` registration, and `GEMINI.md` root hygiene.
+3. **Automated Documentation Gate (`scripts/verify_docs_links.ps1`):** Enforces zero broken relative links/anchors, clickable relative markdown links for all concrete repo file paths in `docs/designs/vista_*.md`, full `SITEMAP.md` registration, and `GEMINI.md`/`AGENTS.md` root hygiene.

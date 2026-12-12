@@ -10,6 +10,7 @@
 ## Visual Studio Cache & Settings
 .vs/
 .vscode/
+.zcode/
 
 ## SQLite & Local Databases
 *.db
