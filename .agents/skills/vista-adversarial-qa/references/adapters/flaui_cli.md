@@ -134,7 +134,7 @@ $pid = (& $cli launch "artifacts\qa-stage\VISTA.Inventory\VISTA.Inventory.exe" |
 & $cli wait-window --pid $pid --title "Inventory Operations" --timeout 10000
 
 & $cli click-id btnNavExpiryShrinkage --pid $pid
-& $cli click-id btnSegShrinkage --pid $pid
+& $cli click-id btnSegShrinkage --pid $pid --delay 500   # composite view loads asynchronously
 & $cli set-text txtNotes "QA test override" --pid $pid
 & $cli click-id btnRecord --pid $pid
 & $cli wait-window --pid $pid --title "Manager Override" --timeout 5000
