@@ -19,9 +19,9 @@
 3. **Cycle Audit Variance (`btnNavAudit`):**
    - Open `StockAuditControl`: post a physical count with variance (e.g., `FERT-001` physical `34` vs expected `35`) with reason; verify `v_CurrentStock` updates cleanly.
 4. **Expiry Monitor Write-Off (`ManagerOverrideDialog`) & Shrinkage Exclusion:**
-   - Open `btnNavExpiry` (`ExpiryMonitorControl`): verify the expired `PEST-001` batch (`4` units, `-5 days`) is flagged, then click `btnWriteOff` as `inv_clerk` to write off the `4` expired units.
+   - Open `btnNavExpiryShrinkage` (`Expiry Monitor` sub-tab, `ExpiryMonitorControl`): verify the expired `PEST-001` batch (`4` units, `-5 days`) is flagged, then click `btnWriteOff` as `inv_clerk` to write off the `4` expired units.
    - Expect `ManagerOverrideDialog` -> enter `manager` / `Vista2026!` -> `btnAuthorize`.
-   - Verify `Inv_ShrinkageRecords` and `Acc_ExpenseRecords` (`Category = 'Shrinkage'`) post cleanly (optionally verify `btnNavShrinkage` [`ShrinkageControl`] excludes expired batches).
+   - Verify `Inv_ShrinkageRecords` and `Acc_ExpenseRecords` (`Category = 'Shrinkage'`) post cleanly (optionally switch to the `Shrinkage Log` sub-tab [`ShrinkageControl`] to verify it excludes expired batches).
 5. **Mid-Dialog Optimistic `RowVersion` Conflict (`ConcurrencyConflictForm`):**
    - Open `ProductEditorDialog` on `FERT-001` (`Inv_Products.Id = 1`).
    - Send: `READY_FOR_CONFLICT bump-rowversion -Table Inv_Products -Id 1`.

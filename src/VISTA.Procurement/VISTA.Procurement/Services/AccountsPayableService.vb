@@ -27,6 +27,7 @@ Namespace Services
             Optional vendorId As Integer? = Nothing,
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of AccountsPayableEntry))
 
+            ProcurementAccessGuard.AssertCanView()
             Dim manilaTodayStartUtc As DateTime = ManilaBusinessClock.GetDayBoundsUtc(ManilaBusinessClock.TodayManila()).StartUtc
             Return _intakeStore.GetAccountsPayableAsync(filterMode, manilaTodayStartUtc, vendorId, ct)
         End Function
@@ -35,6 +36,7 @@ Namespace Services
             apEntryId As Integer,
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of AccountsPayablePayment))
 
+            ProcurementAccessGuard.AssertCanView()
             If apEntryId <= 0 Then
                 Throw New ArgumentOutOfRangeException(NameOf(apEntryId), "Accounts payable entry ID must be positive.")
             End If
@@ -46,6 +48,7 @@ Namespace Services
             Optional vendorId As Integer? = Nothing,
             Optional ct As CancellationToken = Nothing) As Task(Of ApAgingSummaryDto)
 
+            ProcurementAccessGuard.AssertCanView()
             Dim effectiveDate As Date = If(asOfManilaDate.HasValue, asOfManilaDate.Value.Date, ManilaBusinessClock.TodayManila())
             Dim asOfUtcExclusive As DateTime = ManilaBusinessClock.GetDayBoundsUtc(effectiveDate).EndUtcExclusive
             Dim rawRows As IReadOnlyList(Of ApAgingRowDto) = Await _intakeStore.GetApAgingSnapshotAsync(asOfUtcExclusive, vendorId, ct).ConfigureAwait(False)

@@ -96,6 +96,8 @@ Friend Module PosShellHelper
             If sum IsNot Nothing Then sum.CancelPendingRefresh()
             Dim vat As VatSettingsControl = TryCast(existing, VatSettingsControl)
             If vat IsNot Nothing Then vat.CancelPendingRefresh()
+            Dim shiftCtrl As ShiftManagementControl = TryCast(existing, ShiftManagementControl)
+            If shiftCtrl IsNot Nothing Then shiftCtrl.CancelPendingRefresh()
         Next
     End Sub
 

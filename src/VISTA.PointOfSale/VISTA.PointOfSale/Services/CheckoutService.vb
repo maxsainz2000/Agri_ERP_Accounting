@@ -83,8 +83,8 @@ Namespace Services
             If request Is Nothing Then Throw New ArgumentNullException(NameOf(request))
 
             Dim terminalId As String = If(request.TerminalId, String.Empty).Trim()
-            If String.IsNullOrEmpty(terminalId) OrElse terminalId.Length > 64 Then
-                Throw New ArgumentException("TerminalId must be between 1 and 64 characters.", NameOf(request))
+            If String.IsNullOrEmpty(terminalId) OrElse terminalId.Length > 32 Then
+                Throw New ArgumentException("TerminalId must be between 1 and 32 characters.", NameOf(request))
             End If
 
             If request.Items Is Nothing OrElse request.Items.Count = 0 Then

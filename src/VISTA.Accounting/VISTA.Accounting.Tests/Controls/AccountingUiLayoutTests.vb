@@ -120,6 +120,22 @@ Namespace Controls
         End Sub
 
         <Fact>
+        Public Async Function NotificationBellControl_WarningSeverity_UsesAccessibleWarningText() As Task
+            Assert.True(VistaDpiHelper.MeetsTextContrast(UiThemePalette.WarningText, UiThemePalette.Surface))
+            Using bell As New NotificationBellControl()
+                bell.BindProvider(
+                    Function() Task.FromResult(Of IReadOnlyList(Of NotificationItemDto))(New NotificationItemDto() {
+                        New NotificationItemDto() With {.Severity = NotificationSeverity.Warning, .Title = "Warn", .Detail = "Detail"}
+                    }),
+                    Sub(item)
+                    End Sub)
+                Await bell.RefreshAsync()
+                Dim btn As Button = bell.Controls.OfType(Of Button)().Single()
+                Assert.Equal(UiThemePalette.WarningText, btn.ForeColor)
+            End Using
+        End Function
+
+        <Fact>
         Public Async Function FinancialStatementsControl_EmbeddedIncomeStatement_FitsAll12PnlRowsAboveFold() As Task
             SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.ACC_VIEW})
             Dim txRunner As New StubTxRunner()

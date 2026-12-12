@@ -31,6 +31,7 @@ Namespace Services
         End Sub
 
         Public Function GetVatConfigurationAsync(Optional ct As CancellationToken = Nothing) As Task(Of VatConfigSnapshot)
+            ProcurementAccessGuard.AssertCanView()
             Return _intakeStore.GetVatConfigurationAsync(Nothing, ct)
         End Function
 
@@ -38,6 +39,7 @@ Namespace Services
             Optional unacknowledgedOnly As Boolean = True,
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of PriceChangeAlert))
 
+            ProcurementAccessGuard.AssertCanView()
             Return _intakeStore.GetPriceChangeAlertsAsync(unacknowledgedOnly, ct)
         End Function
 

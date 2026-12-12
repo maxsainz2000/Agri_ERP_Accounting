@@ -35,6 +35,12 @@ Public Class ExpiryAndShrinkageCompositeControl
         BuildSubTabControl("Expiry Monitor")
     End Sub
 
+    Public ReadOnly Property IsExpiryMonitorActive As Boolean
+        Get
+            Return TypeOf _activeControl Is ExpiryMonitorControl
+        End Get
+    End Property
+
     Public Sub CancelPendingRefresh()
         Dim exp As ExpiryMonitorControl = TryCast(_activeControl, ExpiryMonitorControl)
         If exp IsNot Nothing Then exp.CancelPendingRefresh()

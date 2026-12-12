@@ -40,10 +40,12 @@ Namespace Services
             Optional statusFilter As String = Nothing,
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ReorderSuggestion))
 
+            ProcurementAccessGuard.AssertCanView()
             Return _reorderStore.GetSuggestionsAsync(statusFilter, ct)
         End Function
 
         Public Function GetConfigurationRowsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ReorderConfig))
+            ProcurementAccessGuard.AssertCanView()
             Return _reorderStore.GetConfigurationGridRowsAsync(ct)
         End Function
 

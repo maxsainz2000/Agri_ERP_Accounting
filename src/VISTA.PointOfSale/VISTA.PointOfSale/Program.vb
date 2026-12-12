@@ -229,9 +229,9 @@ Module Program
                     End If
                 End If
 
-                If String.IsNullOrWhiteSpace(connStr) OrElse String.IsNullOrWhiteSpace(appName) OrElse String.IsNullOrWhiteSpace(termId) OrElse termId.Length > 64 Then
+                If String.IsNullOrWhiteSpace(connStr) OrElse String.IsNullOrWhiteSpace(appName) OrElse String.IsNullOrWhiteSpace(termId) OrElse termId.Length > 32 Then
                     MessageBox.Show(
-                        "ConnectionStrings:VistaCentral, VistaApp:AppName, and VistaApp:TerminalId (1..64 chars) are required in appsettings.json.",
+                        "ConnectionStrings:VistaCentral, VistaApp:AppName, and VistaApp:TerminalId (1..32 chars) are required in appsettings.json.",
                         "VISTA.PointOfSale — Configuration Error",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error)

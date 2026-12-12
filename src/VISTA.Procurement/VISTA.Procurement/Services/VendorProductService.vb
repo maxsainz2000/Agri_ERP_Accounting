@@ -26,10 +26,12 @@ Namespace Services
             Optional includeDeleted As Boolean = False,
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VendorProduct))
 
+            ProcurementAccessGuard.AssertCanView()
             Return _catalogStore.GetCatalogByVendorAsync(vendorId, includeDeleted, ct)
         End Function
 
         Public Function GetActiveProductsLookupAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ProductLookupDto))
+            ProcurementAccessGuard.AssertCanView()
             Return _catalogStore.GetActiveProductsLookupAsync(Nothing, ct)
         End Function
 

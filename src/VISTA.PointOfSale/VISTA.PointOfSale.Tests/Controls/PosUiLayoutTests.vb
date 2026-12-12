@@ -94,6 +94,15 @@ Namespace Controls
             Next
         End Sub
 
+        <Fact>
+        Public Sub PosShellHelper_CancelActiveControlRefresh_HandlesShiftManagementControl()
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
+            Using host As New Panel(), shiftCtrl As New ShiftManagementControl(Nothing, Nothing, Nothing, Nothing, "POS-01", False)
+                host.Controls.Add(shiftCtrl)
+                PosShellHelper.CancelActiveControlRefresh(host)
+            End Using
+        End Sub
+
         Private Shared Iterator Function GetAllControls(root As Control) As IEnumerable(Of Control)
             For Each c As Control In root.Controls
                 Yield c

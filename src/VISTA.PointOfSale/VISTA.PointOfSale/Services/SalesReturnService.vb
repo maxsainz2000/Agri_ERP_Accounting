@@ -92,6 +92,11 @@ Namespace Services
                         Throw New InvalidOperationException("Current accounting period is closed or missing. Returns cannot be posted.")
                     End If
 
+                    ' 1a. Acc_VatReturns (SHARE, FilingStatus < 2)
+                    If Await _catalogStore.HasFiledVatReturnCoveringAsync(tx, utcNow, attemptCt).ConfigureAwait(False) Then
+                        Throw New InvalidOperationException("Cannot process return because a VAT/Percentage Tax return covering today has already been filed.")
+                    End If
+
                     ' 1b. Optional Pos_CashierShifts (SHARE, Status = Open)
                     If request.ShiftId.HasValue Then
                         If _shiftStore Is Nothing Then
@@ -124,11 +129,6 @@ Namespace Services
                     End If
                     If origTx.IsVoided Then
                         Throw New InvalidOperationException($"Transaction '{origTx.TransactionNumber}' has already been voided.")
-                    End If
-
-                    ' 2b. Acc_VatReturns (SHARE, FilingStatus < 2)
-                    If Await _catalogStore.HasFiledVatReturnCoveringAsync(tx, utcNow, attemptCt).ConfigureAwait(False) Then
-                        Throw New InvalidOperationException("Cannot process return because a VAT/Percentage Tax return covering today has already been filed.")
                     End If
 
                     ' 3. Pos_SalesTransactionLines & Pos_SalesReturns (SHARE)

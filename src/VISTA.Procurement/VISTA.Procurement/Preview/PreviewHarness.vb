@@ -357,6 +357,7 @@ Namespace Preview
         Private Function CreatePreviewForm(entry As PreviewBatchEntry) As Form
             Dim previewServices As ProcurementServices = CreatePreviewServices()
             Dim nowUtc As DateTime = ManilaBusinessClock.UtcNow()
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
 
             Select Case entry.Key
                 Case "LoginForm"
@@ -461,6 +462,7 @@ Namespace Preview
         End Function
 
         Private Function CreateHostedPreviewForm(screenKey As String, role As UserRole, Optional previewState As String = Nothing) As Form
+            SessionContext.InitializeSession(1, "preview", role, PermissionCodes.AllCodes)
             Return New ProcurementMainForm("preview", role, Nothing, Nothing, Nothing, Nothing, screenKey, Nothing, previewState)
         End Function
     End Module

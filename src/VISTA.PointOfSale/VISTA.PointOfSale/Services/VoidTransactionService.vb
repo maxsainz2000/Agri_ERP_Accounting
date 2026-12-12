@@ -78,6 +78,11 @@ Namespace Services
                             Throw New InvalidOperationException("The accounting period for the original sale date is closed or missing.")
                         End If
 
+                        ' 1a. Acc_VatReturns (SHARE, FilingStatus < 2)
+                        If Await _catalogStore.HasFiledVatReturnCoveringAsync(tx, saleDateUtc, attemptCt).ConfigureAwait(False) Then
+                            Throw New InvalidOperationException("Cannot void transaction because a VAT/Percentage Tax return covering its sale date has already been filed.")
+                        End If
+
                         ' 2. Pos_CashierShifts (SHARE)
                         If _shiftStore IsNot Nothing Then
                             If currentShiftId.HasValue Then
@@ -122,10 +127,7 @@ Namespace Services
                             Throw New InvalidOperationException("Cross-shift voids are prohibited. Process a Sales Return instead.")
                         End If
 
-                        ' 5. Acc_VatReturns (SHARE, FilingStatus < 2) & prior returns
-                        If Await _catalogStore.HasFiledVatReturnCoveringAsync(tx, saleDateUtc, attemptCt).ConfigureAwait(False) Then
-                            Throw New InvalidOperationException("Cannot void transaction because a VAT/Percentage Tax return covering its sale date has already been filed.")
-                        End If
+                        ' 5. Prior returns check (Pos_SalesReturns SHARE)
                         If Await _catalogStore.HasAnyReturnsForTransactionAsync(tx, origTx.Id, attemptCt).ConfigureAwait(False) Then
                             Throw New InvalidOperationException($"Transaction '{origTx.TransactionNumber}' has existing sales returns and cannot be voided.")
                         End If
@@ -205,6 +207,11 @@ Namespace Services
                         Throw New InvalidOperationException("The accounting period for the original sale date is closed or missing.")
                     End If
 
+                    ' 1a. Acc_VatReturns (SHARE, FilingStatus < 2)
+                    If Await _catalogStore.HasFiledVatReturnCoveringAsync(tx, saleDateUtc, attemptCt).ConfigureAwait(False) Then
+                        Throw New InvalidOperationException("Cannot void transaction because a VAT/Percentage Tax return covering its sale date has already been filed.")
+                    End If
+
                     ' 2. Pos_CashierShifts (SHARE) — enforce same-shift open-shift rule
                     If _shiftStore IsNot Nothing Then
                         If currentShiftId.HasValue Then
@@ -239,19 +246,12 @@ Namespace Services
                         If currentShiftId.HasValue AndAlso origTx.ShiftId.Value <> currentShiftId.Value Then
                             Throw New InvalidOperationException("Cross-shift voids are prohibited. Process a Sales Return instead.")
                         End If
-                        If _shiftStore IsNot Nothing Then
-                            Dim txShift As CashierShift = Await _shiftStore.GetShiftByIdAsync(
-                                origTx.ShiftId.Value, tx, RowLockMode.Share, attemptCt).ConfigureAwait(False)
-                            If txShift Is Nothing OrElse txShift.Status <> CashierShiftStatus.Open Then
-                                Throw New InvalidOperationException("Cannot void a transaction from a closed shift. Process a Sales Return instead.")
-                            End If
+                        If _shiftStore IsNot Nothing AndAlso Not preRead.ShiftId.HasValue Then
+                            Throw New ConcurrencyConflictException("Pos_SalesTransactions", transactionId.ToString())
                         End If
                     End If
 
-                    ' 4. Acc_VatReturns (SHARE, FilingStatus < 2) & prior returns
-                    If Await _catalogStore.HasFiledVatReturnCoveringAsync(tx, saleDateUtc, attemptCt).ConfigureAwait(False) Then
-                        Throw New InvalidOperationException("Cannot void transaction because a VAT/Percentage Tax return covering its sale date has already been filed.")
-                    End If
+                    ' 4. Prior returns check (Pos_SalesReturns SHARE)
                     If Await _catalogStore.HasAnyReturnsForTransactionAsync(tx, origTx.Id, attemptCt).ConfigureAwait(False) Then
                         Throw New InvalidOperationException($"Transaction '{origTx.TransactionNumber}' has existing sales returns and cannot be voided.")
                     End If

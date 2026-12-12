@@ -146,6 +146,10 @@ Public Class InventoryManagerShellForm
         If IsDisposed OrElse _refreshBusy OrElse _services Is Nothing Then Return
         If _timeoutWarningOpen OrElse InventoryShellHelper.HasOpenModalDialog(Me) Then Return
         If _activeScreenKey <> "Stock Dashboard" AndAlso _activeScreenKey <> "Expiry & Shrinkage" Then Return
+        If _activeScreenKey = "Expiry & Shrinkage" Then
+            Dim composite As ExpiryAndShrinkageCompositeControl = pnlContentHost.Controls.OfType(Of ExpiryAndShrinkageCompositeControl)().FirstOrDefault()
+            If composite Is Nothing OrElse Not composite.IsExpiryMonitorActive Then Return
+        End If
         If _activeRefreshAction Is Nothing Then Return
 
         _refreshBusy = True

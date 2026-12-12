@@ -95,8 +95,8 @@ Namespace Services
 
             Dim chk As CheckoutRequest = request.CheckoutRequest
             Dim terminalId As String = If(chk.TerminalId, String.Empty).Trim()
-            If String.IsNullOrEmpty(terminalId) OrElse terminalId.Length > 64 Then
-                Throw New ArgumentException("TerminalId must be between 1 and 64 characters.", NameOf(request))
+            If String.IsNullOrEmpty(terminalId) OrElse terminalId.Length > 32 Then
+                Throw New ArgumentException("TerminalId must be between 1 and 32 characters.", NameOf(request))
             End If
             If Not chk.ShiftId.HasValue OrElse chk.ShiftId.Value <= 0 Then
                 Throw New ArgumentException("An open Cashier ShiftId is required for e-wallet checkout.", NameOf(request))

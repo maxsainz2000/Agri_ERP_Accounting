@@ -66,6 +66,39 @@ Namespace ServicesTests
         End Function
 
         <Fact>
+        Public Async Function ReadMethods_RequireAuthenticationAndPurViewPermission() As Task
+            Dim harness As New FakeProcurementHarness()
+            Dim vendorSvc As New VendorService(harness.TxRunner, harness.CatalogStore)
+            Dim vpSvc As New VendorProductService(harness.TxRunner, harness.CatalogStore)
+            Dim poSvc As New PurchaseOrderService(harness.TxRunner, harness.IntakeStore, harness.CatalogStore)
+            Dim grSvc As New GoodsReceivingService(harness.TxRunner, harness.IntakeStore, harness.CatalogStore)
+            Dim apSvc As New AccountsPayableService(harness.TxRunner, harness.IntakeStore)
+            Dim reorderSvc As New ReorderService(harness.TxRunner, harness.ReorderStore, harness.CatalogStore, harness.IntakeStore)
+            Dim notifSvc As New ProcurementNotificationQueryService(apSvc, grSvc, reorderSvc)
+
+            SessionContext.ClearSession()
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() vendorSvc.GetAllAsync())
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() poSvc.GetAllAsync())
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() apSvc.GetEntriesAsync(AccountsPayableFilter.All))
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() notifSvc.GetNotificationsAsync())
+
+            SessionContext.InitializeSession(99, "no_pur_view", UserRole.Cashier, {PermissionCodes.POS_VIEW})
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() vendorSvc.GetByIdAsync(1))
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() vpSvc.GetByVendorAsync(1))
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() grSvc.GetPriceChangeAlertsAsync())
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() reorderSvc.GetSuggestionsAsync())
+
+            SignInAsOwner()
+            Assert.NotNull(Await vendorSvc.GetAllAsync())
+            Assert.NotNull(Await vpSvc.GetActiveProductsLookupAsync())
+            Assert.NotNull(Await poSvc.GetDashboardSummaryAsync())
+            Assert.NotNull(Await grSvc.GetVatConfigurationAsync())
+            Assert.NotNull(Await apSvc.GetAgingSummaryAsync())
+            Assert.NotNull(Await reorderSvc.GetConfigurationRowsAsync())
+            Assert.NotNull(Await notifSvc.GetNotificationsAsync())
+        End Function
+
+        <Fact>
         Public Sub ProcurementDateNormalization_NormalizesPickerAndUtcDates()
             Dim pickerDate As New DateTime(2026, 11, 27, 14, 30, 0, DateTimeKind.Unspecified)
             Dim manilaStartUtc As DateTime = ProcurementDateNormalization.NormalizeCalendarDateToManilaMidnightUtc(pickerDate)

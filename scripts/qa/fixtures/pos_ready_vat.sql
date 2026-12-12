@@ -61,3 +61,7 @@ SET CurrentBalance = 1250.0000,
     ModifiedAt = @now_utc,
     RowVersion = RowVersion + 1
 WHERE Id = 2;
+
+-- 4. Pre-opened cashier shift on terminal POS-01 for seeded cashier (UserId = 6)
+INSERT INTO Pos_CashierShifts (TerminalId, CashierUserId, Status, OpeningFloat, OpenedAtUtc, Notes, RowVersion)
+VALUES ('POS-01', 6, 1, 2000.00, @now_utc, 'QA fixture pre-opened shift for POS-01', 1);

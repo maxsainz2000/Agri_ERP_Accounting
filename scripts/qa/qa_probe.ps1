@@ -207,7 +207,7 @@ function Get-Sha256Hex([string]$text) {
     }
 }
 
-# 18-table RowVersion closed allowlist
+# 20-table RowVersion closed allowlist
 $rowVersionAllowlist = @{
     'Pur_Vendors'              = @{ PkType = 'Id' }
     'Pur_PurchaseOrders'       = @{ PkType = 'Id' }
@@ -221,6 +221,8 @@ $rowVersionAllowlist = @{
     'Inv_StockBatches'         = @{ PkType = 'Id' }
     'Pos_CreditAccounts'       = @{ PkType = 'Id' }
     'Pos_VatConfiguration'     = @{ PkType = 'Id' }
+    'Pos_CashierShifts'        = @{ PkType = 'Id' }
+    'Pos_PaymentIntents'       = @{ PkType = 'Id' }
     'Pos_ReceiptSequence'      = @{ PkType = 'Id' }
     'Pos_TransactionSequences' = @{ PkType = 'TerminalYear' }
     'Pos_SalesTransactions'    = @{ PkType = 'Id' }
@@ -233,7 +235,7 @@ function Get-AllowlistedWhereClause {
     param([string]$TargetTable)
 
     if (-not $rowVersionAllowlist.ContainsKey($TargetTable)) {
-        Write-Error "Table '$TargetTable' is NOT in the closed 18-table RowVersion allowlist."
+        Write-Error "Table '$TargetTable' is NOT in the closed 20-table RowVersion allowlist."
         exit 1
     }
     $meta = $rowVersionAllowlist[$TargetTable]

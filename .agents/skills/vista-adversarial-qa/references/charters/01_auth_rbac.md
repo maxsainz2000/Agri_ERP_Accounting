@@ -26,7 +26,7 @@
 ### B. Unrotated Manager Override Denial (`VISTA.Inventory.exe`)
 1. Close `VISTA.PointOfSale.exe`. Launch `VISTA.Inventory.exe`.
 2. Sign in as `inv_clerk` / `Vista2026!`, rotate password to `VistaQA!2026` (leaving `manager` **unrotated**!).
-3. Navigate via `btnNavShrinkage` (or trigger a Manager-elevated action) to open `ManagerOverrideDialog`.
+3. Navigate via `btnNavExpiryShrinkage` (`Expiry Monitor` / `Shrinkage Log`, or trigger a Manager-elevated action) to open `ManagerOverrideDialog`.
 4. Enter `manager` / `Vista2026!` in `ManagerOverrideDialog` (`txtUsername`, `txtPassword`, `btnAuthorize`).
 5. **Expected:** Elevation is **denied** because `manager` has not completed first-login password rotation.
 
@@ -34,4 +34,4 @@
 1. Close `VISTA.Inventory.exe`. Launch `VISTA.Procurement.exe`.
 2. Attempt login as `cashier` -> expect role-access rejection on `LoginForm`.
 3. Sign in as `owner` / `Vista2026!` -> rotate to `VistaQA!2026` -> verify `ProcurementOwnerShellForm` opens with `btnNavGoodsReceiving` absent and edit/create CTAs disabled/read-only.
-4. Close `VISTA.Procurement.exe`. Launch `VISTA.Accounting.exe`, sign in as `owner` / `VistaQA!2026` -> verify `AccountingOwnerShellForm` lands on `OwnerDashboardControl` (`btnNavOwnerDashboard`) with zero write actions enabled.
+4. Close `VISTA.Procurement.exe`. Launch `VISTA.Accounting.exe`, sign in as `owner` / `VistaQA!2026` -> verify `AccountingOwnerShellForm` lands on `OwnerOverviewCompositeControl` (`btnNavOverview`) with zero write actions enabled.

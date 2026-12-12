@@ -960,5 +960,35 @@ Namespace Services
                 Assert.Equal(PaymentIntentStatus.Cancelled, s2.Status)
             End Using
         End Function
+
+        <Fact>
+        Public Async Function TerminalId_Exceeding32Chars_ThrowsArgumentException() As Task
+            SignInCashier()
+            Dim rig = BuildRig()
+            Dim longTerminal As New String("T"c, 33)
+
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() rig.CheckoutSvc.CompleteCheckoutAsync(New CheckoutRequest() With {
+                .TerminalId = longTerminal,
+                .ShiftId = 1,
+                .PaymentMethod = PaymentMethod.Cash,
+                .AmountTendered = 1120D,
+                .ExpectedIsVatRegistered = True,
+                .ExpectedVatAmount = 120D,
+                .ExpectedGrandTotal = 1120D,
+                .Items = {New CheckoutItemRequest() With {.ProductId = 1, .Quantity = 1, .ExpectedUnitPrice = 1120D}}
+            }))
+
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() rig.IntentSvc.CreatePaymentIntentAsync(New CreatePaymentIntentRequest() With {
+                .CheckoutRequest = New CheckoutRequest() With {
+                    .TerminalId = longTerminal,
+                    .ShiftId = 1,
+                    .PaymentMethod = PaymentMethod.GCash,
+                    .ExpectedIsVatRegistered = True,
+                    .ExpectedVatAmount = 120D,
+                    .ExpectedGrandTotal = 1120D,
+                    .Items = {New CheckoutItemRequest() With {.ProductId = 1, .Quantity = 1, .ExpectedUnitPrice = 1120D}}
+                }
+            }))
+        End Function
     End Class
 End Namespace

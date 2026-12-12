@@ -27,10 +27,12 @@ Namespace Services
             Optional searchTerm As String = Nothing,
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of Vendor))
 
+            ProcurementAccessGuard.AssertCanView()
             Return _catalogStore.GetVendorsAsync(includeDeleted, searchTerm, ct)
         End Function
 
         Public Function GetByIdAsync(id As Integer, Optional ct As CancellationToken = Nothing) As Task(Of Vendor)
+            ProcurementAccessGuard.AssertCanView()
             Return _catalogStore.GetVendorByIdAsync(id, Nothing, RowLockMode.None, ct)
         End Function
 

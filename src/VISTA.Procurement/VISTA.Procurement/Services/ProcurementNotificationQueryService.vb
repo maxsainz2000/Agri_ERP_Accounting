@@ -26,6 +26,7 @@ Namespace Services
         End Sub
 
         Public Async Function GetNotificationsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of NotificationItemDto))
+            ProcurementAccessGuard.AssertCanView()
             Dim items As New List(Of NotificationItemDto)()
 
             Dim overdueAp As IReadOnlyList(Of AccountsPayableEntry) = Await _apService.GetEntriesAsync(AccountsPayableFilter.Overdue, Nothing, ct).ConfigureAwait(False)

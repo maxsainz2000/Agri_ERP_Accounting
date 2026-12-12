@@ -33,10 +33,12 @@ Namespace Services
             Optional searchTerm As String = Nothing,
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of PurchaseOrder))
 
+            ProcurementAccessGuard.AssertCanView()
             Return _intakeStore.GetPurchaseOrdersAsync(status, searchTerm, ct)
         End Function
 
         Public Function GetByIdAsync(id As Integer, Optional ct As CancellationToken = Nothing) As Task(Of PurchaseOrder)
+            ProcurementAccessGuard.AssertCanView()
             Return _intakeStore.GetPurchaseOrderByIdAsync(id, Nothing, False, ct)
         End Function
 
@@ -332,6 +334,7 @@ Namespace Services
         End Function
 
         Public Function GetDashboardSummaryAsync(Optional ct As CancellationToken = Nothing) As Task(Of PurchasingDashboardSummaryDto)
+            ProcurementAccessGuard.AssertCanView()
             Dim todayManila As Date = ManilaBusinessClock.TodayManila()
             Dim manilaTodayStartUtc As DateTime = ManilaBusinessClock.GetDayBoundsUtc(todayManila).StartUtc
             Dim startMonth As Date = New Date(todayManila.Year, todayManila.Month, 1).AddMonths(-5)

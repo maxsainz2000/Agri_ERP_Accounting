@@ -106,7 +106,7 @@ To share GL account constants, balanced journal construction, `PaymentMethod` en
 
 *   **`Enums\PaymentMethod.vb` (`Global.VISTA.Shared.Enums`):** Promoted from [`PosEnums.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Domain/PosEnums.vb) and [`AccountingEnums.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Domain/AccountingEnums.vb) (`Cash = 1`, `GCash = 2`, `BankTransfer = 3`, `Credit = 4`), removing both local duplicates to prevent type ambiguity.
 *   **`Finance\GlAccountCodes.vb` & `Finance\JournalPostingBuilder.vb` (`Global.VISTA.Shared.Finance`):** Canonical Chart of Accounts constants (`1010`–`6080`) and pure `Decimal` (`MidpointRounding.ToEven`) balanced entry builder asserting `SUM(Debit) = SUM(Credit)`, `Debit >= 0`, `Credit >= 0`, and `NOT (Debit > 0 AND Credit > 0)` before any SQL `INSERT`.
-*   **`VISTA.Accounting` (`1` entry):** [`QuestPdfReportExporter.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Exporting/QuestPdfReportExporter.vb), plus [`VistaA4ReportTemplate.vb`](../../shared-primitives/Exporting/VistaA4ReportTemplate.vb) (`QuestPDF.Settings.License = LicenseType.Community` set once in `Shared Sub New()`), reusing `ManilaBusinessClock.ToManila` plus inline filename sanitization.
+*   **`Exporting\ReportDocumentSpec.vb`, `Exporting\ReportPdfResult.vb`, & `Exporting\VistaA4ReportTemplate.vb` (`Global.VISTA.Shared.Exporting`):** Shared A4 PDF document specification, result DTO (promoted out of `AccountingDtos.vb`), and `QuestPDF 2026.5.0` renderer (`QuestPDF.Settings.License = LicenseType.Community` set once in `Shared Sub New()`), reusing `ManilaBusinessClock.ToManila` plus inline filename sanitization (consumed by [`QuestPdfReportExporter.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Exporting/QuestPdfReportExporter.vb) and the other 3 module PDF exporters).
 *   **`UI\NotificationItemDto.vb`, `UI\NotificationBellControl.vb`, & `UI\ReportPreviewDialog.vb` (`Global.VISTA.Shared.UI`):** Code-only (zero `.resx`) shared UI primitives so all four executables render alerts and A4 PDF previews uniformly without duplicating `.resx` forms.
 
 Governance scripts update in lockstep:
@@ -355,7 +355,7 @@ To absorb new views without adding top-level sidebar navigation tabs or exceedin
 
 ## Detailed Implementation Plan
 
-The 44 file changes execute in 6 dependency-ordered incremental phases so each phase compiles and passes automated verification before starting the next.
+The 42 file-change steps execute in 6 dependency-ordered incremental phases so each phase compiles and passes automated verification before starting the next.
 
 ### Phase 1A (Week 1): Database Schema, Shared Primitives & Governance Foundation
 
@@ -515,7 +515,7 @@ The 44 file changes execute in 6 dependency-ordered incremental phases so each p
 
 ---
 
-### Phase 3 (Week 5): Composite UX Declutter, Notification Bell & Shared `QuestPDF`
+### Phase 5 (Week 5): Composite UX Declutter, Notification Bell & Shared `QuestPDF`
 
 *Tier-1 Mandatory (must complete before Jan 17 freeze): `VISTA.Accounting` PDF statements + `VISTA.PointOfSale` `Z-Reading` PDF + `NotificationBellControl` + composite tab reductions across all 4 apps. Tier-2 Cuttable if behind schedule: secondary operational PDFs in `VISTA.Procurement` and `VISTA.Inventory`.*
 
@@ -531,7 +531,7 @@ The 44 file changes execute in 6 dependency-ordered incremental phases so each p
     * **Type / Scope:** `VISTA.Accounting` Composite UI (`6` Tabs + Modals)
     * **Proposed Changes:** Host `OwnerOverviewCompositeControl` (for `Owner`), `GeneralLedgerControl` (3 sub-views via `30px` segmented switcher + `ChartOfAccountsDialog`/`AdjustingEntryDialog`/`OpeningBalancesDialog`/`TaxRemittanceDialog`), `FinancialStatementsControl` (4 sub-views via `30px` segmented switcher + `Sub-Ledger Reconciliation` status strip & `SubLedgerReconciliationDialog` in `"Export / Tools"`), `BirTaxAndReliefCompositeControl` (wrapping `VatReturnControl` + `VatReliefControl`), and `AuditAndAdminCompositeControl` (wrapping `TamperAuditControl` + `UserPermissionManagementControl`) within `AccountingOwnerShellForm`'s `567px` vertical budget plus `NotificationBellControl`.
 
-37. [`ShiftManagementControl.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Controls/ShiftManagementControl.vb), [`EWalletPaymentDialog.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Dialogs/EWalletPaymentDialog.vb), & [`ShiftCloseDialog.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Dialogs/ShiftCloseDialog.vb) (**Create**), plus [`SalesCartControl.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Controls/SalesCartControl.vb), [`TransactionHistoryControl.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Controls/TransactionHistoryControl.vb), [`CreditManagementControl.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Controls/CreditManagementControl.vb), [`SalesReturnDialog.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Dialogs/SalesReturnDialog.vb), [`VoidTransactionDialog.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Dialogs/VoidTransactionDialog.vb), [`PosMainForm.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Forms/PosMainForm.vb), [`PosManagerShellForm.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Forms/PosManagerShellForm.vb), [`PosOwnerShellForm.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Forms/PosOwnerShellForm.vb), [`PosShellHelper.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Forms/PosShellHelper.vb), & [`PreviewHarness.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Preview/PreviewHarness.vb) (**Modify**)
+37. [`PosPdfReportExporter.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Exporting/PosPdfReportExporter.vb), [`PosPdfReportExporterTests.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale.Tests/Exporting/PosPdfReportExporterTests.vb), [`ShiftManagementControl.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Controls/ShiftManagementControl.vb), [`EWalletPaymentDialog.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Dialogs/EWalletPaymentDialog.vb), & [`ShiftCloseDialog.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Dialogs/ShiftCloseDialog.vb) (**Create**), plus [`SalesCartControl.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Controls/SalesCartControl.vb), [`TransactionHistoryControl.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Controls/TransactionHistoryControl.vb), [`CreditManagementControl.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Controls/CreditManagementControl.vb), [`SalesReturnDialog.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Dialogs/SalesReturnDialog.vb), [`VoidTransactionDialog.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Dialogs/VoidTransactionDialog.vb), [`PosMainForm.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Forms/PosMainForm.vb), [`PosManagerShellForm.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Forms/PosManagerShellForm.vb), [`PosOwnerShellForm.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Forms/PosOwnerShellForm.vb), [`PosShellHelper.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Forms/PosShellHelper.vb), & [`PreviewHarness.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Preview/PreviewHarness.vb) (**Modify**)
     * **Type / Scope:** `VISTA.PointOfSale` Composite UI (`4` Tabs + Modals)
     * **Proposed Changes:** Consolidate POS to `4` top-level sidebar tabs (`Counter Checkout` with `"Pay & Issue OR (F12)"`, `Shifts (X/Z)` + `Z-Reading` PDF, `Transactions` with `PaidUnreconciled` retry/refund recovery, `Utang (Credit)` with Aging + SOA PDF, and top-bar `VAT Settings` gear + `NotificationBellControl`), run post-login intent reconciliation, and add `EWalletPaymentDialog` (`2.5s` async polling + browser button).
 
@@ -547,7 +547,7 @@ The 44 file changes execute in 6 dependency-ordered incremental phases so each p
     * **Type / Scope:** Visual Audit Script & Layout Unit Tests
     * **Proposed Changes:** Update `$targets` in [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1) to add `SuppliersAndReorderCompositeControl`, `ExpiryAndShrinkageCompositeControl`, `ShiftManagementControl`, `EWalletPaymentDialog`, `ShiftCloseDialog`, `OwnerOverviewCompositeControl`, `GeneralLedgerControl`, `FinancialStatementsControl`, `BirTaxAndReliefCompositeControl`, `AuditAndAdminCompositeControl`, `AdjustingEntryDialog`, `ChartOfAccountsDialog`, `OpeningBalancesDialog`, `SubLedgerReconciliationDialog`, `TaxRemittanceDialog`, and shared `ReportPreviewDialog`; remove the deleted local `VISTA.Accounting/Dialogs/ReportPreviewDialog` target; and verify `1280×720` (`100%`/`150%` DPI), `1920×1080`, and modals `<= 960×640` under `VistaLayoutAuditor` `Strict`.
 
-**Phase 3 Checkpoint:** Run `pwsh -File scripts/build_all.ps1`, `pwsh -File scripts/test_all.ps1`, and `pwsh -File scripts/preview_ui.ps1` + Layer-2 Visual Review.
+**Phase 5 Checkpoint:** Run `pwsh -File scripts/build_all.ps1`, `pwsh -File scripts/test_all.ps1`, and `pwsh -File scripts/preview_ui.ps1` + Layer-2 Visual Review.
 
 ---
 

@@ -130,8 +130,10 @@ Namespace Controls
         Public Async Function ExpiryAndShrinkageCompositeControl_SwitchesSubTabs() As Task
             SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
             Using ctrl As New ExpiryAndShrinkageCompositeControl(Nothing, UserRole.Manager, True)
+                Assert.True(ctrl.IsExpiryMonitorActive)
                 Assert.NotEmpty(GetAllControls(ctrl).OfType(Of ExpiryMonitorControl)())
                 Await ctrl.SelectSubTabAsync("Shrinkage Log")
+                Assert.False(ctrl.IsExpiryMonitorActive)
                 Assert.NotEmpty(GetAllControls(ctrl).OfType(Of ShrinkageControl)())
             End Using
         End Function

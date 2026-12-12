@@ -7,7 +7,7 @@ Use this adapter for an **optional second-model QA pass** (GLM) after closing An
 ## 1. Pre-Flight Host & Zone A Rules
 
 1. **Close Antigravity completely** before opening ZCode.
-2. Open `c:\Users\maxsa\Documents\Agri_ERP_Accounting` in ZCode with native Computer Use enabled.
+2. Open `c:\dev\Agri_ERP_Accounting` in ZCode with native Computer Use enabled.
 3. Read [`../../SKILL.md`](../../SKILL.md) and confirm `git status --short` is clean before starting.
 4. **Never edit tracked files** (`src/`, `db/`, `shared-primitives/`, `docs/`, `scripts/`, `.agents/`). Never commit or push from a QA pass.
 

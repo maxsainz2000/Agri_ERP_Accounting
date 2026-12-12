@@ -32,8 +32,8 @@ This design separates **verifiable UI contracts** (this document and determinist
 *   **Establish a Single Verifiable WinForms Design Contract (Document 7):** Define concrete Windows 11 Fluent Light surface, border, contrast (`>= 4.5:1` text, `>= 3.0:1` interactive CTA/status indicators), typography, spacing, and Philippine agri-retail ergonomics rules across two declarative density presets (`PosCounter` for `SalesCartControl` and checkout tender; `ErpOperational` for operational grids, dashboards, and back-office POS views).
 *   **Deliver a Project-Local WinForms Taste Skill:** Version a two-file `.NET 10` VB.NET WinForms Taste Skill in Git (`.agents/skills/vista-winforms-design/SKILL.md` and `.agents/skills/vista-winforms-design/references/visual_critic_rubric.md`) linking to this document and [`shared-primitives/UI/UiThemePalette.vb`](../../shared-primitives/UI/UiThemePalette.vb).
 *   **Enforce DPI-Safe Layouts Across 100%, 125%, and 150% Windows Scaling:** Lock `1280×720` as the minimum logical (96-DPI DIP) workspace (`1280×720 @ 100%`, `1600×900 @ 125%`, `1920×1080 @ 150%`), require `AutoScaleMode.Dpi` + `AutoScaleDimensions = (96, 96)` with container-driven layouts (`TableLayoutPanel`/`FlowLayoutPanel`/`Dock`), remove hardcoded `AutoScrollMinSize` hosts across all four apps, and normalize 100%-DPI preview captures deterministically under `HighDpiMode.DpiUnaware`.
-*   **Keep Stock WinForms Controls With `8` Code-Only Shared UI Files:** Bound `shared-primitives/UI/` to `8` zero-`.resx` VB.NET files under `Namespace Global.VISTA.Shared.UI` (`25` canonical primitives total), fixing `#0078D7` header bleed and synchronizing across all four solutions via [`scripts/verify_shared_primitives.ps1`](../../scripts/verify_shared_primitives.ps1) with `>= 85%` unit-test coverage on pure `VistaDpiHelper` in [`scripts/test_all.ps1`](../../scripts/test_all.ps1).
-*   **Ship a Fast, Bounded Layer-1 Deterministic Batch Auditor:** Consolidate all four `ValidateControlTree` copies into one `#If DEBUG` `VistaLayoutAuditor`, switch [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1) to single-process batch capture (`4` executable launches total) with frozen [`ManilaBusinessClock`](../../shared-primitives/Data/ManilaBusinessClock.vb) time and `-Module`/`-Screen`/`-State`/`-SkipModals` filters, emit `audit-report.json`, capture `38` non-login main shells/controls, `34` non-login modals, `4` `LoginForm` state sets (`idle`/`rotation`/`error`), and `1–2` representative empty/error screens per app, and enforce a per-app `Baseline` -> `Strict` ratchet so Gate 4 remains green across every phase.
+*   **Keep Stock WinForms Controls With `11` Code-Only Shared UI Files:** Bound `shared-primitives/UI/` to `11` zero-`.resx` VB.NET files under `Namespace Global.VISTA.Shared.UI` (`34` canonical primitives total, adding `NotificationItemDto`, `NotificationBellControl`, and `ReportPreviewDialog`), fixing `#0078D7` header bleed and synchronizing across all four solutions via [`scripts/verify_shared_primitives.ps1`](../../scripts/verify_shared_primitives.ps1) with `>= 85%` unit-test coverage on pure `VistaDpiHelper` in [`scripts/test_all.ps1`](../../scripts/test_all.ps1).
+*   **Ship a Fast, Bounded Layer-1 Deterministic Batch Auditor:** Consolidate all four `ValidateControlTree` copies into one `#If DEBUG` `VistaLayoutAuditor`, switch [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1) to single-process batch capture (`4` executable launches total) with frozen [`ManilaBusinessClock`](../../shared-primitives/Data/ManilaBusinessClock.vb) time and `-Module`/`-Screen`/`-State`/`-SkipModals` filters, emit `audit-report.json`, capture `46` non-login main shells/controls, `41` non-login modals, `4` `LoginForm` state sets (`idle`/`rotation`/`error`), and `1–2` representative empty/error screens per app (`161` PNGs total), and enforce a per-app `Baseline` -> `Strict` ratchet so Gate 4 remains green across every phase.
 *   **Enforce Independent, Scoped Layer-2 Visual Critique:** Run the fresh-context Visual Critic agent step only after Layer 1 passes with `0` violations, scoped to the active phase's `-Module`/`-Screen` captures in batches of `4–6` PNGs under a blind binary rubric (`BLOCKER`/`MAJOR` only, max `2` fix-critique iterations, barred from overriding Tier-1 invariants in [`GEMINI.md`](../../GEMINI.md) §2.5), graduating recurring defect classes into Layer 1.
 *   **Execute Five Sequential Phases With Full Governance Parity:** Deliver Phase 1 (Foundation) followed by four independent per-app migration phases (**Phase 2: `VISTA.PointOfSale` -> Phase 3: `VISTA.Accounting` -> Phase 4: `VISTA.Procurement` -> Phase 5: `VISTA.Inventory`**), keeping [`GEMINI.md`](../../GEMINI.md) (`<= 24,000` bytes), [`docs/designs/SITEMAP.md`](SITEMAP.md), [`docs/README.md`](../README.md), companion specs, and [`scripts/verify_docs_links.ps1`](../../scripts/verify_docs_links.ps1) synchronized at every commit.
 
@@ -41,7 +41,7 @@ This design separates **verifiable UI contracts** (this document and determinist
 
 *   **Third-Party WinForms UI NuGet Suites:** No `AntdUI`, `Krypton.Toolkit`, `DevExpress`, `Syncfusion`, `Bunifu`, or `Guna` packages.
 *   **Full Custom GDI+ Widget Replacements or Custom Input Borders:** No custom-drawn replacements or `WM_NCPAINT`/wrapper-panel border hacks for native `DataGridView`, `TextBox`, `ComboBox`, `DateTimePicker`, or `NumericUpDown`.
-*   **Full `38 × 3` Synthetic State Capture Matrix:** Do not multiply all `38` main screens across populated, empty, and error preview stubs (avoiding redundant fixture maintenance overhead).
+*   **Full `46 × 3` Synthetic State Capture Matrix:** Do not multiply all `46` main screens across populated, empty, and error preview stubs (avoiding redundant fixture maintenance overhead).
 *   **Web-Origin Visual Effects & Dark Mode:** No `Timer`-driven animations/springs, faux glassmorphism/blur/opacity overlays, drop shadows inside scrolling grids, Win32 DWM P/Invoke chrome overrides, or Dark Mode theming.
 *   **Architectural or Domain Logic Changes:** No cross-solution `<ProjectReference>` links, shared UI DLLs, database DDL changes, Philippine Bureau of Internal Revenue (`BIR`) tax arithmetic edits, role-based access control (`RBAC`) grant changes, CSV/PDF report exporter copy changes, or service/repository rewrites outside injectable preview states and UI display labels.
 
@@ -75,7 +75,7 @@ None — all architectural, DPI, modal/state, specification placement, and rollo
 *   **Given:** A developer or AI coding agent modifies a form, control, or modal dialog during a per-app migration phase using the project-local WinForms Taste Skill (`.agents/skills/vista-winforms-design/SKILL.md`).
 *   **When:** The author runs [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1) (either scoped via `-Module`/`-Screen`/`-State` during inner-loop editing or across all four apps before commit).
 *   **Then:**
-    1.  Each targeted executable boots once in single-process batch mode (`4` process launches for a full sweep), freezes [`ManilaBusinessClock`](../../shared-primitives/Data/ManilaBusinessClock.vb) to a fixed preview timestamp, runs deterministic 100%-DPI captures under `HighDpiMode.DpiUnaware`, and audits `38` main shells/controls, `34` natural-size modals, `4` `LoginForm` state sets, and representative empty/error states.
+    1.  Each targeted executable boots once in single-process batch mode (`4` process launches for a full sweep), freezes [`ManilaBusinessClock`](../../shared-primitives/Data/ManilaBusinessClock.vb) to a fixed preview timestamp, runs deterministic 100%-DPI captures under `HighDpiMode.DpiUnaware`, and audits `46` main shells/controls, `41` natural-size modals, `4` `LoginForm` state sets, and representative empty/error states (`161` PNGs total).
     2.  The canonical `#If DEBUG` `VistaLayoutAuditor` enforces `Baseline` rules on un-migrated apps and all `Strict` rules (including `DPI_AUTOSCALE_MISSING`, descender/button/radio clipping, `GRID_HEADER_BLEED`, `GRID_CRITICAL_CELL_TRUNCATION`, `CONTROL_UNNAMED`, and `PREVIEW_MESSAGEBOX_TRAP`) on migrated apps, writing structured `artifacts/ui-previews/audit-report.json`.
     3.  `#If DEBUG` preprocessor guards exclude `VistaLayoutAuditor` and per-app `PreviewHarness` types from `Release` compilation.
 
@@ -98,7 +98,7 @@ The architecture separates authoring contracts, shared WinForms primitives, dete
 ```mermaid
 flowchart TD
     Spec["Document 7: vista_design_system.md (Verifiable Contract)"] --> Skill["WinForms Taste Skill (.agents/skills/vista-winforms-design/)"]
-    Spec --> Primitives["shared-primitives/UI/ (8 Code-Only VB.NET Files)"]
+    Spec --> Primitives["shared-primitives/UI/ (11 Code-Only VB.NET Files)"]
     Primitives --> Sync["scripts/verify_shared_primitives.ps1 -Sync (SHA-256 Parity)"]
     Sync --> Apps["4 Standalone .NET 10 WinForms Apps (POS, Accounting, Procurement, Inventory)"]
     Skill --> Agent["Authoring Agent / Developer"]
@@ -189,9 +189,9 @@ Native WinForms input controls (`TextBox`, `ComboBox`, `DateTimePicker`, `Numeri
 *   Scale programmatic heights, paddings, grid metrics, and custom `OnPaint` chart geometry (`SpendBarChartControl`, `AccountingTrendBarChartControl`) through pure, stateless `VistaDpiHelper.ScalePx(logicalPx, dpi)`.
 *   Every custom `OnPaint` control enables `DoubleBuffered = True` and `ResizeRedraw = True`, wraps temporary GDI+ pens/brushes/paths in `Using`, and extracts chart geometry (`ComputeChartLayout`) into a pure helper unit-tested in its owning test project (`VISTA.Accounting.Tests`, `VISTA.Procurement.Tests`) to prevent title/legend collisions without cross-app interfaces.
 
-### 4. Bounded Code-Only `shared-primitives/UI/` Architecture (`8` UI Files Total)
+### 4. Bounded Code-Only `shared-primitives/UI/` Architecture (`11` UI Files Total)
 
-To preserve zero-DLL 4-app isolation and `Option Strict On` / `TreatWarningsAsErrors=true` safety on `.NET 10`, `shared-primitives/UI/` is bounded to **`8` pure `.vb` files** (zero `.resx` or `.Designer.vb` files; all declaring `Namespace Global.VISTA.Shared.UI`; all public custom-control properties annotated with `<DesignerSerializationVisibility(...)>` or `<DefaultValue(...)>` to prevent `.NET 10` analyzer warning `WFO1000`):
+To preserve zero-DLL 4-app isolation and `Option Strict On` / `TreatWarningsAsErrors=true` safety on `.NET 10`, `shared-primitives/UI/` is bounded to **`11` pure `.vb` files** (zero `.resx` or `.Designer.vb` files; all declaring `Namespace Global.VISTA.Shared.UI`; all public custom-control properties annotated with `<DesignerSerializationVisibility(...)>` or `<DefaultValue(...)>` to prevent `.NET 10` analyzer warning `WFO1000`):
 
 | # | File in `shared-primitives/UI/` | Status | Responsibility |
 | :-: | :--- | :--- | :--- |
@@ -203,8 +203,11 @@ To preserve zero-DLL 4-app isolation and `Option Strict On` / `TreatWarningsAsEr
 | 6 | [`VistaControlStyling.vb`](../../shared-primitives/UI/VistaControlStyling.vb) | New (Always Compiled) | Unified `StylePrimaryButton`, `StyleSecondaryButton`, `StyleDangerButton`, `StyleNavButton`, `CreateSidebarNavFlow`, `CreateMetricCard` factory, `StyleReadOnlyBanner`, `AttachPosFocusTint`, and promoted managed `UiPreviewContext` (`IsPreviewMode`, `ShowWarning`, `ConsumeSuppressedMessageBoxes`) replacing duplicated `*ShellHelper` button/warning code with zero Win32 P/Invoke |
 | 7 | [`VistaSurfacePrimitives.vb`](../../shared-primitives/UI/VistaSurfacePrimitives.vb) | New | Two double-buffered, zero-`.resx` surface controls (`WFO1000`-annotated): `VistaCardPanel` (`1px` `Border` outline + optional `3px` semantic left accent stripe + DPI-scaled padding) and `VistaStateOverlay` (shared empty, inline error, and loading overlay with plain-English message + recovery action button) |
 | 8 | [`VistaLayoutAuditor.vb`](../../shared-primitives/UI/VistaLayoutAuditor.vb) | New (`#If DEBUG`, `Public`) | Canonical Layer-1 deterministic auditor, batch runner (`RunBatch` with async load hook and frozen `ManilaBusinessClock`), and `audit-report.json` serializer (excluded from Release compilation by `#If DEBUG`) |
+| 9 | [`NotificationItemDto.vb`](../../shared-primitives/UI/NotificationItemDto.vb) | Added (Capstone) | Pure notification DTO (`Title`, `Detail`, `Severity`, `TargetTabKey`, `TargetSubTabKey`) and `NotificationSeverity` enum |
+| 10 | [`NotificationBellControl.vb`](../../shared-primitives/UI/NotificationBellControl.vb) | Added (Capstone) | Code-only `UserControl` header bell with severity contrast (`Danger` / `WarningText` `#92400E` / `Muted`) and tab/sub-tab deep-link menu |
+| 11 | [`ReportPreviewDialog.vb`](../../shared-primitives/UI/ReportPreviewDialog.vb) | Added (Capstone) | Shared zero-`.resx` A4 PDF preview `Form` (`880×600`, page navigation, Print, Save PDF) replacing Accounting's local `.resx` dialog |
 
-Total canonical primitives across `shared-primitives/` move from `21` to `25`. [`scripts/verify_shared_primitives.ps1`](../../scripts/verify_shared_primitives.ps1) reports manifest counts dynamically, while [`docs/designs/vista_4app_architecture.md`](vista_4app_architecture.md) §7 remains the sole prose enumeration of the manifest.
+Total canonical primitives across `shared-primitives/` stand at `34` files (`11` in `shared-primitives/UI/`). [`scripts/verify_shared_primitives.ps1`](../../scripts/verify_shared_primitives.ps1) reports manifest counts dynamically, while [`docs/designs/vista_4app_architecture.md`](vista_4app_architecture.md) §7 remains the sole prose enumeration of the manifest.
 
 ### 5. Layer-1 Deterministic Batch Auditor & Preview Pipeline
 
@@ -221,8 +224,8 @@ Total canonical primitives across `shared-primitives/` move from `21` to `25`. [
 
 | Target Kind | Coverage Scope | Capture Dimensions & Filename Pattern |
 | :--- | :--- | :--- |
-| `Screen` | All **`38`** non-login main shells (`13`) and hosted `UserControl`s (`25`) across the 4 apps | `1280×720` and `1920×1080` (`<prefix>_<Screen>_<W>x<H>.png`) |
-| `Dialog` | All **`34`** non-login modal dialogs + **`4`** `LoginForm`s (`idle`, `rotation`, `error` states) | Natural `Form.ClientSize` at 100% DPI (`<= 960×640`, never stretched; `<prefix>_<Dialog>_natural.png`, `<prefix>_LoginForm_<state>_natural.png`) |
+| `Screen` | All **`46`** non-login main shells (`13`) and hosted `UserControl`s (`33`) across the 4 apps | `1280×720` and `1920×1080` (`<prefix>_<Screen>_<W>x<H>.png`) |
+| `Dialog` | All **`41`** non-login modal dialogs + **`4`** `LoginForm`s (`idle`, `rotation`, `error` states) | Natural `Form.ClientSize` at 100% DPI (`<= 960×640`, never stretched; `<prefix>_<Dialog>_natural.png`, `<prefix>_LoginForm_<state>_natural.png`) |
 | `State` | `1–2` representative grid/dashboard screens per app in `empty` and `error` states via `VistaStateOverlay` | `1280×720` (`<prefix>_<Control>_<state>_1280x720.png`) |
 
 #### 5.3 Per-App Strictness Ratchet & Named Audit Rules
@@ -267,7 +270,7 @@ Every run writes `artifacts/ui-previews/audit-report.json` (gitignored); scoped 
 ### 7. Workspace Governance Integration
 
 *   **[`GEMINI.md`](../../GEMINI.md):** Add concise pointer rows (`<= 500` bytes net addition, staying within the `24,000`-byte cap) referencing Document 7 and the WinForms Taste Skill; update §2.4 (`Documents 1–6` -> `Documents 1–7`), §4.1 (`26px`/`28px` -> density presets in Document 7), and remove hardcoded `21`-file counts.
-*   **[`docs/designs/vista_4app_architecture.md`](vista_4app_architecture.md), [`docs/designs/SITEMAP.md`](SITEMAP.md), and [`docs/README.md`](../README.md):** Update Document 1 §7 manifest to `25` primitives, update `of 6` -> `of 7` across SITEMAP/Document 1, remove stale `"modal dialog preview harnesses omitted"` clauses, and summarize preview target counts in [`docs/README.md`](../README.md) §3.
+*   **[`docs/designs/vista_4app_architecture.md`](vista_4app_architecture.md), [`docs/designs/SITEMAP.md`](SITEMAP.md), and [`docs/README.md`](../README.md):** Update Document 1 §7 manifest to `34` primitives, update `of 6` -> `of 7` across SITEMAP/Document 1, remove stale `"modal dialog preview harnesses omitted"` clauses, and summarize preview target counts (`161` PNGs) in [`docs/README.md`](../README.md) §3.
 *   **[`scripts/verify_docs_links.ps1`](../../scripts/verify_docs_links.ps1):** Extend relative link and `#anchor` checks to `.agents/skills/**/*.md` without requiring SITEMAP registration.
 *   **Phased Rollout Boundaries:** Phase 1 (Foundation) owns Document 7 finalization, the WinForms Taste Skill, `shared-primitives/UI/` updates, batch `VistaLayoutAuditor` (`Baseline`), and script/doc governance updates. Phases 2–5 (`VISTA.PointOfSale` -> `VISTA.Accounting` -> `VISTA.Procurement` -> `VISTA.Inventory`) modify only their own `src/VISTA.<App>/` directory, their module entry in [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1), and their module spec.
 
@@ -280,14 +283,14 @@ Eight architectural alternatives were evaluated against `.NET 10` VB.NET strictn
 ### Alternative A: Adopt `AntdUI` (Apache-2.0 `.NET 10` WinForms NuGet UI Library)
 
 *   **Pros:** Permissive Apache-2.0 license; pure GDI+ vector components with pre-built dashboard widgets.
-*   **Cons:** `AntdUI.Table`, `Button`, `Input`, and `Select` inherit from `AntdUI.IControl` instead of native WinForms `DataGridView`/`Button`/`TextBox`, forcing a rewrite of `38` screens, `34` modal dialogs, `4` `LoginForm`s, event handlers, and grid bindings; breaks `DataGridView`-based layout inspection in `VistaLayoutAuditor`; layered shadow popovers risk blank or corrupted off-screen `DrawToBitmap` captures; implements Ant Design web styling rather than Windows 11 Fluent Light; relies on C#-first APIs with rapid minor-version churn and Chinese-primary documentation.
+*   **Cons:** `AntdUI.Table`, `Button`, `Input`, and `Select` inherit from `AntdUI.IControl` instead of native WinForms `DataGridView`/`Button`/`TextBox`, forcing a rewrite of `46` screens, `41` modal dialogs, `4` `LoginForm`s, event handlers, and grid bindings; breaks `DataGridView`-based layout inspection in `VistaLayoutAuditor`; layered shadow popovers risk blank or corrupted off-screen `DrawToBitmap` captures; implements Ant Design web styling rather than Windows 11 Fluent Light; relies on C#-first APIs with rapid minor-version churn and Chinese-primary documentation.
 *   **Reason for Rejection:** High rewrite and debugging cost across four strict VB.NET executables, visual incompatibility with Windows 11 Fluent Light, and loss of native `DataGridView`/auditor compatibility.
 
 ### Alternative B: Adopt `Krypton.Toolkit` (BSD-3-Clause `.NET 10` WinForms NuGet UI Suite)
 
 *   **Pros:** Permissive BSD-3-Clause license; supports `net10.0-windows`; `KryptonDataGridView` inherits from native `DataGridView`.
 *   **Cons:** Built around Microsoft Office Ribbon themes rather than Windows 11 Fluent Light; swaps base types (`KryptonForm`, `KryptonButton`, `KryptonTextBox`, `KryptonComboBox`) and injects verbose `StateCommon`/`StateNormal` boilerplate into `.Designer.vb` files; adds multi-megabyte assemblies to all four standalone executables; custom non-client chrome conflicts with `FormBorderStyle.None` + `DrawToBitmap` captures.
-*   **Reason for Rejection:** Heavy binary footprint and `.Designer.vb` serialization churn for styling achievable directly with `8` bounded stock-WinForms primitives.
+*   **Reason for Rejection:** Heavy binary footprint and `.Designer.vb` serialization churn for styling achievable directly with `11` bounded stock-WinForms primitives.
 
 ### Alternative C: Build a Full Custom GDI+ Widget Library Inside `shared-primitives/UI/`
 
@@ -304,7 +307,7 @@ Eight architectural alternatives were evaluated against `.NET 10` VB.NET strictn
 ### Alternative E: Keep Per-Screen Cold Process Spawns & Send All Captures to One Visual Critic Subagent
 
 *   **Pros:** Reuses [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1)'s existing per-screen CLI loop without batch refactoring.
-*   **Cons:** Expanding coverage from `42` targets (`84` process launches) to `38` screens (`76` PNGs) + `34` modals + `4` `LoginForm` state sets (`12` PNGs) + `8` empty/error state targets (`2` states = `16` PNGs; `138` PNGs total) multiplies cold `.NET 10` process launches past `130+` per run; sending an entire app's `20–40` PNGs into one Visual Critic subagent inflates vision token cost and degrades recall across middle images.
+*   **Cons:** Expanding coverage from `42` targets (`84` process launches) to `46` screens (`92` PNGs) + `41` modals + `4` `LoginForm` state sets (`12` PNGs) + `8` empty/error state targets (`2` states = `16` PNGs; `161` PNGs total) multiplies cold `.NET 10` process launches past `150+` per run; sending an entire app's `33–53` PNGs into one Visual Critic subagent inflates vision token cost and degrades recall across middle images.
 *   **Reason for Rejection:** Single-process batch capture (`4` launches total) paired with phase-scoped `4–6` PNG Visual Critic batches keeps both execution latency and vision token cost bounded.
 
 ### Alternative F: Tighten `ValidateControlTree` Globally Across All 4 Apps in Phase 1 (Foundation)
@@ -313,11 +316,11 @@ Eight architectural alternatives were evaluated against `.NET 10` VB.NET strictn
 *   **Cons:** Immediately fails Gate 4 ([`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1)) on all un-migrated apps during Phase 1, blocking the mandatory atomic commit protocol in [`GEMINI.md`](../../GEMINI.md) §2.2 and forcing a simultaneous four-app migration.
 *   **Reason for Rejection:** Per-app `Baseline` -> `Strict` ratcheting preserves green Gate 4 across all five phases while preventing regressions in every completed app.
 
-### Alternative G: Capture All `38` Main Screens × `3` Synthetic States (`populated`/`empty`/`error`)
+### Alternative G: Capture All `46` Main Screens × `3` Synthetic States (`populated`/`empty`/`error`)
 
 *   **Pros:** Visual snapshot of every screen in every empty and error permutation.
-*   **Cons:** Adds `76` redundant synthetic preview-stub variants across four `PreviewHarness.vb` files to re-verify the same `VistaStateOverlay` component.
-*   **Reason for Rejection:** Natural-size capture of all `34` modals, `4` `LoginForm` state sets, and `1–2` representative empty/error screens per app exercises `VistaStateOverlay` without redundant fixture overhead.
+*   **Cons:** Adds `92` redundant synthetic preview-stub variants across four `PreviewHarness.vb` files to re-verify the same `VistaStateOverlay` component.
+*   **Reason for Rejection:** Natural-size capture of all `41` modals, `4` `LoginForm` state sets, and `1–2` representative empty/error screens per app exercises `VistaStateOverlay` without redundant fixture overhead.
 
 ### Alternative H: Embed Verifiable UI Design System Tokens Inside `vista_4app_architecture.md`
 
@@ -400,9 +403,9 @@ Work executed in **five sequential phases** (Phase 1 Foundation followed by four
     *   Created [`VISTA.PointOfSale/Preview/PreviewHarness.vb`](../../src/VISTA.PointOfSale/VISTA.PointOfSale/Preview/PreviewHarness.vb), [`VISTA.Accounting/Preview/PreviewHarness.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Preview/PreviewHarness.vb), [`VISTA.Procurement/Preview/PreviewHarness.vb`](../../src/VISTA.Procurement/VISTA.Procurement/Preview/PreviewHarness.vb), and [`VISTA.Inventory/Preview/PreviewHarness.vb`](../../src/VISTA.Inventory/VISTA.Inventory/Preview/PreviewHarness.vb) (`#If DEBUG` only): host declarative screen/modal/state registries, deterministic in-memory sample DTOs/stores derived exclusively from [`ManilaBusinessClock`](../../shared-primitives/Data/ManilaBusinessClock.vb) (zero `DateTime.UtcNow`/`Date.Today`), pass `AwaitPreviewInitialLoad` to `VistaLayoutAuditor.RunBatch` for POS/Accounting shells and async dialogs, and route preview warning suppression through `UiPreviewContext` across all four apps.
 8.  **[`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1) (Modify):**
     *   **Scope:** Single-process batch orchestrator + scoped CLI + `audit-report.json` merger.
-    *   **Proposed Changes:** Added optional parameters `-Module`, `-Screen`, `-State`, `[switch]$SkipModals` (all `34` modals and `4` `LoginForm` state sets included by default); all four modules now enforce `AuditProfile = 'Strict'`; writes one batch manifest JSON per module and launches each Debug `.exe` once (`4` process launches total, retaining `30000`ms timeout); verifies PNG dimensions (`1280×720`/`1920×1080` for `38` `Screen`s; `<= 960×640` natural size for `34` `Dialog`s + `4` `LoginForm`s); merges module results into `artifacts/ui-previews/audit-report.json` (scoped runs replace only matching module/screen entries).
+    *   **Proposed Changes:** Added optional parameters `-Module`, `-Screen`, `-State`, `[switch]$SkipModals` (all `41` modals and `4` `LoginForm` state sets included by default); all four modules now enforce `AuditProfile = 'Strict'`; writes one batch manifest JSON per module and launches each Debug `.exe` once (`4` process launches total, retaining `30000`ms timeout); verifies PNG dimensions (`1280×720`/`1920×1080` for `46` `Screen`s; `<= 960×640` natural size for `41` `Dialog`s + `4` `LoginForm`s); merges module results into `artifacts/ui-previews/audit-report.json` (scoped runs replace only matching module/screen entries).
 9.  **[`scripts/verify_shared_primitives.ps1`](../../scripts/verify_shared_primitives.ps1) (Modify):**
-    *   **Scope:** Expand manifest (`21` -> `25`) and emit dynamic counts.
+    *   **Scope:** Expand manifest (`21` -> `34`) and emit dynamic counts.
     *   **Proposed Changes:** Add the `4` new `UI\*.vb` paths to `$canonicalRelativePaths`, replace hardcoded `"21/21"` output string with dynamic `$($canonicalRelativePaths.Count)/$($canonicalRelativePaths.Count)`, and run `-Sync` to mirror into all four `src/VISTA.<App>/VISTA.<App>/Shared/UI/` trees.
 10. **[`scripts/test_all.ps1`](../../scripts/test_all.ps1) (Modify) + 4 Unit Test Files (Create):**
     *   **Scope:** `>= 85%` offline xUnit coverage on `VistaDpiHelper` + deterministic auditor & contrast tests.
@@ -475,11 +478,11 @@ Work executed in **five sequential phases** (Phase 1 Foundation followed by four
 
 Phases 1–5 must pass all five automated workspace gates before creating an atomic local commit; Phases 2–5 must additionally pass the Layer-2 Visual Critic and manual live High-DPI smoke-check:
 
-*   **Gate 1 — Shared Primitives & Project Audit:** `pwsh -File scripts/verify_shared_primitives.ps1` confirms `25/25` SHA-256 parity across `shared-primitives/` and all four `Shared/` trees, zero stray files, strict VB flags (`OptionStrict=On`, `OptionExplicit=On`, `OptionCompare=Binary`, `TreatWarningsAsErrors=true`), and zero cross-solution `<ProjectReference>` links.
+*   **Gate 1 — Shared Primitives & Project Audit:** `pwsh -File scripts/verify_shared_primitives.ps1` confirms `34/34` SHA-256 parity across `shared-primitives/` and all four `Shared/` trees, zero stray files, strict VB flags (`OptionStrict=On`, `OptionExplicit=On`, `OptionCompare=Binary`, `TreatWarningsAsErrors=true`), and zero cross-solution `<ProjectReference>` links.
 *   **Gate 2 — All-Solution Release Build:** `pwsh -File scripts/build_all.ps1` compiles all four `.slnx` solutions in `Release` with `0` errors and `0` warnings (including zero `.NET 10` `WFO1000` warnings). `#If DEBUG` preprocessor guards exclude `VistaLayoutAuditor` and per-app `PreviewHarness` types from Release compilation.
 *   **Gate 3 — Full Test Suite & Coverage:** `pwsh -File scripts/test_all.ps1` passes `100%` of offline xUnit tests (`0` failed, `0` skipped) with `>= 90%` branch coverage on `VatCalculator` / `Calculators/` and `>= 85%` line coverage on `$pureSharedCoveredClasses` (including `VistaDpiHelper`), `ComputeChartLayout` unit tests in Accounting/Procurement, and `Services/`.
 *   **Gate 4 — Layer-1 Batch UI Preview & Deterministic Audit:** `pwsh -File scripts/preview_ui.ps1` boots each app once (`4` launches total, frozen `ManilaBusinessClock`), passes `Baseline` on un-migrated apps and all `14` `Strict` rules (`DPI_AUTOSCALE_MISSING`, natural-size modal bounds `<= 960×640`, `0` `#0078D7` bleeds, `0` `PREVIEW_MESSAGEBOX_TRAP` violations) on migrated apps, writing `0` violations to `artifacts/ui-previews/audit-report.json`.
-*   **Gate 5 — Documentation & Skill Link Integrity:** `pwsh -File scripts/verify_docs_links.ps1` verifies `0` broken relative links or `#anchor` targets across [`GEMINI.md`](../../GEMINI.md) (`<= 24,000` bytes), [`docs/README.md`](../README.md), [`docs/designs/SITEMAP.md`](SITEMAP.md), all `8` `docs/designs/vista_*.md` documents, and `.agents/skills/**/*.md`.
+*   **Gate 5 — Documentation & Skill Link Integrity:** `pwsh -File scripts/verify_docs_links.ps1` verifies `0` broken relative links or `#anchor` targets across [`GEMINI.md`](../../GEMINI.md) (`<= 24,000` bytes), [`docs/README.md`](../README.md), [`docs/designs/SITEMAP.md`](SITEMAP.md), all `9` `docs/designs/vista_*.md` documents, and `.agents/skills/**/*.md`.
 *   **Layer-2 Scoped Visual Critic (Phases 2–5):** After Gate 4 exits `0`, the orchestrator dispatches the active phase's PNGs listed in `audit-report.json` in `4–6` PNG batches to a blind fresh-context Visual Critic subagent using `visual_critic_rubric.md`; require `0` `BLOCKER` and `0` `MAJOR` findings within at most `2` fix-critique cycles.
 *   **Manual Live High-DPI Smoke-Check (Phases 2–5):** Launch the overhauled phase executable on Windows Display Scale `125%` (`1600×900`+) and `150%` (`1920×1080`) and confirm zero clipped text, zero overlapping controls, zero horizontal grid scrollbars, and legible header/row heights on the primary workspace, one dense grid, and one modal dialog.
 

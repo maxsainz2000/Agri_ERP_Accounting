@@ -78,7 +78,7 @@ Namespace Global.VISTA.Shared.UI
             _btnBell.ForeColor = If(
                 _items.Any(Function(x) x.Severity = NotificationSeverity.Critical),
                 UiThemePalette.Danger,
-                If(count > 0, UiThemePalette.Warning, UiThemePalette.Muted))
+                If(count > 0, UiThemePalette.WarningText, UiThemePalette.Muted))
         End Sub
 
         Private Sub OnBellClick(sender As Object, e As EventArgs)
