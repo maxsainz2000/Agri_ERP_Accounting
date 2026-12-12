@@ -41,7 +41,7 @@ External IT evaluators will operate the four compiled VISTA desktop applications
 *   **NG3 — Duplicating Deterministic Unit, CUJ, Static Layout, or Idle-Timer Gates:** Exhaustive VAT/rounding/proration arithmetic permutations ([scripts/test_all.ps1](../../scripts/test_all.ps1) `-IncludeCuj`), static 161-target visual layout audits ([scripts/preview_ui.ps1](../../scripts/preview_ui.ps1)), and waiting 20 real minutes for `WinFormsIdleMonitor` countdowns stay in existing automated suites.
 *   **NG4 — Multi-Window Concurrent GUI Launches:** Running 2–4 VISTA executables simultaneously to simulate concurrency or synergy. VISTA has zero IPC; synergy runs sequentially and concurrency uses out-of-band headless SQL perturbations against a single open GUI.
 *   **NG5 — Production Source Instrumentation:** Adding test flags, conditional QA hooks, or extra NuGet packages to `src/` or `shared-primitives/` (which would violate [scripts/verify_shared_primitives.ps1](../../scripts/verify_shared_primitives.ps1) parity and alter production binaries).
-*   **NG6 — Building the `FlaUI.UIA3` Fallback Up Front:** `tools/vista-uia-cli/` is specified strictly as a conditional contingency path triggered only if `cua-driver` fails the Phase 0 smoke test.
+*   **NG6 — Building the `FlaUI.UIA3` Fallback Up Front:** `tools/vista-uia-cli/` remains a conditional bridge, not a primary runner. It was activated on 2026-12-12 because ZCode Computer Use deadlocked on synchronous modals; it stays outside `src/` and does not replace the Antigravity `cua-driver` path.
 
 ## Open Questions
 
@@ -188,8 +188,8 @@ Because `SalesCartControl.ExecuteCheckoutAsync()` and `ReceiptPreviewDialog` unc
      * Entering a numeric value into composite `NumericUpDown` (`nudTendered`).
      * Opening and dismissing a modal dialog (`CartDiscountDialog` `F4` -> `Esc`).
      * Peak incremental host RAM delta `<= 450 MB` and clean teardown.
-3. **Conditional `FlaUI.UIA3` Escape Hatch (`tools/vista-uia-cli/` — Built Only If Phase 0 Fails):**
-   * If `cua-driver` fails any Phase 0 criterion, implementation pivots immediately to a standalone `.NET 10` console bridge under `tools/vista-uia-cli/` (outside `src/`, invisible to [scripts/verify_shared_primitives.ps1](../../scripts/verify_shared_primitives.ps1) and [scripts/build_all.ps1](../../scripts/build_all.ps1)) exposing 7 deterministic UIA commands (`launch`, `tree`, `click-id`, `set-text`, `dblclick-grid-row`, `screenshot`, `close`) bound directly to VISTA's existing `.Name` (`AutomationId`) attributes. Because all domain charters under `.agents/skills/vista-adversarial-qa/references/charters/` are driver-agnostic, only a single thin adapter file (`references/adapters/flaui_cli.md`) is added.
+3. **FlaUI.UIA3 Bridge (`tools/vista-uia-cli/` — Active for ZCode Modal-Safe QA):**
+   * Activated on 2026-12-12 after ZCode Computer Use's post-click settle deadlocked on synchronous modals (Win32 `MessageBox` and WinForms `ManagerOverrideDialog`) even though Phase 0 passed. The bridge is a standalone `.NET 10` `FlaUI.UIA3` console app under `tools/vista-uia-cli/` (outside `src/`, invisible to [scripts/verify_shared_primitives.ps1](../../scripts/verify_shared_primitives.ps1) and [scripts/build_all.ps1](../../scripts/build_all.ps1)) exposing 7 deterministic UIA commands (`launch`, `tree`, `click-id`, `set-text`, `dblclick-grid-row`, `screenshot`, `close`) plus `windows`, `select-item`, and `send-keys`. Clicks use `SendInput` without `WaitForInputIdle`; modals are discovered by PID/HWND and screenshots use `PrintWindow`. Because all domain charters under `.agents/skills/vista-adversarial-qa/references/charters/` are driver-agnostic, the only binding is [`flaui_cli.md`](../../.agents/skills/vista-adversarial-qa/references/adapters/flaui_cli.md) (build/usage: [`README.md`](../../tools/vista-uia-cli/README.md)).
 
 ### 6. Portable Skill Layout, Evidence Schema & Governance Integration
 
@@ -198,7 +198,7 @@ To ensure both Antigravity (`cua-driver`) and standalone ZCode (with Antigravity
 *   **`.agents/skills/vista-adversarial-qa/` Layout:**
     *   `SKILL.md`: Shared 3-Zone Privilege Matrix, RAM/single-app rules, hands-off desktop warning, and severity/tier routing.
     *   `references/charters/`: 7 driver-agnostic charters (`00_smoke_dpi.md`, `01_auth_rbac.md`, `02_procurement.md`, `03_inventory.md`, `04_pos.md`, `05_accounting.md`, `06_synergy_relay.md`) linking directly to authoritative `docs/designs/vista_*.md` anchors rather than duplicating VAT/FIFO/RBAC math.
-    *   `references/adapters/`: Thin runner binding sheets (`antigravity_cua.md`, `zcode_standalone.md`) mapping abstract charter verbs to host-specific invocations.
+    *   `references/adapters/`: Thin runner binding sheets (`antigravity_cua.md`, `zcode_standalone.md`, `flaui_cli.md`) mapping abstract charter verbs to host-specific invocations.
     *   `references/defect_report_template.md`: Closed triage schema mapping each finding to `Finding ID` (`<MOD>-<VEC>-<NNN>`), `Severity` (`BLOCKER|MAJOR|MINOR|NIT`, extending [visual_critic_rubric.md](../../.agents/skills/vista-winforms-design/references/visual_critic_rubric.md) with `MINOR` for functional QA), `Governance Tier` (`Tier-1 Code Defect | Tier-2 Spec Inaccuracy | Tier-3 Non-Contract Noise` per [GEMINI.md](../../GEMINI.md) §2.5), `Classification` (`Product Defect | Harness/Env Failure`), `Repro Steps`, `Expected Contract` link, `Actual`, `Screenshot`, and `SQL Audit Excerpt`.
 *   **Run-Scoped Evidence Tree (Gitignored):**
     ```text
@@ -256,7 +256,7 @@ To ensure both Antigravity (`cua-driver`) and standalone ZCode (with Antigravity
 
 *   **Pros**: Deterministic WinForms `AutomationId` targeting, `~40 MB` RAM footprint, zero `150%` DPI coordinate drift, and zero external MCP dependency.
 *   **Cons**: Pre-scripted UIA tests only check paths anticipated by the script author, missing improvised human break-testing and visual glitches, and require building and maintaining a separate `.NET 10` UI automation project up front.
-*   **Reason for Rejection**: Deferred by author as a conditional Day-0 Escape Hatch: `cua-driver` runs first against the Phase 0 `150%` DPI smoke gate, and `tools/vista-uia-cli/` (`FlaUI.UIA3`) is built only if `cua-driver` fails Phase 0.
+*   **Reason for Rejection**: Deferred by author as a conditional Day-0 Escape Hatch; activated on 2026-12-12 for ZCode after Computer Use deadlocked on synchronous modals. `cua-driver` remains the primary Antigravity runner; `tools/vista-uia-cli/` (`FlaUI.UIA3`) is the modal-safe fallback.
 
 ### Alternative H: Running Multiple VISTA Executables Concurrently for Synergy & Concurrency
 
@@ -392,10 +392,10 @@ All changes stay strictly outside production application code (`src/` and `share
 *   **Type / Scope**: Standardized Triage & Evidence Schema
 *   **Rationale & Proposed Changes**: Defines the closed markdown schema for per-phase `defect-report.md` and run-level `SUMMARY.md`: `Finding ID` (`<MOD>-<VEC>-<NNN>`), `Severity` (`BLOCKER|MAJOR|MINOR|NIT`), `Governance Tier` (`Tier-1 Code Defect | Tier-2 Spec Inaccuracy | Tier-3 Non-Contract Noise`), `Attack Vector`, `Classification` (`Product Defect | Harness/Env Failure`), `Context` (Module, Form/Dialog, VISTA Role, `vista_test_*` account), replayable `Repro Steps`, `Expected Contract` relative link, `Actual Observed`, and relative paths to `screenshots/`, `sql-audits/`, `exports/`, and `crash-events.log`.
 
-#### 13. `tools/vista-uia-cli/` and `.agents/skills/vista-adversarial-qa/references/adapters/flaui_cli.md` (Conditional Fallback — Create ONLY If Phase 0 Fails)
+#### 13. `tools/vista-uia-cli/` and `.agents/skills/vista-adversarial-qa/references/adapters/flaui_cli.md` (Active ZCode Modal-Safe Fallback)
 
-*   **Type / Scope**: Conditional `.NET 10` `FlaUI.UIA3` CLI Escape Hatch (Not Built Up Front)
-*   **Rationale & Proposed Changes**: Specified strictly as a contingency if `cua-driver` fails any Phase 0 `150%` DPI gate criterion. Lives under `tools/vista-uia-cli/` (outside `src/`, invisible to [scripts/verify_shared_primitives.ps1](../../scripts/verify_shared_primitives.ps1) and [scripts/build_all.ps1](../../scripts/build_all.ps1)), exposing 7 UIA `AutomationId` commands (`launch`, `tree`, `click-id`, `set-text`, `dblclick-grid-row`, `screenshot`, `close`) bound via `flaui_cli.md` so Charters `01`–`06` remain unchanged.
+*   **Type / Scope**: Standalone `.NET 10` `FlaUI.UIA3` CLI Bridge (Active for ZCode)
+*   **Rationale & Proposed Changes**: Activated on 2026-12-12 when ZCode Computer Use's post-click settle deadlocked on synchronous modals (Win32 `MessageBox` and WinForms `ManagerOverrideDialog`). Lives under `tools/vista-uia-cli/` (outside `src/`, invisible to [scripts/verify_shared_primitives.ps1](../../scripts/verify_shared_primitives.ps1) and [scripts/build_all.ps1](../../scripts/build_all.ps1)), exposing 7 UIA `AutomationId` commands (`launch`, `tree`, `click-id`, `set-text`, `dblclick-grid-row`, `screenshot`, `close`) plus `windows`, `select-item`, and `send-keys`. Clicks use `SendInput` without `WaitForInputIdle`; modals are discovered by PID/HWND; screenshots use `PrintWindow`. Bound via [`flaui_cli.md`](../../.agents/skills/vista-adversarial-qa/references/adapters/flaui_cli.md) so Charters `01`–`06` remain unchanged.
 
 ### Verification Plan
 

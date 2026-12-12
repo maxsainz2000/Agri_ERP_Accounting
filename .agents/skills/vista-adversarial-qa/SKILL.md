@@ -49,6 +49,7 @@ Defect & summary schema: [`references/defect_report_template.md`](references/def
 
 - **Antigravity (`cua-driver` MCP + Fresh Read-Only Subagent):** [`references/adapters/antigravity_cua.md`](references/adapters/antigravity_cua.md)
 - **Standalone ZCode (Computer Use, Antigravity Closed):** [`references/adapters/zcode_standalone.md`](references/adapters/zcode_standalone.md)
+- **ZCode FlaUI.UIA3 CLI Bridge (Modal-Safe Fallback):** [`references/adapters/flaui_cli.md`](references/adapters/flaui_cli.md) — use when a click opens a synchronous modal and Computer Use deadlocks on the post-click settle.
 
 ---
 
