@@ -48,6 +48,14 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 
 ---
 
+## 4. Active Operational Plans (`docs/plans/`)
+
+| Document | Primary Scope | Audience / Usage |
+| :--- | :--- | :--- |
+| [**`demo_deployment.md`**](plans/demo_deployment.md) | **Two-Laptop Defense Demo Deployment**<br>Host/client topology, `scripts/demo/prepare_demo_kit.ps1` kit build, self-contained publishes, `vista_central` dump/restore, `Host='%'` grants, Mobile Hotspot networking, TCP 3306 firewall rule, cross-machine smoke test, and contingency ladder. | Professor's 2026-12-15 system check; archive after the defense. |
+
+---
+
 ### Strict Boundary Invariants
 1. **Output Destination Rule:** Never write new markdown documents, reports, or drafts to the workspace root directory. `GEMINI.md` and `AGENTS.md` are the only authorized markdown files in the root. Direct system architecture specifications to `docs/designs/` and active execution plans to `docs/plans/`.
 2. **Plan Archival Definition of Done:** Completed execution plans in `docs/plans/` must be archived to `docs/archive/plans/YYYY-MM-DD_<name>/`.
