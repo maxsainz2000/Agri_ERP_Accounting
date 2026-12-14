@@ -39,12 +39,12 @@ Build the kit on the room laptop with `scripts/demo/prepare_demo_kit.ps1` (defau
 - `db/05_grants.sql` already creates all four users at `Host='%'`, so no grant changes are needed for remote access.
 - XAMPP's `my.ini` normally leaves `bind-address` commented, so MariaDB listens on all interfaces. `setup_host.ps1` warns if a localhost-only bind or `skip-networking` is active.
 - Windows Firewall blocks inbound 3306 by default; the hotspot network is often classified Public, so the rule covers Private and Public.
-- Copy each app folder to local disk before launching. Do not run from the external drive; unplugging it mid-demo would kill the app.
+- Copy the entire kit folder to local disk on each target laptop and run the scripts from that local copy. Do not run from the external drive; unplugging it mid-demo would kill the app.
 
 ## 5. Tonight (home)
 
 1. On the room laptop: `powershell -File scripts/demo/prepare_demo_kit.ps1`.
-2. Copy the kit to the extra laptop; copy `VISTA.Inventory` to the room laptop as the test client.
+2. Copy the kit folder to the extra laptop; copy it to the room laptop as the test client.
 3. On the extra laptop: start XAMPP MySQL, run `setup_host.ps1` as Administrator, confirm the PASS lines and `Host='%'`.
 4. On the extra laptop: start the Mobile Hotspot; confirm `ipconfig` shows `192.168.137.1`; launch Accounting, Procurement, POS and log in.
 5. On the room laptop: join the hotspot, run `setup_client.ps1 -Server 192.168.137.1 -App VISTA.Inventory -Launch`, log in.
@@ -54,7 +54,7 @@ Build the kit on the room laptop with `scripts/demo/prepare_demo_kit.ps1` (defau
 ## 6. At school (arrive 30 minutes early)
 
 1. Extra laptop: plug in, start MySQL, start the hotspot, confirm the IP.
-2. Inventory laptop: join the hotspot, copy `VISTA.Inventory` locally, run `setup_client.ps1 -Server <host-ip> -App VISTA.Inventory -Launch`, log in.
+2. Inventory laptop: join the hotspot, copy the kit folder locally, run `setup_client.ps1 -Server <host-ip> -App VISTA.Inventory -Launch` from that copy, log in.
 3. Extra laptop: launch Accounting, Procurement, POS; log in.
 4. Run one throwaway cross-machine transaction; reset the dump if it changes demo numbers.
 5. Keep all four apps on the extra laptop as the fallback if the client laptop fails.
