@@ -3,7 +3,7 @@ param(
     [string]$Server,
     [ValidateSet('VISTA.Procurement', 'VISTA.Inventory', 'VISTA.PointOfSale', 'VISTA.Accounting')]
     [string]$App = 'VISTA.Inventory',
-    [string]$KitRoot = $PSScriptRoot,
+    [string]$KitRoot = '',
     [int]$Port = 3306,
     [switch]$Launch,
     [switch]$WhatIf
@@ -12,6 +12,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = $utf8NoBom
+
+if ([string]::IsNullOrWhiteSpace($KitRoot)) {
+    $KitRoot = $PSScriptRoot
+    if ([string]::IsNullOrWhiteSpace($KitRoot)) {
+        $KitRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+    }
+}
 
 if ($Server -notmatch '^[A-Za-z0-9]([A-Za-z0-9\.\-]{0,62})$') {
     Write-Error "Invalid -Server value '$Server'. Use the host laptop's IPv4 address (for example 192.168.137.1)."
