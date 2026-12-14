@@ -202,7 +202,7 @@ $checklist = @'
 - Network: HOST creates a Windows Mobile Hotspot; CLIENT joins it. Host IP is usually 192.168.137.1.
 
 ## Before leaving home
-1. Copy the entire kit folder (all VISTA.* apps, db, setup_host.ps1, setup_client.ps1) to a user-writable local folder (for example C:\VISTA_Demo) on the target laptop. Run the scripts from that local copy, not from the external drive.
+1. Create a user-writable local folder (for example C:\VISTA_Demo) on the target laptop and copy the CONTENTS of this kit folder into it, so that C:\VISTA_Demo\setup_host.ps1 exists (do not nest VISTA_Demo_Kit inside VISTA_Demo). Run the scripts from that local copy, not from the external drive.
 2. On HOST: open XAMPP Control Panel -> Start MySQL.
 3. On HOST: run PowerShell as Administrator:
    powershell -ExecutionPolicy Bypass -File .\setup_host.ps1

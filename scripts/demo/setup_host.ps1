@@ -63,7 +63,8 @@ function Invoke-MariaDbFile {
         [string]$Exe,
         [string]$Path,
         [string]$User,
-        [string]$Password
+        [string]$Password,
+        [string]$TargetDatabase = ''
     )
     $argList = [System.Collections.Generic.List[string]]::new()
     $argList.Add("--host=$DbHost")
@@ -72,6 +73,9 @@ function Invoke-MariaDbFile {
     $argList.Add('--default-character-set=utf8mb4')
     if (-not [string]::IsNullOrEmpty($Password)) {
         $argList.Add("--password=$Password")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($TargetDatabase)) {
+        $argList.Add("--database=$TargetDatabase")
     }
 
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
@@ -91,17 +95,22 @@ function Invoke-MariaDbFile {
     $proc.StartInfo = $psi
     [void]$proc.Start()
 
+    $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+    $stderrTask = $proc.StandardError.ReadToEndAsync()
+
     $input = [System.IO.File]::OpenRead($Path)
     try {
         $input.CopyTo($proc.StandardInput.BaseStream)
+    } catch [System.IO.IOException] {
+        # The client closed stdin early (usually a SQL error); report its stderr below.
     } finally {
         $input.Dispose()
-        $proc.StandardInput.Close()
+        try { $proc.StandardInput.Close() } catch { }
     }
 
-    $stdout = $proc.StandardOutput.ReadToEnd()
-    $stderr = $proc.StandardError.ReadToEnd()
     $proc.WaitForExit()
+    $stdout = $stdoutTask.Result
+    $stderr = $stderrTask.Result
 
     if ($proc.ExitCode -ne 0) {
         Write-Error "mysql client failed importing $Path (exit $($proc.ExitCode)): $stderr"
@@ -250,7 +259,7 @@ if (-not $SkipImport) {
         Write-Output "Importing $Database..."
         Invoke-MariaDbFile -Exe $mysql -Path $dumpPath -User $AdminUser -Password $AdminPwd
         Write-Output 'Applying DB users and grants...'
-        Invoke-MariaDbFile -Exe $mysql -Path $grantsPath -User $AdminUser -Password $AdminPwd
+        Invoke-MariaDbFile -Exe $mysql -Path $grantsPath -User $AdminUser -Password $AdminPwd -TargetDatabase $Database
 
         $users = Invoke-MariaDbQuery -Exe $mysql -Query "SELECT User, Host FROM mysql.user WHERE User IN ('vista_pur','vista_inv','vista_pos','vista_acc') ORDER BY User;" -User $AdminUser -Password $AdminPwd
         foreach ($user in @('vista_pur', 'vista_inv', 'vista_pos', 'vista_acc')) {
