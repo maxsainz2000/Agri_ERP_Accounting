@@ -25,7 +25,7 @@ Friend Module ProcurementShellHelper
     Public ReadOnly CompositeNavItems As (Key As String, ButtonName As String)() = {
         ("Dashboard", "btnNavDashboard"),
         ("Purchase Orders", "btnNavPurchaseOrders"),
-        ("Goods Receiving", "btnNavGoodsReceiving"),
+        ("Receiving", "btnNavGoodsReceiving"),
         ("Accounts Payable", "btnNavAccountsPayable"),
         ("Suppliers & Reorder", "btnNavSuppliersReorder")
     }
@@ -36,6 +36,15 @@ Friend Module ProcurementShellHelper
         ("Accounts Payable", "btnNavAccountsPayable"),
         ("Suppliers & Reorder", "btnNavSuppliersReorder")
     }
+
+    Public Function NormalizeScreenKey(screenKey As String) As String
+        If String.IsNullOrWhiteSpace(screenKey) Then Return "Dashboard"
+        Dim trimmed As String = screenKey.Trim()
+        If String.Equals(trimmed, "Goods Receiving", StringComparison.OrdinalIgnoreCase) Then Return "Receiving"
+        If String.Equals(trimmed, "Vendors", StringComparison.OrdinalIgnoreCase) Then Return "Supplier Directory"
+        If String.Equals(trimmed, "Vendor Catalog", StringComparison.OrdinalIgnoreCase) Then Return "Supplier Catalog"
+        Return trimmed
+    End Function
 
     Public Sub ConfigureContentHost(pnlContentHost As Panel)
         pnlContentHost.BackColor = UiThemePalette.Bg
@@ -179,16 +188,16 @@ Friend Module ProcurementShellHelper
 #End If
                 End If
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
-            Case "Goods Receiving"
+            Case "Receiving", "Goods Receiving"
                 Dim ctrl As New GoodsReceivingControl(services?.PurchaseOrders, services?.GoodsReceiving)
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
-            Case "Vendors"
+            Case "Supplier Directory", "Suppliers", "Vendors"
                 Dim ctrl As New VendorDirectoryControl(services?.Vendors)
                 ctrl.ApplyRolePermissions(role)
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
-            Case "Vendor Catalog"
+            Case "Supplier Catalog", "Vendor Catalog"
                 Dim ctrl As New VendorCatalogControl(services?.Vendors, services?.VendorProducts)
                 ctrl.ApplyRolePermissions(role)
                 If isPreview Then ctrl.LoadPreviewSampleData(role)

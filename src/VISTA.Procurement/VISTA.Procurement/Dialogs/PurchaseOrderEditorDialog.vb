@@ -216,7 +216,7 @@ Public Class PurchaseOrderEditorDialog
         lblError.Visible = False
         Dim vendor As Vendor = TryCast(cboVendor.SelectedItem, Vendor)
         If vendor Is Nothing Then
-            lblError.Text = "Select an active vendor."
+            lblError.Text = "Select an active supplier."
             lblError.Visible = True
             Return
         End If

@@ -35,6 +35,7 @@ Namespace Domain
 
     Public NotInheritable Class HeldCartSnapshot
         Public Property CartDiscountAmount As Decimal
+        Public Property CartDiscountCategory As String = "Manual"
         Public Property SelectedCustomerId As Integer?
         Public Property SelectedCustomerName As String
         Public Property Lines As IReadOnlyList(Of CartLineState) = Array.Empty(Of CartLineState)()
@@ -57,6 +58,7 @@ Namespace Domain
         Public Property CustomerName As String
         Public Property Items As IReadOnlyList(Of CheckoutItemRequest) = Array.Empty(Of CheckoutItemRequest)()
         Public Property CartDiscountAmount As Decimal
+        Public Property DiscountCategory As String
         Public Property ExpectedIsVatRegistered As Boolean
         Public Property ExpectedVatAmount As Decimal
         Public Property ExpectedGrandTotal As Decimal
@@ -335,6 +337,15 @@ Namespace Domain
         Public Property TotalRevenue As Decimal
     End Class
 
+    Public NotInheritable Class DailySummaryReferenceRowDto
+        Public Property TransactionNumber As String = String.Empty
+        Public Property ReceiptNumber As String = String.Empty
+        Public Property PaymentMethod As PaymentMethod
+        Public Property GatewayReferenceNumber As String = String.Empty
+        Public Property TotalAmount As Decimal
+        Public Property OccurredAtUtc As DateTime
+    End Class
+
     Public NotInheritable Class PosSummaryReportDto
         Public Property PeriodLabel As String = String.Empty
         Public Property TotalSales As Decimal
@@ -345,6 +356,7 @@ Namespace Domain
         Public Property ReturnCount As Integer
         Public Property PaymentBreakdown As IReadOnlyList(Of PaymentBreakdownDto) = Array.Empty(Of PaymentBreakdownDto)()
         Public Property TopProducts As IReadOnlyList(Of TopProductSalesDto) = Array.Empty(Of TopProductSalesDto)()
+        Public Property RecentReferences As IReadOnlyList(Of DailySummaryReferenceRowDto) = Array.Empty(Of DailySummaryReferenceRowDto)()
     End Class
 
     Public NotInheritable Class UpdateVatSettingsRequest

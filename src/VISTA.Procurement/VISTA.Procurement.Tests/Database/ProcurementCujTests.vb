@@ -235,6 +235,15 @@ Namespace Database
                         cmd.CommandText = "SELECT COUNT(*) FROM Acc_ExpenseRecords;"
                         Assert.Equal(0L, Convert.ToInt64(Await cmd.ExecuteScalarAsync()))
                     End Using
+                    Using cmd As MySqlCommand = conn.CreateCommand()
+                        cmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.Procurement' AND ActionType = 'PO_SUBMITTED' AND EntityId = @poId;"
+                        cmd.Parameters.AddWithValue("@poId", po2.Id.ToString())
+                        Assert.Equal(1L, Convert.ToInt64(Await cmd.ExecuteScalarAsync()))
+                    End Using
+                    Using cmd As MySqlCommand = conn.CreateCommand()
+                        cmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.Procurement' AND ActionType = 'PO_RECEIVED';"
+                        Assert.True(Convert.ToInt64(Await cmd.ExecuteScalarAsync()) >= 1L)
+                    End Using
                 End Using
 
                 ' Second intake on (1, 1) triggers ON DUPLICATE KEY UPDATE -> ModifiedBy/ModifiedAt non-null & RowVersion = 2

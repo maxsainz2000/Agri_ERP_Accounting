@@ -123,6 +123,12 @@ Public Class ShiftManagementControl
         End If
     End Sub
 
+    Public Sub SelectDailySummaryReferencesTab()
+        If _dailyCtrl IsNot Nothing Then
+            _dailyCtrl.SelectReferencesTab()
+        End If
+    End Sub
+
     Public Async Function SelectSubTabAsync(subTabKey As String) As Task
         Dim normalized As String = If(String.Equals(subTabKey, "Daily Sales Summary", StringComparison.OrdinalIgnoreCase), "Daily Sales Summary", "Shifts")
         ApplySubTabChrome(normalized)

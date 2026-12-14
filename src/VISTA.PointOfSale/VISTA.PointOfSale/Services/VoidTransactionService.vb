@@ -512,6 +512,22 @@ Namespace Services
                     currentUser)
                 Await _catalogStore.InsertJournalEntryAsync(tx, glDraft, attemptCt).ConfigureAwait(False)
             End If
+
+            Await _catalogStore.InsertActivityLogAsync(
+                tx,
+                New VISTA.Shared.Security.ActivityLogEntry() With {
+                    .SourceApp = "VISTA.PointOfSale",
+                    .UserId = If(SessionContext.IsAuthenticated, CType(SessionContext.CurrentUserId, Integer?), Nothing),
+                    .Username = currentUser,
+                    .UserRole = If(SessionContext.IsAuthenticated, CType(CInt(SessionContext.CurrentRole), Integer?), Nothing),
+                    .ActionType = VISTA.Shared.Security.ActivityActionTypes.POS_VOID,
+                    .EntityType = "Pos_SalesTransactions",
+                    .EntityId = origTx.Id.ToString(),
+                    .Summary = $"Voided {origTx.TransactionNumber} (₱{origTx.TotalAmount:N2}): {reason}.",
+                    .OccurredAtUtc = utcNow,
+                    .IsSuccess = True
+                },
+                attemptCt).ConfigureAwait(False)
         End Function
 
         Private Shared Function ResolveVoidTenderGlAccount(method As PaymentMethod, hasPaymentIntent As Boolean) As String

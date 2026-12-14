@@ -20,6 +20,7 @@ $canonicalRelativePaths = @(
     'Data\SchemaVersionVerifier.vb',
     'Security\Argon2PasswordHasher.vb',
     'Security\AuthenticationService.vb',
+    'Security\ActivityLogWriter.vb',
     'Security\SessionContext.vb',
     'Security\SessionWriteGuard.vb',
     'Security\UnauthorizedWriteException.vb',

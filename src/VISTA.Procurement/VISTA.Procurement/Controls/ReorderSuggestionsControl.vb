@@ -53,7 +53,6 @@ Public Class ReorderSuggestionsControl
         tabSuggestions.BackColor = UiThemePalette.Surface
         tabConfigs.BackColor = UiThemePalette.Surface
         VistaControlStyling.StylePrimaryButton(btnGenerate, UiDensityProfile.ErpOperational)
-        VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
         dgvSuggestions.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         dgvConfigs.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
     End Sub
@@ -76,7 +75,7 @@ Public Class ReorderSuggestionsControl
         colSuggQty.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colSuggQty.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        dgvSuggestions.AddNotSortableColumn("colVendor", "Preferred Vendor", VistaDpiHelper.ScalePx(168, Me), VistaColumnKind.EllipsizableText)
+        dgvSuggestions.AddNotSortableColumn("colVendor", "Preferred Supplier", VistaDpiHelper.ScalePx(168, Me), VistaColumnKind.EllipsizableText)
 
         Dim colLead = dgvSuggestions.AddNotSortableColumn("colLead", "Lead (d)", VistaDpiHelper.ScalePx(76, Me), VistaColumnKind.CriticalData)
         colLead.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
@@ -110,7 +109,7 @@ Public Class ReorderSuggestionsControl
         colMult.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colMult.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        dgvConfigs.AddNotSortableColumn("colVendor", "Preferred Vendor", VistaDpiHelper.ScalePx(175, Me), VistaColumnKind.EllipsizableText)
+        dgvConfigs.AddNotSortableColumn("colVendor", "Preferred Supplier", VistaDpiHelper.ScalePx(175, Me), VistaColumnKind.EllipsizableText)
         dgvConfigs.AddNotSortableColumn("colActive", "Active", VistaDpiHelper.ScalePx(72, Me), VistaColumnKind.CriticalData)
         dgvConfigs.AddNotSortableColumn(New DataGridViewButtonColumn() With {.Name = "colEdit", .HeaderText = "Edit", .Text = "Edit", .UseColumnTextForButtonValue = True, .Width = VistaDpiHelper.ScalePx(68, Me)}, VistaColumnKind.CriticalData)
     End Sub
@@ -179,10 +178,6 @@ Public Class ReorderSuggestionsControl
         Catch ex As Exception
             ProcurementShellHelper.ShowWarning(FindForm(), ex.Message)
         End Try
-    End Sub
-
-    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
-        Await RefreshDataAsync()
     End Sub
 
     Private Async Sub dgvSuggestions_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvSuggestions.CellContentClick

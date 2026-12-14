@@ -549,6 +549,27 @@ Namespace Services
                         Await _catalogStore.InsertJournalEntryAsync(tx, glDraft, attemptCt).ConfigureAwait(False)
                     End If
 
+                    Dim discountSuffix As String = String.Empty
+                    If request.CartDiscountAmount > 0D Then
+                        Dim discCat As String = If(String.IsNullOrWhiteSpace(request.DiscountCategory), "Manual", request.DiscountCategory.Trim())
+                        discountSuffix = $", Discount: ₱{request.CartDiscountAmount:N2} ({discCat})"
+                    End If
+                    Await _catalogStore.InsertActivityLogAsync(
+                        tx,
+                        New VISTA.Shared.Security.ActivityLogEntry() With {
+                            .SourceApp = "VISTA.PointOfSale",
+                            .UserId = If(SessionContext.IsAuthenticated, CType(SessionContext.CurrentUserId, Integer?), Nothing),
+                            .Username = currentUser,
+                            .UserRole = If(SessionContext.IsAuthenticated, CType(CInt(SessionContext.CurrentRole), Integer?), Nothing),
+                            .ActionType = VISTA.Shared.Security.ActivityActionTypes.POS_CHECKOUT,
+                            .EntityType = "Pos_SalesTransactions",
+                            .EntityId = txRecord.Id.ToString(),
+                            .Summary = $"Checkout {txNumber} ({orNumber}) via {request.PaymentMethod}, Total: ₱{txRecord.TotalAmount:N2}{discountSuffix}.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = True
+                        },
+                        attemptCt).ConfigureAwait(False)
+
                     Return New CheckoutResult() With {
                         .Transaction = txRecord,
                         .Receipt = receipt,

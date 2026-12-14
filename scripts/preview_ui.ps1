@@ -102,6 +102,7 @@ $targets = @(
         Dialogs = @(
             @{ Key = 'LoginForm'; States = @('idle', 'rotation', 'error'); DensityProfile = 'ErpOperational'; UserJob = 'Authenticate POS terminal user' },
             @{ Key = 'CartDiscountDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Apply proportional cart discount during checkout' },
+            @{ Key = 'CartQuantityPromptDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Edit cart line quantity via double-click prompt' },
             @{ Key = 'CreditCustomerPickerDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Select customer utang account during checkout' },
             @{ Key = 'ReceiptPreviewDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Verify Official Receipt SHA-256 integrity and reprint' },
             @{ Key = 'SalesReturnDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Process partial or full sales return with restock option' },
@@ -117,7 +118,8 @@ $targets = @(
         )
         States = @(
             @{ Key = 'TransactionHistoryControl'; States = @('empty', 'error'); DensityProfile = 'ErpOperational'; UserJob = 'Handle empty or failed transaction history queries' },
-            @{ Key = 'CreditManagementControl'; States = @('empty', 'error'); DensityProfile = 'ErpOperational'; UserJob = 'Handle empty or failed utang account queries' }
+            @{ Key = 'CreditManagementControl'; States = @('empty', 'error'); DensityProfile = 'ErpOperational'; UserJob = 'Handle empty or failed utang account queries' },
+            @{ Key = 'DailySummaryControl'; States = @('references'); DensityProfile = 'ErpOperational'; UserJob = 'Inspect period transaction, receipt, and gateway reference numbers' }
         )
     },
     @{
@@ -141,7 +143,10 @@ $targets = @(
             (New-ScreenTarget 'FinancialStatementsControl' 'ErpOperational' 'Inspect Income Statement, Balance Sheet, Cash Flow, and Aging'),
             (New-ScreenTarget 'OwnerOverviewCompositeControl' 'ErpOperational' 'Composite Owner Dashboard and 6-month trend view'),
             (New-ScreenTarget 'BirTaxAndReliefCompositeControl' 'ErpOperational' 'Composite BIR VAT returns and RELIEF schedules'),
-            (New-ScreenTarget 'AuditAndAdminCompositeControl' 'ErpOperational' 'Composite OR tamper audit and RBAC administration')
+            (New-ScreenTarget 'TaxSettingsControl' 'ErpOperational' 'Configure VAT registration, TIN, and tax rates from Accounting'),
+            (New-ScreenTarget 'AuditAndAdminCompositeControl' 'ErpOperational' 'Composite OR tamper audit and RBAC administration'),
+            (New-ScreenTarget 'ActivityLogsControl' 'ErpOperational' 'Audit immutable cross-app authentication and operational activity logs'),
+            (New-ScreenTarget 'DatabaseBackupControl' 'ErpOperational' 'Export isolated database backup snapshot and review restore runbook')
         )
         Dialogs = @(
             @{ Key = 'LoginForm'; States = @('idle', 'rotation', 'error'); DensityProfile = 'ErpOperational'; UserJob = 'Authenticate accounting user' },
@@ -302,7 +307,7 @@ foreach ($t in $targets) {
         $psi.CreateNoWindow = $true
         $proc = [System.Diagnostics.Process]::Start($psi)
         $launchCount++
-        if (-not $proc.WaitForExit(30000)) {
+        if (-not $proc.WaitForExit(60000)) {
             try { $proc.Kill() } catch {}
             Write-Error "Batch preview timed out for $mod"
             exit 1

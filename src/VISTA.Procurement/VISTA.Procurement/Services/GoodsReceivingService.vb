@@ -340,6 +340,22 @@ Namespace Services
                         username)
                     Await _intakeStore.InsertJournalEntryAsync(tx, glDraft, txCt).ConfigureAwait(False)
 
+                    Await _intakeStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Procurement",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = username,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.PO_RECEIVED,
+                            .EntityType = "Pur_GoodsReceipts",
+                            .EntityId = receipt.Id.ToString(),
+                            .Summary = $"Received {receiptNumber} for {po.OrderNumber} (Gross: ₱{roundedTotalGross:N2}).",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = True
+                        },
+                        txCt).ConfigureAwait(False)
+
                     Return receipt
                 End Function,
                 ct)

@@ -25,10 +25,14 @@ Public Class SalesCartControl
     Private ReadOnly _paymentIntentService As PaymentIntentService
 
     Private _refreshCts As CancellationTokenSource
+    Private _searchCts As CancellationTokenSource
+    Private _searchDebounceTimer As System.Windows.Forms.Timer
+    Private _suppressSearchTextChanged As Boolean
     Private _catalogItems As IReadOnlyList(Of PosProductCatalogItem) = Array.Empty(Of PosProductCatalogItem)()
     Private ReadOnly _cartLines As New List(Of CartLineState)()
     Private _heldCart As HeldCartSnapshot
     Private _cartDiscountAmount As Decimal = 0D
+    Private _cartDiscountCategory As String = "Manual"
     Private _selectedCustomer As CreditAccount
     Private _vatConfig As New VatConfiguration() With {.IsVatRegistered = False, .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.03D, .BusinessName = "Villon Farm Supply"}
     Private _lastCalc As CheckoutCalculationResult
@@ -63,6 +67,17 @@ Public Class SalesCartControl
     End Sub
 
     Public Sub CancelPendingRefresh()
+        If _searchDebounceTimer IsNot Nothing Then
+            _searchDebounceTimer.Stop()
+        End If
+        If _searchCts IsNot Nothing Then
+            Try
+                _searchCts.Cancel()
+            Catch
+            End Try
+            _searchCts.Dispose()
+            _searchCts = Nothing
+        End If
         If _refreshCts IsNot Nothing Then
             Try
                 _refreshCts.Cancel()
@@ -441,18 +456,75 @@ Public Class SalesCartControl
         Await RefreshDataAsync()
     End Sub
 
+    Private Sub txtSearch_TextChanged(sender As Object, e As EventArgs) Handles txtSearch.TextChanged
+        If _suppressSearchTextChanged OrElse _checkoutService Is Nothing OrElse IsDisposed Then Return
+        If _searchDebounceTimer Is Nothing Then
+            _searchDebounceTimer = New System.Windows.Forms.Timer() With {.Interval = 150}
+            AddHandler _searchDebounceTimer.Tick, AddressOf OnSearchDebounceTick
+        End If
+        _searchDebounceTimer.Stop()
+        _searchDebounceTimer.Start()
+    End Sub
+
+    Private Async Sub OnSearchDebounceTick(sender As Object, e As EventArgs)
+        If _searchDebounceTimer IsNot Nothing Then _searchDebounceTimer.Stop()
+        If _checkoutService Is Nothing OrElse IsDisposed OrElse Disposing Then Return
+
+        If _searchCts IsNot Nothing Then
+            Try
+                _searchCts.Cancel()
+            Catch
+            End Try
+            _searchCts.Dispose()
+            _searchCts = Nothing
+        End If
+        _searchCts = New CancellationTokenSource()
+        Dim searchCt As CancellationToken = _searchCts.Token
+
+        Try
+            Dim items = Await _checkoutService.SearchCatalogAsync(txtSearch.Text, 100, searchCt)
+            If searchCt.IsCancellationRequested OrElse IsDisposed OrElse Disposing Then Return
+            _catalogItems = items
+            BindCatalogGrid()
+        Catch ex As OperationCanceledException
+        Catch ex As Exception
+            If Not IsDisposed Then ShowNotice(ex.Message, True)
+        End Try
+    End Sub
+
+    Protected Overrides Sub OnHandleDestroyed(e As EventArgs)
+        CancelPendingRefresh()
+        If _searchDebounceTimer IsNot Nothing Then
+            RemoveHandler _searchDebounceTimer.Tick, AddressOf OnSearchDebounceTick
+            _searchDebounceTimer.Dispose()
+            _searchDebounceTimer = Nothing
+        End If
+        MyBase.OnHandleDestroyed(e)
+    End Sub
+
     Private Async Sub txtSearch_KeyDown(sender As Object, e As KeyEventArgs) Handles txtSearch.KeyDown
         If e.KeyCode = Keys.Enter Then
             e.SuppressKeyPress = True
+            If _searchDebounceTimer IsNot Nothing Then _searchDebounceTimer.Stop()
+            If _searchCts IsNot Nothing Then
+                Try
+                    _searchCts.Cancel()
+                Catch
+                End Try
+            End If
             Await RefreshDataAsync()
             Dim q As String = txtSearch.Text.Trim()
             Dim exactMatch As PosProductCatalogItem = _catalogItems.FirstOrDefault(Function(i) String.Equals(i.Sku, q, StringComparison.OrdinalIgnoreCase))
             If exactMatch IsNot Nothing Then
                 AddItemToCart(exactMatch)
+                _suppressSearchTextChanged = True
                 txtSearch.Clear()
+                _suppressSearchTextChanged = False
             ElseIf _catalogItems.Count = 1 Then
                 AddItemToCart(_catalogItems(0))
+                _suppressSearchTextChanged = True
                 txtSearch.Clear()
+                _suppressSearchTextChanged = False
             End If
         End If
     End Sub
@@ -461,6 +533,24 @@ Public Class SalesCartControl
         If e.RowIndex < 0 Then Return
         Dim item As PosProductCatalogItem = TryCast(dgvCatalog.Rows(e.RowIndex).Tag, PosProductCatalogItem)
         AddItemToCart(item)
+    End Sub
+
+    Private Sub dgvCart_CellDoubleClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvCart.CellDoubleClick
+        If e.RowIndex < 0 Then Return
+        Dim line As CartLineState = TryCast(dgvCart.Rows(e.RowIndex).Tag, CartLineState)
+        If line Is Nothing Then Return
+        If line.AvailableStock <= 0 Then
+            ShowNotice($"'{line.ProductName}' has 0 available stock. Remove the line to proceed.", True)
+            Return
+        End If
+        Using dlg As New CartQuantityPromptDialog(line.ProductName, line.Quantity, line.AvailableStock)
+            If dlg.ShowDialog(Me) = DialogResult.OK Then
+                line.Quantity = dlg.SelectedQuantity
+                line.IsOverStock = (line.Quantity > line.AvailableStock)
+                ClearNotice()
+                RecalculateAndBindCart()
+            End If
+        End Using
     End Sub
 
     Private Sub btnPlusQty_Click(sender As Object, e As EventArgs) Handles btnPlusQty.Click
@@ -503,9 +593,10 @@ Public Class SalesCartControl
     Private Sub OpenDiscountDialog()
         If _cartLines.Count = 0 Then Return
         Dim subTotal As Decimal = _cartLines.Sum(Function(l) Math.Round(CDec(l.Quantity) * l.UnitPrice, 2, MidpointRounding.ToEven))
-        Using dlg As New CartDiscountDialog(subTotal, _cartDiscountAmount)
+        Using dlg As New CartDiscountDialog(subTotal, _cartDiscountAmount, _cartDiscountCategory)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
                 _cartDiscountAmount = dlg.DiscountAmount
+                _cartDiscountCategory = dlg.DiscountCategory
                 RecalculateAndBindCart()
             End If
         End Using
@@ -520,6 +611,7 @@ Public Class SalesCartControl
 
         _heldCart = New HeldCartSnapshot() With {
             .CartDiscountAmount = _cartDiscountAmount,
+            .CartDiscountCategory = _cartDiscountCategory,
             .SelectedCustomerId = If(_selectedCustomer IsNot Nothing, CType(_selectedCustomer.Id, Integer?), Nothing),
             .SelectedCustomerName = If(_selectedCustomer IsNot Nothing, _selectedCustomer.CustomerName, Nothing),
             .Lines = _cartLines.Select(Function(l) New CartLineState() With {
@@ -547,6 +639,7 @@ Public Class SalesCartControl
         _heldCart = Nothing
         _cartLines.Clear()
         _cartDiscountAmount = snapshot.CartDiscountAmount
+        _cartDiscountCategory = If(String.IsNullOrWhiteSpace(snapshot.CartDiscountCategory), "Manual", snapshot.CartDiscountCategory)
 
         CancelPendingRefresh()
         _refreshCts = New CancellationTokenSource()
@@ -699,6 +792,7 @@ Public Class SalesCartControl
                     .ExpectedUnitPrice = l.UnitPrice
                 }).ToList(),
                 .CartDiscountAmount = _cartDiscountAmount,
+                .DiscountCategory = _cartDiscountCategory,
                 .ExpectedIsVatRegistered = _vatConfig.IsVatRegistered,
                 .ExpectedVatAmount = _lastCalc.VatAmount,
                 .ExpectedGrandTotal = _lastCalc.GrandTotal,
@@ -794,6 +888,7 @@ Public Class SalesCartControl
     Private Sub ResetActiveCart()
         _cartLines.Clear()
         _cartDiscountAmount = 0D
+        _cartDiscountCategory = "Manual"
         _selectedCustomer = Nothing
         nudTendered.Value = 0D
         cboPaymentMethod.SelectedIndex = 0

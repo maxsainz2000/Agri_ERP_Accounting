@@ -98,11 +98,12 @@ Module Program
                     End Using
                 End Function
 
+            Dim activeUserId As Integer? = SessionContext.CurrentUserId
+            Dim activeUsername As String = SessionContext.CurrentUsername
+            Dim activeRole As UserRole = SessionContext.CurrentRole
+
             Using healthMonitor As New ConnectionHealthMonitor(factory),
                   idleMonitor As New WinFormsIdleMonitor()
-
-                Dim activeUsername As String = SessionContext.CurrentUsername
-                Dim activeRole As UserRole = SessionContext.CurrentRole
 
                 Using shell As Form = CreateRoleShell(
                     activeUsername,
@@ -120,12 +121,30 @@ Module Program
                 End Using
             End Using
 
+            Using logoutCts As New System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(2))
+                ActivityLogWriter.WriteAutocommitAsync(
+                    factory,
+                    New ActivityLogEntry() With {
+                        .SourceApp = "VISTA.Procurement",
+                        .UserId = activeUserId,
+                        .Username = activeUsername,
+                        .UserRole = CInt(activeRole),
+                        .ActionType = ActivityActionTypes.LOGOUT,
+                        .Summary = $"Session ended ({exitReason}).",
+                        .OccurredAtUtc = ManilaBusinessClock.UtcNow(),
+                        .IsSuccess = True
+                    },
+                    logoutCts.Token).GetAwaiter().GetResult()
+            End Using
+
             Select Case exitReason
                 Case ShellExitReason.SwitchUser
                     pendingSwitch = True
                 Case ShellExitReason.SignOut
+                    SessionContext.ClearSession()
                     pendingSwitch = False
                 Case Else
+                    SessionContext.ClearSession()
                     Exit While
             End Select
         End While

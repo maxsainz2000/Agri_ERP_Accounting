@@ -331,6 +331,22 @@ Namespace Services
                         Await _catalogStore.InsertJournalEntryAsync(tx, glDraft, attemptCt).ConfigureAwait(False)
                     End If
 
+                    Await _catalogStore.InsertActivityLogAsync(
+                        tx,
+                        New VISTA.Shared.Security.ActivityLogEntry() With {
+                            .SourceApp = "VISTA.PointOfSale",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.POS_RETURN,
+                            .EntityType = "Pos_SalesReturns",
+                            .EntityId = returnId.ToString(),
+                            .Summary = $"Sales return #{returnId} on {origTx.TransactionNumber} (x{request.QuantityReturned}, Refund: ₱{mathResult.RefundNet:N2}).",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = True
+                        },
+                        attemptCt).ConfigureAwait(False)
+
                     Return returnId
                 End Function,
                 ct).ConfigureAwait(False)

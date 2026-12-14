@@ -366,6 +366,43 @@ Namespace Controls
             Public Function GetVatReliefMonthlyTrendAsync(trailing12StartUtc As DateTime, endUtcExclusive As DateTime, reliefType As VatReliefType, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReliefTrendRowDto)) Implements IVatReportingStore.GetVatReliefMonthlyTrendAsync
                 Throw New NotImplementedException()
             End Function
+
+            Public Function UpdateVatConfigurationAsync(tx As IAccountingTransaction, isVatRegistered As Boolean, vatRate As Decimal, nonVatPercentageTaxRate As Decimal, effectiveFromUtc As DateTime, businessTin As String, businessName As String, businessAddress As String, modifiedBy As String, modifiedAtUtc As DateTime, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVatReportingStore.UpdateVatConfigurationAsync
+                Throw New NotImplementedException()
+            End Function
+
+            Public Function InsertActivityLogAsync(tx As IAccountingTransaction, entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IVatReportingStore.InsertActivityLogAsync
+                Throw New NotImplementedException()
+            End Function
         End Class
+
+        <Fact>
+        Public Sub NewReconciliationControls_UseDpiAutoScaleAndEnforceRoleVisibility()
+            SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.ACC_VIEW})
+            Using taxCtrl As New TaxSettingsControl(Nothing)
+                Assert.Equal(AutoScaleMode.Dpi, taxCtrl.AutoScaleMode)
+                taxCtrl.ApplyRoleAccess()
+                Dim btnSave = DirectCast(taxCtrl.Controls.Find("btnSave", True)(0), Button)
+                Assert.False(btnSave.Visible)
+            End Using
+
+            Using logsCtrl As New ActivityLogsControl(Nothing)
+                Assert.Equal(AutoScaleMode.Dpi, logsCtrl.AutoScaleMode)
+            End Using
+
+            Using backupCtrl As New DatabaseBackupControl(Nothing)
+                Assert.Equal(AutoScaleMode.Dpi, backupCtrl.AutoScaleMode)
+                backupCtrl.ApplyRoleAccess()
+                Dim btnExport = DirectCast(backupCtrl.Controls.Find("btnExportBackup", True)(0), Button)
+                Assert.False(btnExport.Visible)
+            End Using
+
+            SessionContext.InitializeSession(3, "superadmin", UserRole.SuperAdmin, PermissionCodes.AllCodes)
+            Using backupCtrlAdmin As New DatabaseBackupControl(Nothing)
+                backupCtrlAdmin.ApplyRoleAccess()
+                Dim btnExport = DirectCast(backupCtrlAdmin.Controls.Find("btnExportBackup", True)(0), Button)
+                Assert.True(btnExport.Visible)
+            End Using
+        End Sub
     End Class
 End Namespace

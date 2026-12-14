@@ -50,7 +50,7 @@ Namespace Services
             Assert.Equal(3, items.Count)
             Assert.Equal(NotificationSeverity.Critical, items(0).Severity)
             Assert.Equal("Accounts Payable", items(0).TargetTabKey)
-            Assert.Contains(items, Function(i) i.TargetTabKey = "Goods Receiving")
+            Assert.Contains(items, Function(i) i.TargetTabKey = "Receiving")
             Assert.Contains(items, Function(i) i.TargetTabKey = "Suppliers & Reorder" AndAlso i.TargetSubTabKey = "Reorder Suggestions")
         End Function
 
@@ -246,6 +246,9 @@ Namespace Services
             End Function
             Public Function GetDashboardSummaryAsync(manilaTodayStartUtc As DateTime, sixMonthWindowStartUtc As DateTime, topVendorsLimit As Integer, Optional ct As CancellationToken = Nothing) As Task(Of PurchasingDashboardSummaryDto) Implements IPurchaseOrderIntakeStore.GetDashboardSummaryAsync
                 Throw New NotImplementedException()
+            End Function
+            Public Function InsertActivityLogAsync(tx As IPurchasingTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IPurchaseOrderIntakeStore.InsertActivityLogAsync
+                Return Task.CompletedTask
             End Function
         End Class
 

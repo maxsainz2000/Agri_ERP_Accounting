@@ -1294,5 +1294,63 @@ Namespace Repositories
                 .RowVersion = reader.GetUInt64Safe("RowVersion")
             }
         End Function
+
+        Public Async Function GetPeriodReferencesAsync(
+            startUtc As DateTime,
+            endUtcExclusive As DateTime,
+            Optional limit As Integer = 100,
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of DailySummaryReferenceRowDto)) Implements IPosCatalogAndSalesStore.GetPeriodReferencesAsync
+
+            PosDateNormalization.EnsureUtc(startUtc, NameOf(startUtc))
+            PosDateNormalization.EnsureUtc(endUtcExclusive, NameOf(endUtcExclusive))
+            If limit <= 0 Then limit = 100
+
+            Dim rows As New List(Of DailySummaryReferenceRowDto)()
+            Using conn As MySqlConnection = Await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText =
+                        "SELECT st.TransactionNumber, COALESCE(r.ReceiptNumber, '') AS ReceiptNumber, " &
+                        "st.PaymentMethod, COALESCE(pi.GatewayReferenceNumber, '') AS GatewayReferenceNumber, " &
+                        "st.TotalAmount, st.TransactionDate AS OccurredAtUtc " &
+                        "FROM Pos_SalesTransactions st " &
+                        "LEFT JOIN Pos_OfficialReceipts r ON r.TransactionId = st.Id " &
+                        "LEFT JOIN Pos_PaymentIntents pi ON pi.Id = st.PaymentIntentId " &
+                        "WHERE st.IsVoided = 0 AND st.TransactionDate >= @startUtc AND st.TransactionDate < @endUtc " &
+                        "ORDER BY st.TransactionDate DESC, st.Id DESC LIMIT @limit;"
+                    cmd.Parameters.AddWithValue("@startUtc", startUtc)
+                    cmd.Parameters.AddWithValue("@endUtc", endUtcExclusive)
+                    cmd.Parameters.AddWithValue("@limit", limit)
+
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            rows.Add(New DailySummaryReferenceRowDto() With {
+                                .TransactionNumber = If(reader.GetNullableString("TransactionNumber"), String.Empty),
+                                .ReceiptNumber = If(reader.GetNullableString("ReceiptNumber"), String.Empty),
+                                .PaymentMethod = CType(reader.GetInt32Safe("PaymentMethod"), PaymentMethod),
+                                .GatewayReferenceNumber = If(reader.GetNullableString("GatewayReferenceNumber"), String.Empty),
+                                .TotalAmount = reader.GetDecimalSafe("TotalAmount"),
+                                .OccurredAtUtc = reader.GetUtcDateTime("OccurredAtUtc")
+                            })
+                        End While
+                    End Using
+                End Using
+            End Using
+
+            Return rows
+        End Function
+
+        Public Async Function InsertActivityLogAsync(
+            tx As IPosTransaction,
+            entry As VISTA.Shared.Security.ActivityLogEntry,
+            Optional ct As CancellationToken = Nothing) As Task Implements IPosCatalogAndSalesStore.InsertActivityLogAsync
+
+            If entry Is Nothing Then Throw New ArgumentNullException(NameOf(entry))
+            Dim mysqlTx As MySqlPosTransaction = PosStoreSqlHelper.UnwrapTransaction(tx)
+            Await VISTA.Shared.Security.ActivityLogWriter.InsertInTransactionAsync(
+                mysqlTx.Connection,
+                mysqlTx.Transaction,
+                entry,
+                ct).ConfigureAwait(False)
+        End Function
     End Class
 End Namespace

@@ -47,6 +47,25 @@ Namespace Controls
                 ctrl.LoadPreviewSampleData(UserRole.Manager)
                 Assert.Equal(VistaOverlayKind.Hidden, overlay.CurrentKind)
                 Assert.True(grid.Visible)
+                Assert.NotEmpty(ctrl.Controls.Find("pnlKpiCritical", True))
+                Assert.NotEmpty(ctrl.Controls.Find("pnlKpiShrinkage", True))
+                Dim cboFilter As ComboBox = DirectCast(ctrl.Controls.Find("cboFilterMode", True)(0), ComboBox)
+                Assert.True(cboFilter.FormattingEnabled)
+                Assert.Contains(DashboardFilterMode.Critical, cboFilter.Items.Cast(Of DashboardFilterMode)())
+            End Using
+        End Function
+
+        <Fact>
+        Public Async Function ExpiryAndShrinkageCompositeControl_SupportsStockOutShrinkageAndLegacyAlias() As Task
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
+            Using ctrl As New ExpiryAndShrinkageCompositeControl(Nothing, UserRole.Manager, True)
+                Assert.True(ctrl.IsExpiryMonitorActive)
+                Await ctrl.SelectSubTabAsync("Stock Out / Shrinkage")
+                Assert.False(ctrl.IsExpiryMonitorActive)
+                Await ctrl.SelectSubTabAsync("Expiry Monitor")
+                Assert.True(ctrl.IsExpiryMonitorActive)
+                Await ctrl.SelectSubTabAsync("Shrinkage Log")
+                Assert.False(ctrl.IsExpiryMonitorActive)
             End Using
         End Function
 
@@ -330,6 +349,9 @@ Namespace Controls
                 Dim list As IReadOnlyList(Of ExpiryCandidateRow) = Array.Empty(Of ExpiryCandidateRow)()
                 Return Task.FromResult(list)
             End Function
+            Public Function InsertActivityLogAsync(tx As IInventoryTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IStockOperationsStore.InsertActivityLogAsync
+                Return Task.CompletedTask
+            End Function
         End Class
 
         Private NotInheritable Class StubAnalyticsStore
@@ -352,6 +374,10 @@ Namespace Controls
             Public Function GetNetPosSalesByProductAsync(windowStartUtc As DateTime, windowEndUtcExclusive As DateTime, Optional productId As Integer? = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyDictionary(Of Integer, Integer)) Implements IInventoryAnalyticsStore.GetNetPosSalesByProductAsync
                 Dim dict As IReadOnlyDictionary(Of Integer, Integer) = New Dictionary(Of Integer, Integer)()
                 Return Task.FromResult(dict)
+            End Function
+
+            Public Function GetTotalShrinkageValueAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IInventoryAnalyticsStore.GetTotalShrinkageValueAsync
+                Return Task.FromResult(0D)
             End Function
         End Class
     End Class

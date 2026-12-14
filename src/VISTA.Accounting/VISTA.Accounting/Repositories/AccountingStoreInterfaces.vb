@@ -5,6 +5,7 @@ Option Compare Binary
 Imports System.Threading
 Imports VISTA.Accounting.Domain
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.Finance
 
 Namespace Repositories
@@ -67,6 +68,8 @@ Namespace Repositories
         Function GetVatReliefPurchasesAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional limit As Integer? = 500, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReliefRowDto))
         Function GetVatReliefPeriodTotalsAsync(startUtc As DateTime, endUtcExclusive As DateTime, reliefType As VatReliefType, Optional ct As CancellationToken = Nothing) As Task(Of VatReliefPeriodTotals)
         Function GetVatReliefMonthlyTrendAsync(trailing12StartUtc As DateTime, endUtcExclusive As DateTime, reliefType As VatReliefType, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReliefTrendRowDto))
+        Function UpdateVatConfigurationAsync(tx As IAccountingTransaction, isVatRegistered As Boolean, vatRate As Decimal, nonVatPercentageTaxRate As Decimal, effectiveFromUtc As DateTime, businessTin As String, businessName As String, businessAddress As String, modifiedBy As String, modifiedAtUtc As DateTime, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+        Function InsertActivityLogAsync(tx As IAccountingTransaction, entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task
     End Interface
 
     Public Interface ITamperAuditStore
@@ -80,12 +83,21 @@ Namespace Repositories
 
     Public Interface IUserAdministrationStore
         Function GetAllUsersAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of UserAccountSummaryDto))
-        Function CreateUserAsync(request As SaveUserAccountRequest, passwordHash As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
-        Function UpdateUserAsync(request As SaveUserAccountRequest, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
-        Function ResetUserPasswordAsync(userId As Integer, expectedRowVersion As ULong, newPasswordHash As String, forcePasswordChange As Boolean, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
-        Function UnlockUserAsync(userId As Integer, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+        Function CreateUserAsync(request As SaveUserAccountRequest, passwordHash As String, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+        Function UpdateUserAsync(request As SaveUserAccountRequest, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+        Function ResetUserPasswordAsync(userId As Integer, expectedRowVersion As ULong, newPasswordHash As String, forcePasswordChange As Boolean, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+        Function UnlockUserAsync(userId As Integer, expectedRowVersion As ULong, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
         Function GetRolePermissionsMatrixAsync(role As UserRole, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RolePermissionMatrixRowDto))
-        Function UpsertRolePermissionsAsync(role As UserRole, grants As IReadOnlyDictionary(Of Integer, Boolean), modifiedBy As String, Optional ct As CancellationToken = Nothing) As Task
+        Function UpsertRolePermissionsAsync(role As UserRole, grants As IReadOnlyDictionary(Of Integer, Boolean), modifiedBy As String, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task
+    End Interface
+
+    Public Interface IActivityLogStore
+        Function GetLogsAsync(filter As ActivityLogFilter, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ActivityLogRecord))
+        Function InsertActivityLogAutocommitAsync(entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task
+    End Interface
+
+    Public Interface IDatabaseBackupExecutor
+        Function ExecuteBackupAsync(outputPath As String, Optional allowExternalDumpTool As Boolean = True, Optional ct As CancellationToken = Nothing) As Task(Of DatabaseBackupResult)
     End Interface
 
     Public Interface IGeneralLedgerStore
@@ -114,5 +126,6 @@ Namespace Repositories
         Function GetSubLedgerReconciliationRawAsync(startUtc As DateTime, endUtcExclusive As DateTime, asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of SubLedgerReconciliationRawData)
         Function GetArAgingRawAsync(asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RawArAgingCandidate))
         Function GetApAgingRawAsync(asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RawApAgingCandidate))
+        Function GetAvailableFiscalYearsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of Integer))
     End Interface
 End Namespace

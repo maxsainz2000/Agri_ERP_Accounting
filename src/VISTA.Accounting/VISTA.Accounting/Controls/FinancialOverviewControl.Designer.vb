@@ -7,6 +7,7 @@ Partial Class FinancialOverviewControl
         Try
             If disposing Then
                 CancelPendingRefresh()
+                StopAutoRefreshTimer()
             End If
             If disposing AndAlso components IsNot Nothing Then
                 components.Dispose()
@@ -21,7 +22,6 @@ Partial Class FinancialOverviewControl
     Friend WithEvents tlpHeader As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblTitle As System.Windows.Forms.Label
     Friend WithEvents lblPeriodBanner As System.Windows.Forms.Label
-    Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents insightBanner As VISTA.Accounting.InsightBannerControl
     Friend WithEvents tlpKpis As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents pnlCard1 As Global.VISTA.Shared.UI.VistaCardPanel
@@ -71,7 +71,6 @@ Partial Class FinancialOverviewControl
         Me.tlpHeader = New System.Windows.Forms.TableLayoutPanel()
         Me.lblTitle = New System.Windows.Forms.Label()
         Me.lblPeriodBanner = New System.Windows.Forms.Label()
-        Me.btnRefresh = New System.Windows.Forms.Button()
         Me.insightBanner = New VISTA.Accounting.InsightBannerControl()
         Me.tlpKpis = New System.Windows.Forms.TableLayoutPanel()
         Me.pnlCard1 = New Global.VISTA.Shared.UI.VistaCardPanel()
@@ -155,9 +154,8 @@ Partial Class FinancialOverviewControl
 
         Me.tlpHeader.AutoSize = True
         Me.tlpHeader.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
-        Me.tlpHeader.ColumnCount = 3
+        Me.tlpHeader.ColumnCount = 2
         Me.tlpHeader.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
-        Me.tlpHeader.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpHeader.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpHeader.Dock = System.Windows.Forms.DockStyle.Top
         Me.tlpHeader.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
@@ -166,7 +164,6 @@ Partial Class FinancialOverviewControl
         Me.tlpHeader.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpHeader.Controls.Add(Me.lblTitle, 0, 0)
         Me.tlpHeader.Controls.Add(Me.lblPeriodBanner, 1, 0)
-        Me.tlpHeader.Controls.Add(Me.btnRefresh, 2, 0)
 
         Me.lblTitle.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblTitle.AutoSize = True
@@ -176,16 +173,11 @@ Partial Class FinancialOverviewControl
 
         Me.lblPeriodBanner.Anchor = System.Windows.Forms.AnchorStyles.Right
         Me.lblPeriodBanner.AutoSize = True
-        Me.lblPeriodBanner.Margin = New System.Windows.Forms.Padding(8, 0, 12, 0)
+        Me.lblPeriodBanner.Margin = New System.Windows.Forms.Padding(8, 0, 0, 0)
         Me.lblPeriodBanner.Padding = New System.Windows.Forms.Padding(8, 4, 8, 4)
         Me.lblPeriodBanner.Name = "lblPeriodBanner"
         Me.lblPeriodBanner.UseMnemonic = False
         Me.lblPeriodBanner.Text = "Period Status"
-
-        Me.btnRefresh.Anchor = System.Windows.Forms.AnchorStyles.Right
-        Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Name = "btnRefresh"
-        Me.btnRefresh.Text = "Refresh"
 
         Me.insightBanner.Dock = System.Windows.Forms.DockStyle.Top
         Me.insightBanner.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)

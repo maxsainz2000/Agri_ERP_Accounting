@@ -759,5 +759,19 @@ Namespace Repositories
                 .CreatedAt = reader.GetUtcDateTime("CreatedAt")
             }
         End Function
+
+        Public Async Function InsertActivityLogAsync(
+            tx As IInventoryTransaction,
+            entry As VISTA.Shared.Security.ActivityLogEntry,
+            Optional ct As CancellationToken = Nothing) As Task Implements IStockOperationsStore.InsertActivityLogAsync
+
+            If entry Is Nothing Then Throw New ArgumentNullException(NameOf(entry))
+            Dim mysqlTx = InventoryStoreSqlHelper.UnwrapTransaction(tx)
+            Await VISTA.Shared.Security.ActivityLogWriter.InsertInTransactionAsync(
+                mysqlTx.Connection,
+                mysqlTx.Transaction,
+                entry,
+                ct).ConfigureAwait(False)
+        End Function
     End Class
 End Namespace

@@ -19,6 +19,7 @@ Public Class ProcurementOwnerShellForm
     Private _bell As NotificationBellControl
     Private _isOnline As Boolean = True
     Private _timeoutWarningOpen As Boolean
+    Private _activeRefreshAction As Func(Of Task)
 
     Friend Sub New(
         username As String,
@@ -69,10 +70,12 @@ Public Class ProcurementOwnerShellForm
     End Sub
 
     Private Sub ShowPreviewScreen(screenKey As String)
-        Dim created = ProcurementShellHelper.CreateScreenControl(screenKey, _role, _services, True)
+        Dim normalized As String = ProcurementShellHelper.NormalizeScreenKey(screenKey)
+        Dim created = ProcurementShellHelper.CreateScreenControl(normalized, _role, _services, True)
+        _activeRefreshAction = created.RefreshAction
         ProcurementShellHelper.HostUserControl(pnlContentHost, created.Control)
-        lblHeaderTitle.Text = $"Procurement (Read-Only) — {screenKey}"
-        ProcurementShellHelper.HighlightActiveNavButton(_navButtons, screenKey)
+        lblHeaderTitle.Text = $"Procurement (Read-Only) — {normalized}"
+        ProcurementShellHelper.HighlightActiveNavButton(_navButtons, normalized)
         stsFreshness.Text = ProcurementShellHelper.FormatFreshnessStatus()
     End Sub
 
@@ -107,31 +110,56 @@ Public Class ProcurementOwnerShellForm
             End Function,
             Async Sub(item)
                 If item Is Nothing OrElse String.IsNullOrWhiteSpace(item.TargetTabKey) Then Return
-                Dim targetTab As String = If(String.Equals(item.TargetTabKey, "Goods Receiving", StringComparison.OrdinalIgnoreCase), "Purchase Orders", item.TargetTabKey)
+                Dim normalizedTarget As String = ProcurementShellHelper.NormalizeScreenKey(item.TargetTabKey)
+                Dim targetTab As String = If(String.Equals(normalizedTarget, "Receiving", StringComparison.OrdinalIgnoreCase), "Purchase Orders", normalizedTarget)
                 Await NavigateToAsync(targetTab, item.TargetSubTabKey)
             End Sub)
     End Sub
 
     Private Async Function NavigateToAsync(screenKey As String, Optional subTabKey As String = Nothing) As Task
-        lblHeaderTitle.Text = $"Procurement (Read-Only) — {screenKey}"
-        ProcurementShellHelper.HighlightActiveNavButton(_navButtons, screenKey)
+        Dim normalized As String = ProcurementShellHelper.NormalizeScreenKey(screenKey)
+        lblHeaderTitle.Text = $"Procurement (Read-Only) — {normalized}"
+        ProcurementShellHelper.HighlightActiveNavButton(_navButtons, normalized)
 
         Dim isPreview As Boolean = (_services Is Nothing)
-        Dim created = ProcurementShellHelper.CreateScreenControl(screenKey, _role, _services, isPreview)
+        Dim created = ProcurementShellHelper.CreateScreenControl(normalized, _role, _services, isPreview)
+        _activeRefreshAction = created.RefreshAction
         Dim comp As SuppliersAndReorderCompositeControl = TryCast(created.Control, SuppliersAndReorderCompositeControl)
+        Dim subTabSelected As Boolean = False
         If comp IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(subTabKey) Then
             Await comp.SelectSubTabAsync(subTabKey)
+            subTabSelected = True
         End If
         ProcurementShellHelper.HostUserControl(pnlContentHost, created.Control)
         If Not isPreview Then
             Try
-                Await created.RefreshAction()
+                If Not subTabSelected AndAlso _activeRefreshAction IsNot Nothing Then
+                    Await _activeRefreshAction()
+                End If
                 stsFreshness.Text = ProcurementShellHelper.FormatFreshnessStatus()
             Catch ex As Exception
                 ProcurementShellHelper.ShowWarning(Me, ex.Message)
             End Try
         End If
     End Function
+
+    Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        If keyData = Keys.F5 AndAlso _services IsNot Nothing AndAlso _activeRefreshAction IsNot Nothing Then
+            RunF5RefreshAsync()
+            Return True
+        End If
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
+
+    Private Async Sub RunF5RefreshAsync()
+        If _activeRefreshAction Is Nothing Then Return
+        Try
+            Await _activeRefreshAction()
+            stsFreshness.Text = ProcurementShellHelper.FormatFreshnessStatus()
+        Catch ex As Exception
+            ProcurementShellHelper.ShowWarning(Me, ex.Message)
+        End Try
+    End Sub
 
     Private Sub btnSignOut_Click(sender As Object, e As EventArgs) Handles btnSignOut.Click
         ProcurementShellHelper.CloseOwnedModalDialogs(Me)

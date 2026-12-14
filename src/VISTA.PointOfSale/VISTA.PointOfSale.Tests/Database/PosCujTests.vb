@@ -438,6 +438,22 @@ Namespace Database
                         End Using
                         Assert.Equal(2, verifiedCount)
                     End Using
+                    Using actCmd As MySqlCommand = verifyGlConn.CreateCommand()
+                        actCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.PointOfSale' AND ActionType = 'POS_CHECKOUT';"
+                        Assert.True(Convert.ToInt64(actCmd.ExecuteScalar()) >= 1L)
+                    End Using
+                    Using retActCmd As MySqlCommand = verifyGlConn.CreateCommand()
+                        retActCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.PointOfSale' AND ActionType = 'POS_RETURN';"
+                        Assert.True(Convert.ToInt64(retActCmd.ExecuteScalar()) >= 1L)
+                    End Using
+                    Using voidActCmd As MySqlCommand = verifyGlConn.CreateCommand()
+                        voidActCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.PointOfSale' AND ActionType = 'POS_VOID';"
+                        Assert.True(Convert.ToInt64(voidActCmd.ExecuteScalar()) >= 1L)
+                    End Using
+                    Using vatActCmd As MySqlCommand = verifyGlConn.CreateCommand()
+                        vatActCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.PointOfSale' AND ActionType = 'VAT_CONFIG_UPDATED';"
+                        Assert.True(Convert.ToInt64(vatActCmd.ExecuteScalar()) >= 1L)
+                    End Using
                 End Using
             Finally
                 RestoreBaseline(adminConn)

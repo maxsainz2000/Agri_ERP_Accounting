@@ -264,6 +264,18 @@ Namespace Services
         Public Function GetPeriodSalesAndReturnsAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of (PaymentBuckets As IReadOnlyList(Of PaymentBreakdownDto), ReturnCount As Integer, ReturnValue As Decimal, TopProducts As IReadOnlyList(Of TopProductSalesDto))) Implements IPosCatalogAndSalesStore.GetPeriodSalesAndReturnsAsync
             Return Task.FromResult(PeriodSummaryResult)
         End Function
+
+        Public ReadOnly PeriodReferences As New List(Of DailySummaryReferenceRowDto)()
+        Public ReadOnly ActivityLogs As New List(Of VISTA.Shared.Security.ActivityLogEntry)()
+
+        Public Function GetPeriodReferencesAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional limit As Integer = 100, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of DailySummaryReferenceRowDto)) Implements IPosCatalogAndSalesStore.GetPeriodReferencesAsync
+            Return Task.FromResult(CType(PeriodReferences.Take(limit).ToList(), IReadOnlyList(Of DailySummaryReferenceRowDto)))
+        End Function
+
+        Public Function InsertActivityLogAsync(tx As IPosTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IPosCatalogAndSalesStore.InsertActivityLogAsync
+            ActivityLogs.Add(entry)
+            Return Task.CompletedTask
+        End Function
     End Class
 
     Friend NotInheritable Class FakeCreditStore

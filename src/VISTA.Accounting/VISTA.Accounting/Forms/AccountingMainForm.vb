@@ -130,7 +130,7 @@ Public Class AccountingMainForm
         lblHeaderTitle.Text = $"Accounting Workspace — {screenKey}"
         AccountingShellHelper.HighlightActiveNavButton(_navButtons, screenKey)
 
-        Dim ctrl As UserControl = AccountingShellHelper.CreateCompositeScreenControl(screenKey, False, _services)
+        Dim ctrl As UserControl = AccountingShellHelper.CreateCompositeScreenControl(screenKey, False, _services, Function() _isOnline)
         AccountingShellHelper.HostUserControl(pnlContentHost, ctrl)
 
         Dim modCtrl As IAccountingModuleControl = TryCast(ctrl, IAccountingModuleControl)
@@ -236,6 +236,14 @@ Public Class AccountingMainForm
             _idleLockActive = False
         End Try
     End Sub
+
+    Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        If keyData = Keys.F5 AndAlso _services IsNot Nothing Then
+            Dim reloadTask As Task = AccountingShellHelper.ReloadActiveControlAsync(pnlContentHost, Me)
+            Return True
+        End If
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
 
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
         AccountingShellHelper.ClearContentHost(pnlContentHost)

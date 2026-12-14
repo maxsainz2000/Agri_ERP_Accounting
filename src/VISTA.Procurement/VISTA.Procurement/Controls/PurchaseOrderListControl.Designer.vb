@@ -5,6 +5,9 @@ Partial Class PurchaseOrderListControl
     <System.Diagnostics.DebuggerNonUserCode()>
     Protected Overrides Sub Dispose(ByVal disposing As Boolean)
         Try
+            If disposing Then
+                DisposeSearchTimer()
+            End If
             If disposing AndAlso components IsNot Nothing Then
                 components.Dispose()
             End If
@@ -18,6 +21,7 @@ Partial Class PurchaseOrderListControl
     Friend WithEvents pnlToolbarCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents flpToolbar As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents cboStatus As System.Windows.Forms.ComboBox
+    Friend WithEvents cboSupplier As System.Windows.Forms.ComboBox
     Friend WithEvents txtSearch As System.Windows.Forms.TextBox
     Friend WithEvents btnNew As System.Windows.Forms.Button
     Friend WithEvents btnEdit As System.Windows.Forms.Button
@@ -25,7 +29,6 @@ Partial Class PurchaseOrderListControl
     Friend WithEvents btnVerify As System.Windows.Forms.Button
     Friend WithEvents btnClosePo As System.Windows.Forms.Button
     Friend WithEvents btnDelete As System.Windows.Forms.Button
-    Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents btnExportTools As System.Windows.Forms.Button
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents dgvOrders As System.Windows.Forms.DataGridView
@@ -37,6 +40,7 @@ Partial Class PurchaseOrderListControl
         Me.pnlToolbarCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.flpToolbar = New System.Windows.Forms.FlowLayoutPanel()
         Me.cboStatus = New System.Windows.Forms.ComboBox()
+        Me.cboSupplier = New System.Windows.Forms.ComboBox()
         Me.txtSearch = New System.Windows.Forms.TextBox()
         Me.btnNew = New System.Windows.Forms.Button()
         Me.btnEdit = New System.Windows.Forms.Button()
@@ -44,7 +48,6 @@ Partial Class PurchaseOrderListControl
         Me.btnVerify = New System.Windows.Forms.Button()
         Me.btnClosePo = New System.Windows.Forms.Button()
         Me.btnDelete = New System.Windows.Forms.Button()
-        Me.btnRefresh = New System.Windows.Forms.Button()
         Me.btnExportTools = New System.Windows.Forms.Button()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.dgvOrders = New System.Windows.Forms.DataGridView()
@@ -81,49 +84,49 @@ Partial Class PurchaseOrderListControl
         Me.flpToolbar.WrapContents = True
 
         Me.cboStatus.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.cboStatus.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
+        Me.cboStatus.Margin = New System.Windows.Forms.Padding(0, 3, 4, 3)
         Me.cboStatus.Name = "cboStatus"
-        Me.cboStatus.Width = 108
+        Me.cboStatus.Width = 90
 
-        Me.txtSearch.Margin = New System.Windows.Forms.Padding(0, 3, 8, 3)
+        Me.cboSupplier.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cboSupplier.Margin = New System.Windows.Forms.Padding(0, 3, 4, 3)
+        Me.cboSupplier.Name = "cboSupplier"
+        Me.cboSupplier.Width = 118
+
+        Me.txtSearch.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
         Me.txtSearch.Name = "txtSearch"
-        Me.txtSearch.PlaceholderText = "Search PO or vendor..."
-        Me.txtSearch.Width = 128
+        Me.txtSearch.PlaceholderText = "Search PO or supplier..."
+        Me.txtSearch.Width = 110
 
         Me.btnNew.AutoSize = True
-        Me.btnNew.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnNew.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnNew.Name = "btnNew"
         Me.btnNew.Text = "New PO"
 
         Me.btnEdit.AutoSize = True
-        Me.btnEdit.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnEdit.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnEdit.Name = "btnEdit"
         Me.btnEdit.Text = "Edit"
 
         Me.btnSubmit.AutoSize = True
-        Me.btnSubmit.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnSubmit.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnSubmit.Name = "btnSubmit"
         Me.btnSubmit.Text = "Submit"
 
         Me.btnVerify.AutoSize = True
-        Me.btnVerify.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnVerify.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnVerify.Name = "btnVerify"
         Me.btnVerify.Text = "Verify"
 
         Me.btnClosePo.AutoSize = True
-        Me.btnClosePo.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnClosePo.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnClosePo.Name = "btnClosePo"
         Me.btnClosePo.Text = "Close"
 
         Me.btnDelete.AutoSize = True
-        Me.btnDelete.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnDelete.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnDelete.Name = "btnDelete"
         Me.btnDelete.Text = "Delete"
-
-        Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
-        Me.btnRefresh.Name = "btnRefresh"
-        Me.btnRefresh.Text = "Refresh"
 
         Me.btnExportTools.AutoSize = True
         Me.btnExportTools.Margin = New System.Windows.Forms.Padding(0)
@@ -131,8 +134,8 @@ Partial Class PurchaseOrderListControl
         Me.btnExportTools.Text = "Tools ▾"
 
         Me.flpToolbar.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.cboStatus, Me.txtSearch, Me.btnNew, Me.btnEdit, Me.btnSubmit,
-            Me.btnVerify, Me.btnClosePo, Me.btnDelete, Me.btnRefresh, Me.btnExportTools
+            Me.cboStatus, Me.cboSupplier, Me.txtSearch, Me.btnNew, Me.btnEdit, Me.btnSubmit,
+            Me.btnVerify, Me.btnClosePo, Me.btnDelete, Me.btnExportTools
         })
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill

@@ -250,6 +250,7 @@ Namespace ServicesTests
 
             Dim submitted As PurchaseOrder = Await svc.SubmitAsync(validDraft.Id, validDraft.RowVersion)
             Assert.Equal(PurchaseOrderStatus.Submitted, submitted.Status)
+            Assert.Contains(harness.IntakeStore.ActivityLogs, Function(a) a.ActionType = VISTA.Shared.Security.ActivityActionTypes.PO_SUBMITTED AndAlso a.EntityId = submitted.Id.ToString())
 
             ' Clerk cannot verify/close/delete
             Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() svc.DeleteDraftAsync(submitted.Id, submitted.RowVersion))
@@ -356,6 +357,7 @@ Namespace ServicesTests
             Assert.Single(harness.IntakeStore.Payables)
             Assert.Equal(19200.00D, harness.IntakeStore.Payables.Values.First().TotalAmount)
             Assert.Equal(PurchaseOrderStatus.Received, po.Status)
+            Assert.Contains(harness.IntakeStore.ActivityLogs, Function(a) a.ActionType = VISTA.Shared.Security.ActivityActionTypes.PO_RECEIVED AndAlso a.EntityId = receipt.Id.ToString())
 
             ' Alert acknowledge RBAC + execution
             Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() svc.AcknowledgePriceAlertAsync(harness.IntakeStore.Alerts(0).Id))
@@ -759,6 +761,7 @@ Namespace ServicesTests
             Public ReadOnly ApPayments As New List(Of AccountsPayablePayment)()
             Public ReadOnly JournalEntries As New List(Of JournalPostingDraft)()
             Public ReadOnly AgingRows As New List(Of ApAgingRowDto)()
+            Public ReadOnly ActivityLogs As New List(Of VISTA.Shared.Security.ActivityLogEntry)()
             Public Property VatConfig As VatConfigSnapshot = New VatConfigSnapshot() With {.IsVatRegistered = False, .VatRate = 0.12D}
             Public Property PeriodIsOpen As Boolean = True
             Public Property OpenPeriodId As Integer = 1
@@ -907,6 +910,11 @@ Namespace ServicesTests
 
             Public Function GetDashboardSummaryAsync(manilaTodayStartUtc As DateTime, sixMonthWindowStartUtc As DateTime, topVendorsLimit As Integer, Optional ct As CancellationToken = Nothing) As Task(Of PurchasingDashboardSummaryDto) Implements IPurchaseOrderIntakeStore.GetDashboardSummaryAsync
                 Return Task.FromResult(New PurchasingDashboardSummaryDto())
+            End Function
+
+            Public Function InsertActivityLogAsync(tx As IPurchasingTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IPurchaseOrderIntakeStore.InsertActivityLogAsync
+                ActivityLogs.Add(entry)
+                Return Task.CompletedTask
             End Function
         End Class
 

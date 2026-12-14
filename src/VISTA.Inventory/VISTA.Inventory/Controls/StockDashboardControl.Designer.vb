@@ -19,6 +19,8 @@ Partial Class StockDashboardControl
     Private components As System.ComponentModel.IContainer
     Friend WithEvents tblRoot As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents tblKpis As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents tblKpiRow1 As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents tblKpiRow2 As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents pnlKpiSkus As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents tlpKpiSkus As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblKpiSkusCap As System.Windows.Forms.Label
@@ -27,6 +29,10 @@ Partial Class StockDashboardControl
     Friend WithEvents tlpKpiValue As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblKpiValueCap As System.Windows.Forms.Label
     Friend WithEvents lblKpiValueVal As System.Windows.Forms.Label
+    Friend WithEvents pnlKpiCritical As Global.VISTA.Shared.UI.VistaCardPanel
+    Friend WithEvents tlpKpiCritical As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents lblKpiCriticalCap As System.Windows.Forms.Label
+    Friend WithEvents lblKpiCriticalVal As System.Windows.Forms.Label
     Friend WithEvents pnlKpiLow As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents tlpKpiLow As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblKpiLowCap As System.Windows.Forms.Label
@@ -39,6 +45,10 @@ Partial Class StockDashboardControl
     Friend WithEvents tlpKpiExpired As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblKpiExpiredCap As System.Windows.Forms.Label
     Friend WithEvents lblKpiExpiredVal As System.Windows.Forms.Label
+    Friend WithEvents pnlKpiShrinkage As Global.VISTA.Shared.UI.VistaCardPanel
+    Friend WithEvents tlpKpiShrinkage As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents lblKpiShrinkageCap As System.Windows.Forms.Label
+    Friend WithEvents lblKpiShrinkageVal As System.Windows.Forms.Label
     Friend WithEvents pnlToolbarCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents pnlToolbar As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents lblCategoryFilter As System.Windows.Forms.Label
@@ -57,6 +67,8 @@ Partial Class StockDashboardControl
     Private Sub InitializeComponent()
         Me.tblRoot = New System.Windows.Forms.TableLayoutPanel()
         Me.tblKpis = New System.Windows.Forms.TableLayoutPanel()
+        Me.tblKpiRow1 = New System.Windows.Forms.TableLayoutPanel()
+        Me.tblKpiRow2 = New System.Windows.Forms.TableLayoutPanel()
         Me.pnlKpiSkus = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.tlpKpiSkus = New System.Windows.Forms.TableLayoutPanel()
         Me.lblKpiSkusCap = New System.Windows.Forms.Label()
@@ -65,6 +77,10 @@ Partial Class StockDashboardControl
         Me.tlpKpiValue = New System.Windows.Forms.TableLayoutPanel()
         Me.lblKpiValueCap = New System.Windows.Forms.Label()
         Me.lblKpiValueVal = New System.Windows.Forms.Label()
+        Me.pnlKpiCritical = New Global.VISTA.Shared.UI.VistaCardPanel()
+        Me.tlpKpiCritical = New System.Windows.Forms.TableLayoutPanel()
+        Me.lblKpiCriticalCap = New System.Windows.Forms.Label()
+        Me.lblKpiCriticalVal = New System.Windows.Forms.Label()
         Me.pnlKpiLow = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.tlpKpiLow = New System.Windows.Forms.TableLayoutPanel()
         Me.lblKpiLowCap = New System.Windows.Forms.Label()
@@ -77,6 +93,10 @@ Partial Class StockDashboardControl
         Me.tlpKpiExpired = New System.Windows.Forms.TableLayoutPanel()
         Me.lblKpiExpiredCap = New System.Windows.Forms.Label()
         Me.lblKpiExpiredVal = New System.Windows.Forms.Label()
+        Me.pnlKpiShrinkage = New Global.VISTA.Shared.UI.VistaCardPanel()
+        Me.tlpKpiShrinkage = New System.Windows.Forms.TableLayoutPanel()
+        Me.lblKpiShrinkageCap = New System.Windows.Forms.Label()
+        Me.lblKpiShrinkageVal = New System.Windows.Forms.Label()
         Me.pnlToolbarCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.pnlToolbar = New System.Windows.Forms.FlowLayoutPanel()
         Me.lblCategoryFilter = New System.Windows.Forms.Label()
@@ -93,6 +113,8 @@ Partial Class StockDashboardControl
         CType(Me.dgvStock, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tblRoot.SuspendLayout()
         Me.tblKpis.SuspendLayout()
+        Me.tblKpiRow1.SuspendLayout()
+        Me.tblKpiRow2.SuspendLayout()
         Me.pnlToolbarCard.SuspendLayout()
         Me.pnlToolbar.SuspendLayout()
         Me.pnlGridCard.SuspendLayout()
@@ -114,24 +136,53 @@ Partial Class StockDashboardControl
         Me.tblKpis.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
         Me.tblKpis.Name = "tblKpis"
         Me.tblKpis.Dock = System.Windows.Forms.DockStyle.Top
-        Me.tblKpis.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
-        Me.tblKpis.ColumnCount = 5
-        Me.tblKpis.RowCount = 1
+        Me.tblKpis.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
+        Me.tblKpis.ColumnCount = 1
+        Me.tblKpis.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.tblKpis.RowCount = 2
         Me.tblKpis.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
-        For i As Integer = 0 To 4
-            Me.tblKpis.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20.0!))
+        Me.tblKpis.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tblKpis.Controls.Add(Me.tblKpiRow1, 0, 0)
+        Me.tblKpis.Controls.Add(Me.tblKpiRow2, 0, 1)
+
+        Me.tblKpiRow1.AutoSize = True
+        Me.tblKpiRow1.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.tblKpiRow1.Name = "tblKpiRow1"
+        Me.tblKpiRow1.Dock = System.Windows.Forms.DockStyle.Top
+        Me.tblKpiRow1.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
+        Me.tblKpiRow1.ColumnCount = 4
+        Me.tblKpiRow1.RowCount = 1
+        Me.tblKpiRow1.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        For i As Integer = 0 To 3
+            Me.tblKpiRow1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 25.0!))
         Next
-        Me.tblKpis.Controls.Add(Me.pnlKpiSkus, 0, 0)
-        Me.tblKpis.Controls.Add(Me.pnlKpiValue, 1, 0)
-        Me.tblKpis.Controls.Add(Me.pnlKpiLow, 2, 0)
-        Me.tblKpis.Controls.Add(Me.pnlKpiNearExp, 3, 0)
-        Me.tblKpis.Controls.Add(Me.pnlKpiExpired, 4, 0)
+        Me.tblKpiRow1.Controls.Add(Me.pnlKpiSkus, 0, 0)
+        Me.tblKpiRow1.Controls.Add(Me.pnlKpiValue, 1, 0)
+        Me.tblKpiRow1.Controls.Add(Me.pnlKpiCritical, 2, 0)
+        Me.tblKpiRow1.Controls.Add(Me.pnlKpiLow, 3, 0)
+
+        Me.tblKpiRow2.AutoSize = True
+        Me.tblKpiRow2.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.tblKpiRow2.Name = "tblKpiRow2"
+        Me.tblKpiRow2.Dock = System.Windows.Forms.DockStyle.Top
+        Me.tblKpiRow2.Margin = New System.Windows.Forms.Padding(0)
+        Me.tblKpiRow2.ColumnCount = 3
+        Me.tblKpiRow2.RowCount = 1
+        Me.tblKpiRow2.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        For i As Integer = 0 To 2
+            Me.tblKpiRow2.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 33.33333!))
+        Next
+        Me.tblKpiRow2.Controls.Add(Me.pnlKpiNearExp, 0, 0)
+        Me.tblKpiRow2.Controls.Add(Me.pnlKpiExpired, 1, 0)
+        Me.tblKpiRow2.Controls.Add(Me.pnlKpiShrinkage, 2, 0)
 
         SetupKpiCard(Me.pnlKpiSkus, Me.tlpKpiSkus, Me.lblKpiSkusCap, Me.lblKpiSkusVal, "pnlKpiSkus", "tlpKpiSkus", "lblKpiSkusCap", "lblKpiSkusVal", "Total Active SKUs", "0", New System.Windows.Forms.Padding(0, 0, 6, 0))
         SetupKpiCard(Me.pnlKpiValue, Me.tlpKpiValue, Me.lblKpiValueCap, Me.lblKpiValueVal, "pnlKpiValue", "tlpKpiValue", "lblKpiValueCap", "lblKpiValueVal", "Total Stock Value", "₱0.00", New System.Windows.Forms.Padding(0, 0, 6, 0))
-        SetupKpiCard(Me.pnlKpiLow, Me.tlpKpiLow, Me.lblKpiLowCap, Me.lblKpiLowVal, "pnlKpiLow", "tlpKpiLow", "lblKpiLowCap", "lblKpiLowVal", "Low-Stock Items", "0", New System.Windows.Forms.Padding(0, 0, 6, 0))
+        SetupKpiCard(Me.pnlKpiCritical, Me.tlpKpiCritical, Me.lblKpiCriticalCap, Me.lblKpiCriticalVal, "pnlKpiCritical", "tlpKpiCritical", "lblKpiCriticalCap", "lblKpiCriticalVal", "Critical Stockout", "0", New System.Windows.Forms.Padding(0, 0, 6, 0))
+        SetupKpiCard(Me.pnlKpiLow, Me.tlpKpiLow, Me.lblKpiLowCap, Me.lblKpiLowVal, "pnlKpiLow", "tlpKpiLow", "lblKpiLowCap", "lblKpiLowVal", "Low-Stock Items", "0", New System.Windows.Forms.Padding(0))
         SetupKpiCard(Me.pnlKpiNearExp, Me.tlpKpiNearExp, Me.lblKpiNearExpCap, Me.lblKpiNearExpVal, "pnlKpiNearExp", "tlpKpiNearExp", "lblKpiNearExpCap", "lblKpiNearExpVal", "Near-Expiry Batches", "0", New System.Windows.Forms.Padding(0, 0, 6, 0))
-        SetupKpiCard(Me.pnlKpiExpired, Me.tlpKpiExpired, Me.lblKpiExpiredCap, Me.lblKpiExpiredVal, "pnlKpiExpired", "tlpKpiExpired", "lblKpiExpiredCap", "lblKpiExpiredVal", "Expired Batches", "0", New System.Windows.Forms.Padding(0))
+        SetupKpiCard(Me.pnlKpiExpired, Me.tlpKpiExpired, Me.lblKpiExpiredCap, Me.lblKpiExpiredVal, "pnlKpiExpired", "tlpKpiExpired", "lblKpiExpiredCap", "lblKpiExpiredVal", "Expired Batches", "0", New System.Windows.Forms.Padding(0, 0, 6, 0))
+        SetupKpiCard(Me.pnlKpiShrinkage, Me.tlpKpiShrinkage, Me.lblKpiShrinkageCap, Me.lblKpiShrinkageVal, "pnlKpiShrinkage", "tlpKpiShrinkage", "lblKpiShrinkageCap", "lblKpiShrinkageVal", "Monthly Shrinkage (PHT)", "₱0.00", New System.Windows.Forms.Padding(0))
 
         Me.pnlToolbarCard.AutoSize = True
         Me.pnlToolbarCard.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
@@ -167,6 +218,7 @@ Partial Class StockDashboardControl
         Me.lblModeFilter.Text = "View:"
 
         Me.cboFilterMode.Name = "cboFilterMode"
+        Me.cboFilterMode.FormattingEnabled = True
         Me.cboFilterMode.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
         Me.cboFilterMode.Size = New System.Drawing.Size(170, 24)
         Me.cboFilterMode.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
@@ -214,6 +266,10 @@ Partial Class StockDashboardControl
         Me.tblRoot.PerformLayout()
         Me.tblKpis.ResumeLayout(False)
         Me.tblKpis.PerformLayout()
+        Me.tblKpiRow1.ResumeLayout(False)
+        Me.tblKpiRow1.PerformLayout()
+        Me.tblKpiRow2.ResumeLayout(False)
+        Me.tblKpiRow2.PerformLayout()
         Me.pnlToolbarCard.ResumeLayout(False)
         Me.pnlToolbarCard.PerformLayout()
         Me.pnlToolbar.ResumeLayout(False)

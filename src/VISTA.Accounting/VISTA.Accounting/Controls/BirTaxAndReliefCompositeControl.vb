@@ -11,20 +11,26 @@ Public Class BirTaxAndReliefCompositeControl
     Implements IAccountingModuleControl
 
     Private ReadOnly _vatService As VatReportingService
+    Private ReadOnly _vatSettingsService As AccountingVatSettingsService
     Private _segButtons As Dictionary(Of String, Button)
     Private _activeSubTab As String = "BIR VAT Returns"
     Private _activeControl As UserControl
 
-    Public Sub New(vatService As VatReportingService)
+    Public Sub New(
+        vatService As VatReportingService,
+        Optional vatSettingsService As AccountingVatSettingsService = Nothing)
+
         InitializeComponent()
         _vatService = vatService
+        _vatSettingsService = vatSettingsService
         BackColor = UiThemePalette.Bg
 
         _segButtons = AccountingShellHelper.BuildSegmentedBar(
             flpSegmented,
             {
                 ("BIR VAT Returns", "btnSegVatReturns"),
-                ("VAT RELIEF", "btnSegVatRelief")
+                ("VAT RELIEF", "btnSegVatRelief"),
+                ("Tax Settings", "btnSegTaxSettings")
             },
             AddressOf SelectSubTabAsync)
 
@@ -38,7 +44,7 @@ Public Class BirTaxAndReliefCompositeControl
 
     Public Async Function ReloadAsync(ct As CancellationToken) As Task Implements IAccountingModuleControl.ReloadAsync
         Dim modCtrl = TryCast(_activeControl, IAccountingModuleControl)
-        If modCtrl IsNot Nothing AndAlso _vatService IsNot Nothing Then
+        If modCtrl IsNot Nothing Then
             Await modCtrl.ReloadAsync(ct)
         End If
     End Function
@@ -49,7 +55,12 @@ Public Class BirTaxAndReliefCompositeControl
     End Sub
 
     Public Async Function SelectSubTabAsync(subTabKey As String) As Task
-        Dim normalized As String = If(String.Equals(subTabKey, "VAT RELIEF", StringComparison.OrdinalIgnoreCase), "VAT RELIEF", "BIR VAT Returns")
+        Dim normalized As String = "BIR VAT Returns"
+        If String.Equals(subTabKey, "VAT RELIEF", StringComparison.OrdinalIgnoreCase) Then
+            normalized = "VAT RELIEF"
+        ElseIf String.Equals(subTabKey, "Tax Settings", StringComparison.OrdinalIgnoreCase) Then
+            normalized = "Tax Settings"
+        End If
         SwitchSubControl(normalized)
         ApplyRoleAccess()
         Await ReloadAsync(CancellationToken.None)
@@ -59,10 +70,14 @@ Public Class BirTaxAndReliefCompositeControl
         _activeSubTab = subTabKey
         AccountingShellHelper.HighlightSegmentedButtons(_segButtons, subTabKey)
 
-        Dim nextCtrl As UserControl = If(
-            String.Equals(subTabKey, "VAT RELIEF", StringComparison.Ordinal),
-            CType(New VatReliefControl(_vatService), UserControl),
-            New VatReturnControl(_vatService))
+        Dim nextCtrl As UserControl
+        If String.Equals(subTabKey, "VAT RELIEF", StringComparison.Ordinal) Then
+            nextCtrl = New VatReliefControl(_vatService)
+        ElseIf String.Equals(subTabKey, "Tax Settings", StringComparison.Ordinal) Then
+            nextCtrl = New TaxSettingsControl(_vatSettingsService)
+        Else
+            nextCtrl = New VatReturnControl(_vatService)
+        End If
         _activeControl = nextCtrl
         AccountingShellHelper.HostUserControl(pnlHost, nextCtrl)
     End Sub

@@ -21,15 +21,15 @@ Namespace Database
             Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_ACC"))
             Dim result = Await SchemaVersionVerifier.VerifyAsync(factory)
             Assert.True(result.IsValid, result.Message)
-            Assert.True(result.AppliedCount >= 6)
-            Assert.Equal("06_gl_and_shifts.sql", result.LatestScript)
+            Assert.True(result.AppliedCount >= 7)
+            Assert.Equal("07_activity_logs.sql", result.LatestScript)
         End Function
 
         <Fact>
         Public Async Function InformationSchemaAndSeedBootstrap_MatchSpecification() As Task
             Dim adminFactory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_ADMIN"))
             Using conn As MySqlConnection = Await adminFactory.OpenConnectionAsync()
-                ' 1. 47 base tables (40 + 7 from 06_gl_and_shifts.sql)
+                ' 1. 48 base tables (40 + 7 from 06_gl_and_shifts.sql + 1 Sys_ActivityLogs from 07_activity_logs.sql)
                 Dim tables As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
                 Using tblCmd As MySqlCommand = conn.CreateCommand()
                     tblCmd.CommandText = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE';"
@@ -39,7 +39,8 @@ Namespace Database
                         End While
                     End Using
                 End Using
-                Assert.Equal(47, tables.Count)
+                Assert.Equal(48, tables.Count)
+                Assert.Contains("Sys_ActivityLogs", tables)
 
                 ' 2. 20 RowVersion BIGINT UNSIGNED columns
                 Dim expectedRvTables As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {
@@ -93,7 +94,7 @@ Namespace Database
                 Assert.Contains("v_ProductCatalog", views)
                 Assert.Contains("v_InventoryValuation", views)
 
-                ' 5. 12 immutability triggers (6 BIR + 6 GL/CoA)
+                ' 5. 14 immutability triggers (6 BIR + 6 GL/CoA + 2 Sys_ActivityLogs)
                 Dim triggers As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
                 Using trgCmd As MySqlCommand = conn.CreateCommand()
                     trgCmd.CommandText = "SELECT TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE();"
@@ -103,7 +104,9 @@ Namespace Database
                         End While
                     End Using
                 End Using
-                Assert.Equal(12, triggers.Count)
+                Assert.Equal(14, triggers.Count)
+                Assert.Contains("trg_Sys_ActivityLogs_NoUpdate", triggers)
+                Assert.Contains("trg_Sys_ActivityLogs_NoDelete", triggers)
 
                 ' 6. 4 vista_test_* DB accounts and 0 anonymous users
                 Dim dbUsers As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
@@ -134,7 +137,7 @@ Namespace Database
                 Assert.Equal(1L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pos_VatConfiguration WHERE Id = 1 AND IsVatRegistered = 0;"))
                 Assert.Equal(8L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pos_TransactionSequences WHERE FiscalYear IN (2026, 2027);"))
                 Assert.Equal(4L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pur_OrderSequences;"))
-                Assert.Equal(6L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM __SchemaMigrations;"))
+                Assert.Equal(7L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM __SchemaMigrations;"))
                 Assert.Equal(25L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_ChartOfAccounts WHERE IsSystem = 1;"))
                 Assert.Equal(3L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_ChartOfAccounts WHERE AllowManualEntry = 0 AND AccountCode IN ('1120','1200','2010');"))
                 Assert.Equal(20L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_JournalSequences WHERE FiscalYear BETWEEN 2026 AND 2030;"))
@@ -151,7 +154,7 @@ Namespace Database
 
                 Using migCmd As MySqlCommand = conn.CreateCommand()
                     migCmd.CommandText = "SELECT MAX(ScriptName) FROM __SchemaMigrations;"
-                    Assert.Equal("06_gl_and_shifts.sql", Convert.ToString(Await migCmd.ExecuteScalarAsync()))
+                    Assert.Equal("07_activity_logs.sql", Convert.ToString(Await migCmd.ExecuteScalarAsync()))
                 End Using
 
                 ' 8. 60 monthly Acc_FinancialPeriods matching ManilaBusinessClock
@@ -226,7 +229,7 @@ Namespace Database
                 Assert.Equal(4, roleCounts(4))
                 Assert.Equal(4, roleCounts(5))
                 Assert.Equal(4, roleCounts(6))
-                Assert.Equal(9, roleCounts(7))
+                Assert.Equal(10, roleCounts(7))
 
                 ' 11. Server globals
                 Using varCmd As MySqlCommand = conn.CreateCommand()
@@ -323,7 +326,9 @@ Namespace Database
                             "UPDATE Acc_JournalEntries SET Description = 'Tamper';",
                             "DELETE FROM Acc_JournalEntries;",
                             "UPDATE Acc_JournalEntryLines SET Debit = 0;",
-                            "DELETE FROM Acc_JournalEntryLines;"
+                            "DELETE FROM Acc_JournalEntryLines;",
+                            "UPDATE Sys_ActivityLogs SET Summary = 'Tamper';",
+                            "DELETE FROM Sys_ActivityLogs;"
                         }
                         For Each sql As String In deniedSqls
                             Dim ex As MySqlException = Await Assert.ThrowsAsync(Of MySqlException)(
@@ -335,6 +340,34 @@ Namespace Database
                                     End Using
                                 End Function)
                             Assert.Equal(1142, ex.Number)
+                        Next
+
+                        ' Positive: vista_acc can INSERT/SELECT Sys_ActivityLogs, UPDATE Pos_VatConfiguration, and SHOW CREATE VIEW
+                        Using logIns As MySqlCommand = conn.CreateCommand()
+                            logIns.Transaction = tx
+                            logIns.CommandText =
+                                "INSERT INTO Sys_ActivityLogs (OccurredAt, SourceApp, UserId, Username, UserRole, ActionType, Summary, MachineName, IsSuccess) " &
+                                "VALUES (UTC_TIMESTAMP(6), 'VISTA.Accounting', 1, 'accountant', 7, 'TEST_PROBE', 'Contract grant probe', 'TESTHOST', 1);"
+                            Assert.Equal(1, Await logIns.ExecuteNonQueryAsync())
+                        End Using
+                        Using logSel As MySqlCommand = conn.CreateCommand()
+                            logSel.Transaction = tx
+                            logSel.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs;"
+                            Assert.True(Convert.ToInt64(Await logSel.ExecuteScalarAsync()) >= 1L)
+                        End Using
+                        Using vatUpd As MySqlCommand = conn.CreateCommand()
+                            vatUpd.Transaction = tx
+                            vatUpd.CommandText = "UPDATE Pos_VatConfiguration SET ModifiedBy = 'contract-test' WHERE Id = 1;"
+                            Assert.Equal(1, Await vatUpd.ExecuteNonQueryAsync())
+                        End Using
+                        For Each viewName As String In {"v_CurrentStock", "v_ProductCatalog", "v_InventoryValuation"}
+                            Using showCmd As MySqlCommand = conn.CreateCommand()
+                                showCmd.Transaction = tx
+                                showCmd.CommandText = $"SHOW CREATE VIEW `{viewName}`;"
+                                Using rdr As MySqlDataReader = Await showCmd.ExecuteReaderAsync()
+                                    Assert.True(Await rdr.ReadAsync())
+                                End Using
+                            End Using
                         Next
                     Finally
                         tx.Rollback()
@@ -480,6 +513,44 @@ Namespace Database
                                         cmd.Transaction = tx
                                         cmd.CommandText = testCase.Sql
                                         cmd.Parameters.AddWithValue(testCase.ParamName, testCase.ParamValue)
+                                        Await cmd.ExecuteNonQueryAsync()
+                                    End Using
+                                End Function)
+                            Assert.Equal("45000", ex.SqlState)
+                            Assert.Equal(1644, ex.Number)
+                        Next
+                    Finally
+                        tx.Rollback()
+                    End Try
+                End Using
+            End Using
+        End Function
+
+        <Fact>
+        Public Async Function ActivityLogTriggers_RaiseSqlState45000OnUpdateAndDelete() As Task
+            Dim adminFactory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_ADMIN"))
+            Using conn As MySqlConnection = Await adminFactory.OpenConnectionAsync()
+                Using tx As MySqlTransaction = Await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted)
+                    Try
+                        Dim logId As Long
+                        Using ins As MySqlCommand = conn.CreateCommand()
+                            ins.Transaction = tx
+                            ins.CommandText =
+                                "INSERT INTO Sys_ActivityLogs (OccurredAt, SourceApp, Username, ActionType, Summary, MachineName, IsSuccess) " &
+                                "VALUES (UTC_TIMESTAMP(6), 'VISTA.Accounting', 'superadmin', 'TEST_PROBE', 'Trigger probe', 'TESTHOST', 1); SELECT LAST_INSERT_ID();"
+                            logId = Convert.ToInt64(Await ins.ExecuteScalarAsync())
+                        End Using
+
+                        For Each sql As String In {
+                            "UPDATE Sys_ActivityLogs SET Summary = 'Tamper' WHERE Id = @id;",
+                            "DELETE FROM Sys_ActivityLogs WHERE Id = @id;"
+                        }
+                            Dim ex As MySqlException = Await Assert.ThrowsAsync(Of MySqlException)(
+                                Async Function() As Task
+                                    Using cmd As MySqlCommand = conn.CreateCommand()
+                                        cmd.Transaction = tx
+                                        cmd.CommandText = sql
+                                        cmd.Parameters.AddWithValue("@id", logId)
                                         Await cmd.ExecuteNonQueryAsync()
                                     End Using
                                 End Function)

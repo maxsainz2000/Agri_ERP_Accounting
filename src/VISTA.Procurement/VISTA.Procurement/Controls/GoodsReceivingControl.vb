@@ -42,7 +42,6 @@ Public Class GoodsReceivingControl
         VistaControlStyling.StyleReadOnlyBanner(pnlLegend, lblLegend)
         lblLegend.Font = UiThemePalette.CaptionFont
         VistaControlStyling.StylePrimaryButton(btnConfirm, UiDensityProfile.ErpOperational)
-        VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnTools, UiDensityProfile.ErpOperational)
         dgvIntake.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         dgvIntake.ReadOnly = False
@@ -202,10 +201,6 @@ Public Class GoodsReceivingControl
         If selected IsNot Nothing Then
             Await LoadSelectedOrderAsync(selected.Id)
         End If
-    End Sub
-
-    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
-        Await RefreshDataAsync()
     End Sub
 
     Private Async Sub btnConfirm_Click(sender As Object, e As EventArgs) Handles btnConfirm.Click

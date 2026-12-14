@@ -50,11 +50,11 @@ Namespace Services
             End If
 
             Dim dash As StockDashboardDto = Await _dashboardService.GetDashboardDataAsync(ct).ConfigureAwait(False)
-            If dash IsNot Nothing AndAlso dash.LowStockCount > 0 Then
+            If dash IsNot Nothing AndAlso (dash.CriticalStockCount > 0 OrElse dash.LowStockCount > 0) Then
                 items.Add(New NotificationItemDto() With {
-                    .Severity = NotificationSeverity.Warning,
-                    .Title = $"Low / Out-of-Stock SKUs ({dash.LowStockCount})",
-                    .Detail = "Stock levels fell below configured minimum thresholds.",
+                    .Severity = If(dash.CriticalStockCount > 0, NotificationSeverity.Critical, NotificationSeverity.Warning),
+                    .Title = If(dash.CriticalStockCount > 0, $"Critical / Low-Stock SKUs ({dash.CriticalStockCount + dash.LowStockCount})", $"Low-Stock SKUs ({dash.LowStockCount})"),
+                    .Detail = $"Critical: {dash.CriticalStockCount}, Low: {dash.LowStockCount}. Review Stock Dashboard for restocking.",
                     .TargetTabKey = "Stock Dashboard",
                     .TargetSubTabKey = String.Empty
                 })

@@ -145,6 +145,29 @@ Module Program
                 End Using
             End Using
 
+            If exitReason <> PosShellExitReason.SwitchUser AndAlso SessionContext.IsAuthenticated Then
+                Try
+                    Using cts As New System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(2))
+                        ActivityLogWriter.WriteAutocommitAsync(
+                            factory,
+                            New ActivityLogEntry() With {
+                                .SourceApp = "VISTA.PointOfSale",
+                                .UserId = SessionContext.CurrentUserId,
+                                .Username = SessionContext.CurrentUsername,
+                                .UserRole = CInt(SessionContext.CurrentRole),
+                                .ActionType = ActivityActionTypes.LOGOUT,
+                                .EntityType = "Sys_UserAccounts",
+                                .EntityId = SessionContext.CurrentUserId.ToString(),
+                                .Summary = $"User '{SessionContext.CurrentUsername}' signed out ({exitReason}).",
+                                .IsSuccess = True
+                            },
+                            cts.Token).GetAwaiter().GetResult()
+                    End Using
+                Catch
+                    ' Best-effort logout audit; never block app exit or sign-out
+                End Try
+            End If
+
             Select Case exitReason
                 Case PosShellExitReason.SwitchUser
                     pendingSwitch = True

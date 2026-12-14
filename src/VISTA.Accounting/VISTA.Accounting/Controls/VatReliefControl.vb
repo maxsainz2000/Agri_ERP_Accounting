@@ -19,12 +19,13 @@ Public Class VatReliefControl
     Private ReadOnly _vatService As VatReportingService
     Private _loadCts As CancellationTokenSource
     Private _currentSummary As VatReliefSummaryDto
+    Private _isBindingYears As Boolean
 
     Public Sub New(vatService As VatReportingService)
         InitializeComponent()
         _vatService = vatService
         Dim todayManila As Date = ManilaBusinessClock.TodayManila()
-        numYear.Value = todayManila.Year
+        BindYearOptions(New Integer() {todayManila.Year}, todayManila.Year)
         cmbType.Items.AddRange(New Object() {"SLS (Summary List of Sales)", "SLP (Summary List of Purchases)"})
         cmbType.SelectedIndex = 0
         For m As Integer = 1 To 12
@@ -143,8 +144,12 @@ Public Class VatReliefControl
         Dim token As CancellationToken = _loadCts.Token
 
         Try
+            Dim availableYears As IReadOnlyList(Of Integer) = Await _vatService.GetAvailableFiscalYearsAsync(token)
+            If IsDisposed OrElse token.IsCancellationRequested Then Return
+            BindYearOptions(availableYears, GetSelectedYear())
+
             Dim rType As VatReliefType = If(cmbType.SelectedIndex = 1, VatReliefType.PurchasesSlp, VatReliefType.SalesSls)
-            Dim yr As Integer = CInt(numYear.Value)
+            Dim yr As Integer = GetSelectedYear()
             Dim mo As Integer = Math.Max(1, cmbMonth.SelectedIndex + 1)
 
             Dim dto As VatReliefSummaryDto = Await _vatService.GetVatReliefAsync(rType, yr, mo, includeAllLines:=False, token)
@@ -197,6 +202,38 @@ Public Class VatReliefControl
         Next
     End Sub
 
+    Private Function GetSelectedYear() As Integer
+        If cboYear.SelectedItem IsNot Nothing Then
+            Dim parsed As Integer
+            If Integer.TryParse(cboYear.SelectedItem.ToString(), parsed) Then
+                Return parsed
+            End If
+        End If
+        Return ManilaBusinessClock.TodayManila().Year
+    End Function
+
+    Private Sub BindYearOptions(years As IReadOnlyList(Of Integer), preferredYear As Integer)
+        Dim list As List(Of Integer) = If(years IsNot Nothing AndAlso years.Count > 0, years.Distinct().OrderByDescending(Function(y) y).ToList(), New List(Of Integer) From {ManilaBusinessClock.TodayManila().Year})
+        _isBindingYears = True
+        Try
+            cboYear.Items.Clear()
+            For Each y As Integer In list
+                cboYear.Items.Add(y)
+            Next
+            Dim idx As Integer = list.IndexOf(preferredYear)
+            cboYear.SelectedIndex = If(idx >= 0, idx, 0)
+        Finally
+            _isBindingYears = False
+        End Try
+    End Sub
+
+    Private Async Sub cboYear_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboYear.SelectedIndexChanged
+        If _isBindingYears Then Return
+        If IsHandleCreated AndAlso _vatService IsNot Nothing Then
+            Await ReloadAsync(CancellationToken.None)
+        End If
+    End Sub
+
     Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
         Await ReloadAsync(CancellationToken.None)
     End Sub
@@ -205,7 +242,7 @@ Public Class VatReliefControl
         If _vatService Is Nothing Then Return
         Try
             Dim rType As VatReliefType = If(cmbType.SelectedIndex = 1, VatReliefType.PurchasesSlp, VatReliefType.SalesSls)
-            Dim yr As Integer = CInt(numYear.Value)
+            Dim yr As Integer = GetSelectedYear()
             Dim mo As Integer = Math.Max(1, cmbMonth.SelectedIndex + 1)
             Dim fullSummary = Await _vatService.GetVatReliefAsync(rType, yr, mo, includeAllLines:=True)
             Dim csvBytes = CsvReportExporter.ExportVatReliefCsv(fullSummary)

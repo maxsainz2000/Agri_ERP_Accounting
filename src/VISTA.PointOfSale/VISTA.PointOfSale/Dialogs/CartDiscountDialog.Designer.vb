@@ -17,8 +17,15 @@ Partial Class CartDiscountDialog
     Friend WithEvents tlpRoot As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblTitle As System.Windows.Forms.Label
     Friend WithEvents tlpForm As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents lblCategory As System.Windows.Forms.Label
+    Friend WithEvents cboCategory As System.Windows.Forms.ComboBox
+    Friend WithEvents lblMode As System.Windows.Forms.Label
+    Friend WithEvents flpMode As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents rdoAmount As System.Windows.Forms.RadioButton
+    Friend WithEvents rdoPercent As System.Windows.Forms.RadioButton
     Friend WithEvents lblDiscount As System.Windows.Forms.Label
     Friend WithEvents nudDiscount As System.Windows.Forms.NumericUpDown
+    Friend WithEvents lblComputedAmount As System.Windows.Forms.Label
     Friend WithEvents lblMaxInfo As System.Windows.Forms.Label
     Friend WithEvents pnlSpacer As System.Windows.Forms.Panel
     Friend WithEvents flpButtons As System.Windows.Forms.FlowLayoutPanel
@@ -30,8 +37,15 @@ Partial Class CartDiscountDialog
         Me.tlpRoot = New System.Windows.Forms.TableLayoutPanel()
         Me.lblTitle = New System.Windows.Forms.Label()
         Me.tlpForm = New System.Windows.Forms.TableLayoutPanel()
+        Me.lblCategory = New System.Windows.Forms.Label()
+        Me.cboCategory = New System.Windows.Forms.ComboBox()
+        Me.lblMode = New System.Windows.Forms.Label()
+        Me.flpMode = New System.Windows.Forms.FlowLayoutPanel()
+        Me.rdoAmount = New System.Windows.Forms.RadioButton()
+        Me.rdoPercent = New System.Windows.Forms.RadioButton()
         Me.lblDiscount = New System.Windows.Forms.Label()
         Me.nudDiscount = New System.Windows.Forms.NumericUpDown()
+        Me.lblComputedAmount = New System.Windows.Forms.Label()
         Me.lblMaxInfo = New System.Windows.Forms.Label()
         Me.pnlSpacer = New System.Windows.Forms.Panel()
         Me.flpButtons = New System.Windows.Forms.FlowLayoutPanel()
@@ -39,6 +53,7 @@ Partial Class CartDiscountDialog
         Me.btnCancel = New System.Windows.Forms.Button()
         Me.tlpRoot.SuspendLayout()
         Me.tlpForm.SuspendLayout()
+        Me.flpMode.SuspendLayout()
         CType(Me.nudDiscount, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.flpButtons.SuspendLayout()
         Me.SuspendLayout()
@@ -47,7 +62,8 @@ Partial Class CartDiscountDialog
         Me.tlpRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.tlpRoot.Dock = System.Windows.Forms.DockStyle.Fill
         Me.tlpRoot.Name = "tlpRoot"
-        Me.tlpRoot.RowCount = 5
+        Me.tlpRoot.RowCount = 6
+        Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
@@ -55,9 +71,10 @@ Partial Class CartDiscountDialog
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.Controls.Add(Me.lblTitle, 0, 0)
         Me.tlpRoot.Controls.Add(Me.tlpForm, 0, 1)
-        Me.tlpRoot.Controls.Add(Me.lblMaxInfo, 0, 2)
-        Me.tlpRoot.Controls.Add(Me.pnlSpacer, 0, 3)
-        Me.tlpRoot.Controls.Add(Me.flpButtons, 0, 4)
+        Me.tlpRoot.Controls.Add(Me.lblComputedAmount, 0, 2)
+        Me.tlpRoot.Controls.Add(Me.lblMaxInfo, 0, 3)
+        Me.tlpRoot.Controls.Add(Me.pnlSpacer, 0, 4)
+        Me.tlpRoot.Controls.Add(Me.flpButtons, 0, 5)
 
         Me.lblTitle.AutoSize = True
         Me.lblTitle.Margin = New System.Windows.Forms.Padding(0, 0, 0, 12)
@@ -72,10 +89,56 @@ Partial Class CartDiscountDialog
         Me.tlpForm.Dock = System.Windows.Forms.DockStyle.Top
         Me.tlpForm.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
         Me.tlpForm.Name = "tlpForm"
-        Me.tlpForm.RowCount = 1
+        Me.tlpForm.RowCount = 3
         Me.tlpForm.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
-        Me.tlpForm.Controls.Add(Me.lblDiscount, 0, 0)
-        Me.tlpForm.Controls.Add(Me.nudDiscount, 1, 0)
+        Me.tlpForm.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpForm.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpForm.Controls.Add(Me.lblCategory, 0, 0)
+        Me.tlpForm.Controls.Add(Me.cboCategory, 1, 0)
+        Me.tlpForm.Controls.Add(Me.lblMode, 0, 1)
+        Me.tlpForm.Controls.Add(Me.flpMode, 1, 1)
+        Me.tlpForm.Controls.Add(Me.lblDiscount, 0, 2)
+        Me.tlpForm.Controls.Add(Me.nudDiscount, 1, 2)
+
+        Me.lblCategory.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblCategory.AutoSize = True
+        Me.lblCategory.Margin = New System.Windows.Forms.Padding(0, 3, 8, 6)
+        Me.lblCategory.Name = "lblCategory"
+        Me.lblCategory.Text = "Category:"
+
+        Me.cboCategory.Dock = System.Windows.Forms.DockStyle.Top
+        Me.cboCategory.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cboCategory.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
+        Me.cboCategory.Name = "cboCategory"
+
+        Me.lblMode.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblMode.AutoSize = True
+        Me.lblMode.Margin = New System.Windows.Forms.Padding(0, 3, 8, 6)
+        Me.lblMode.Name = "lblMode"
+        Me.lblMode.Text = "Discount Mode:"
+
+        Me.flpMode.AutoSize = True
+        Me.flpMode.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.flpMode.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.flpMode.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
+        Me.flpMode.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
+        Me.flpMode.Name = "flpMode"
+        Me.flpMode.WrapContents = False
+        Me.flpMode.Controls.Add(Me.rdoAmount)
+        Me.flpMode.Controls.Add(Me.rdoPercent)
+
+        Me.rdoAmount.AutoSize = False
+        Me.rdoAmount.Checked = True
+        Me.rdoAmount.Margin = New System.Windows.Forms.Padding(0, 2, 12, 2)
+        Me.rdoAmount.Name = "rdoAmount"
+        Me.rdoAmount.Size = New System.Drawing.Size(112, 24)
+        Me.rdoAmount.Text = "Amount (₱)"
+
+        Me.rdoPercent.AutoSize = False
+        Me.rdoPercent.Margin = New System.Windows.Forms.Padding(0, 2, 0, 2)
+        Me.rdoPercent.Name = "rdoPercent"
+        Me.rdoPercent.Size = New System.Drawing.Size(112, 24)
+        Me.rdoPercent.Text = "Percent (%)"
 
         Me.lblDiscount.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblDiscount.AutoSize = True
@@ -89,6 +152,11 @@ Partial Class CartDiscountDialog
         Me.nudDiscount.Maximum = New Decimal(New Integer() {9999999, 0, 0, 0})
         Me.nudDiscount.Name = "nudDiscount"
         Me.nudDiscount.TextAlign = System.Windows.Forms.HorizontalAlignment.Right
+
+        Me.lblComputedAmount.AutoSize = True
+        Me.lblComputedAmount.Margin = New System.Windows.Forms.Padding(0, 0, 0, 4)
+        Me.lblComputedAmount.Name = "lblComputedAmount"
+        Me.lblComputedAmount.Text = "Computed Discount: ₱0.00"
 
         Me.lblMaxInfo.AutoSize = True
         Me.lblMaxInfo.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
@@ -123,7 +191,7 @@ Partial Class CartDiscountDialog
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
         Me.AutoScroll = True
         Me.CancelButton = Me.btnCancel
-        Me.ClientSize = New System.Drawing.Size(440, 230)
+        Me.ClientSize = New System.Drawing.Size(460, 290)
         Me.Controls.Add(Me.tlpRoot)
         Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog
         Me.MaximizeBox = False
@@ -136,6 +204,8 @@ Partial Class CartDiscountDialog
         Me.tlpRoot.PerformLayout()
         Me.tlpForm.ResumeLayout(False)
         Me.tlpForm.PerformLayout()
+        Me.flpMode.ResumeLayout(False)
+        Me.flpMode.PerformLayout()
         CType(Me.nudDiscount, System.ComponentModel.ISupportInitialize).EndInit()
         Me.flpButtons.ResumeLayout(False)
         Me.ResumeLayout(False)

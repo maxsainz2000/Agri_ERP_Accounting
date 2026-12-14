@@ -22,7 +22,6 @@ Partial Class AccountsPayableControl
     Friend WithEvents cboFilter As System.Windows.Forms.ComboBox
     Friend WithEvents cboVendor As System.Windows.Forms.ComboBox
     Friend WithEvents btnRecordPayment As System.Windows.Forms.Button
-    Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents btnExportTools As System.Windows.Forms.Button
     Friend WithEvents pnlAgingStrip As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents lblAgingSummary As System.Windows.Forms.Label
@@ -40,7 +39,6 @@ Partial Class AccountsPayableControl
         Me.cboFilter = New System.Windows.Forms.ComboBox()
         Me.cboVendor = New System.Windows.Forms.ComboBox()
         Me.btnRecordPayment = New System.Windows.Forms.Button()
-        Me.btnRefresh = New System.Windows.Forms.Button()
         Me.btnExportTools = New System.Windows.Forms.Button()
         Me.pnlAgingStrip = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.lblAgingSummary = New System.Windows.Forms.Label()
@@ -115,18 +113,13 @@ Partial Class AccountsPayableControl
         Me.btnRecordPayment.Name = "btnRecordPayment"
         Me.btnRecordPayment.Text = "Record Payment"
 
-        Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
-        Me.btnRefresh.Name = "btnRefresh"
-        Me.btnRefresh.Text = "Refresh"
-
         Me.btnExportTools.AutoSize = True
         Me.btnExportTools.Margin = New System.Windows.Forms.Padding(0)
         Me.btnExportTools.Name = "btnExportTools"
         Me.btnExportTools.Text = "Export / Tools ▾"
 
         Me.flpFilters.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.cboFilter, Me.cboVendor, Me.btnRecordPayment, Me.btnRefresh, Me.btnExportTools
+            Me.cboFilter, Me.cboVendor, Me.btnRecordPayment, Me.btnExportTools
         })
 
         Me.pnlAgingStrip.Dock = System.Windows.Forms.DockStyle.Top

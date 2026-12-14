@@ -27,6 +27,11 @@ Namespace Services
             _glStore = glStore
         End Sub
 
+        Public Async Function GetAvailableFiscalYearsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of Integer))
+            AccountingRoleGuard.AssertCanRead()
+            Return Await _glStore.GetAvailableFiscalYearsAsync(ct).ConfigureAwait(False)
+        End Function
+
         Public Async Function GetVatConfigurationAsync(Optional ct As CancellationToken = Nothing) As Task(Of VatConfigurationSnapshot)
             AccountingRoleGuard.AssertCanRead()
             Dim cfg As VatConfigurationSnapshot = Await _vatStore.GetVatConfigurationAsync(Nothing, RowLockMode.None, ct).ConfigureAwait(False)

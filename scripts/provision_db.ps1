@@ -5,6 +5,8 @@ param(
     [string]$AdminUser = 'root',
     [string]$AdminPwd = '',
     [switch]$Recreate,
+    [switch]$PostRestore,
+    [switch]$ViewsAndTriggersOnly,
     [hashtable]$CredentialMap = @{},
     [string]$ClientExe = ''
 )
@@ -15,6 +17,16 @@ $OutputEncoding = $utf8NoBom
 
 if ($Database -notmatch '^[A-Za-z0-9_]+$') {
     Write-Error "Invalid database identifier '$Database'. Must match ^[A-Za-z0-9_]+$."
+    exit 1
+}
+
+if ($PostRestore -and $Recreate) {
+    Write-Error "-PostRestore cannot be combined with -Recreate because -Recreate drops the restored database."
+    exit 1
+}
+
+if ($ViewsAndTriggersOnly -and -not $PostRestore) {
+    Write-Error "-ViewsAndTriggersOnly requires -PostRestore."
     exit 1
 }
 
@@ -76,25 +88,27 @@ $defaultTestPasswords = @{
 }
 
 $resolvedPasswords = @{}
-foreach ($key in @('vista_pur', 'vista_inv', 'vista_pos', 'vista_acc')) {
-    $pwdValue = $null
-    if ($null -ne $CredentialMap -and $CredentialMap.ContainsKey($key)) {
-        $pwdValue = [string]$CredentialMap[$key]
-    }
+if (-not ($PostRestore -and $ViewsAndTriggersOnly)) {
+    foreach ($key in @('vista_pur', 'vista_inv', 'vista_pos', 'vista_acc')) {
+        $pwdValue = $null
+        if ($null -ne $CredentialMap -and $CredentialMap.ContainsKey($key)) {
+            $pwdValue = [string]$CredentialMap[$key]
+        }
 
-    if ($isTestTarget -and [string]::IsNullOrWhiteSpace($pwdValue)) {
-        $pwdValue = $defaultTestPasswords[$key]
-    }
+        if ($isTestTarget -and [string]::IsNullOrWhiteSpace($pwdValue)) {
+            $pwdValue = $defaultTestPasswords[$key]
+        }
 
-    if ([string]::IsNullOrWhiteSpace($pwdValue)) {
-        Write-Error "Missing or empty credential for '$key' when provisioning '$Database'."
-        exit 1
+        if ([string]::IsNullOrWhiteSpace($pwdValue)) {
+            Write-Error "Missing or empty credential for '$key' when provisioning '$Database'."
+            exit 1
+        }
+        if ($pwdValue -match '__VISTA_' -or $pwdValue -match 'CHANGE_ME') {
+            Write-Error "Placeholder credential rejected for '$key' when provisioning '$Database'."
+            exit 1
+        }
+        $resolvedPasswords[$key] = $pwdValue
     }
-    if ($pwdValue -match '__VISTA_' -or $pwdValue -match 'CHANGE_ME') {
-        Write-Error "Placeholder credential rejected for '$key' when provisioning '$Database'."
-        exit 1
-    }
-    $resolvedPasswords[$key] = $pwdValue
 }
 
 function Escape-MySqlLiteral([string]$val) {
@@ -160,57 +174,141 @@ function Invoke-MariaDbSql {
     return $stdout
 }
 
-# 1. Server-scope CREATE / DROP DATABASE
-$bootstrapSql = ""
-if ($Recreate) {
-    $bootstrapSql += "DROP DATABASE IF EXISTS ``$Database``;`n"
-}
-$bootstrapSql += "CREATE DATABASE IF NOT EXISTS ``$Database`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`n"
-[void](Invoke-MariaDbSql -SqlContent $bootstrapSql)
+function Replace-VistaTokens {
+    param(
+        [string]$SqlText,
+        [bool]$IncludePasswords = $false
+    )
 
-# 2. Apply 01_schema.sql .. 04_seed.sql sequentially
-foreach ($scriptName in @('01_schema.sql', '02_views.sql', '03_triggers.sql', '04_seed.sql')) {
-    $scriptPath = Join-Path $dbDir $scriptName
-    if (-not (Test-Path $scriptPath)) {
-        Write-Error "Missing SQL script: $scriptPath"
+    $out = $SqlText
+    $out = $out.Replace('__VISTA_PUR_USER__', (Escape-MySqlLiteral $userBindings['vista_pur']))
+    $out = $out.Replace('__VISTA_INV_USER__', (Escape-MySqlLiteral $userBindings['vista_inv']))
+    $out = $out.Replace('__VISTA_POS_USER__', (Escape-MySqlLiteral $userBindings['vista_pos']))
+    $out = $out.Replace('__VISTA_ACC_USER__', (Escape-MySqlLiteral $userBindings['vista_acc']))
+    if ($IncludePasswords) {
+        $out = $out.Replace('__VISTA_PUR_PWD__', (Escape-MySqlLiteral $resolvedPasswords['vista_pur']))
+        $out = $out.Replace('__VISTA_INV_PWD__', (Escape-MySqlLiteral $resolvedPasswords['vista_inv']))
+        $out = $out.Replace('__VISTA_POS_PWD__', (Escape-MySqlLiteral $resolvedPasswords['vista_pos']))
+        $out = $out.Replace('__VISTA_ACC_PWD__', (Escape-MySqlLiteral $resolvedPasswords['vista_acc']))
+    }
+    return $out
+}
+
+function Get-SqlSection {
+    param(
+        [string]$SqlText,
+        [string]$StartMarker,
+        [string]$EndMarker
+    )
+
+    $startIdx = $SqlText.IndexOf($StartMarker, [System.StringComparison]::Ordinal)
+    if ($startIdx -lt 0) {
+        throw "Missing section start marker: $StartMarker"
+    }
+    $endIdx = $SqlText.IndexOf($EndMarker, $startIdx + $StartMarker.Length, [System.StringComparison]::Ordinal)
+    if ($endIdx -lt 0) {
+        throw "Missing section end marker: $EndMarker"
+    }
+    return $SqlText.Substring($startIdx, ($endIdx + $EndMarker.Length) - $startIdx)
+}
+
+if ($PostRestore) {
+    # Post-restore path: verify target DB exists, skip 01_schema / 04_seed / 06 backfill UPDATEs,
+    # re-apply 02_views + all 14 triggers, and optionally re-apply grants.
+    $dbExistsOut = (Invoke-MariaDbSql -SqlContent "SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = '$(Escape-MySqlLiteral $Database)';" -QueryMode).Trim()
+    if ($dbExistsOut -ne $Database) {
+        Write-Error "Target database '$Database' does not exist for -PostRestore."
         exit 1
     }
-    Write-Output "Applying $scriptName to $Database..."
-    $sqlText = [System.IO.File]::ReadAllText($scriptPath, $utf8NoBom)
-    [void](Invoke-MariaDbSql -SqlContent $sqlText -TargetDatabase $Database)
-}
 
-# 3. Apply 05_grants.sql with in-memory .Replace() substitution
-$grantsPath = Join-Path $dbDir '05_grants.sql'
-if (-not (Test-Path $grantsPath)) {
-    Write-Error "Missing SQL script: $grantsPath"
-    exit 1
-}
-Write-Output "Applying 05_grants.sql to $Database..."
-$grantsSql = [System.IO.File]::ReadAllText($grantsPath, $utf8NoBom)
-$grantsSql = $grantsSql.Replace('__VISTA_PUR_USER__', (Escape-MySqlLiteral $userBindings['vista_pur']))
-$grantsSql = $grantsSql.Replace('__VISTA_INV_USER__', (Escape-MySqlLiteral $userBindings['vista_inv']))
-$grantsSql = $grantsSql.Replace('__VISTA_POS_USER__', (Escape-MySqlLiteral $userBindings['vista_pos']))
-$grantsSql = $grantsSql.Replace('__VISTA_ACC_USER__', (Escape-MySqlLiteral $userBindings['vista_acc']))
-$grantsSql = $grantsSql.Replace('__VISTA_PUR_PWD__', (Escape-MySqlLiteral $resolvedPasswords['vista_pur']))
-$grantsSql = $grantsSql.Replace('__VISTA_INV_PWD__', (Escape-MySqlLiteral $resolvedPasswords['vista_inv']))
-$grantsSql = $grantsSql.Replace('__VISTA_POS_PWD__', (Escape-MySqlLiteral $resolvedPasswords['vista_pos']))
-$grantsSql = $grantsSql.Replace('__VISTA_ACC_PWD__', (Escape-MySqlLiteral $resolvedPasswords['vista_acc']))
-[void](Invoke-MariaDbSql -SqlContent $grantsSql -TargetDatabase $Database)
+    foreach ($scriptName in @('02_views.sql', '03_triggers.sql')) {
+        $scriptPath = Join-Path $dbDir $scriptName
+        if (-not (Test-Path $scriptPath)) {
+            Write-Error "Missing SQL script: $scriptPath"
+            exit 1
+        }
+        Write-Output "Re-applying $scriptName to restored '$Database'..."
+        $sqlText = [System.IO.File]::ReadAllText($scriptPath, $utf8NoBom)
+        [void](Invoke-MariaDbSql -SqlContent $sqlText -TargetDatabase $Database)
+    }
 
-# 3b. Apply 06_gl_and_shifts.sql with in-memory .Replace() user substitution
-$glShiftsPath = Join-Path $dbDir '06_gl_and_shifts.sql'
-if (-not (Test-Path $glShiftsPath)) {
-    Write-Error "Missing SQL script: $glShiftsPath"
-    exit 1
+    $glShiftsPath = Join-Path $dbDir '06_gl_and_shifts.sql'
+    $glShiftsSql = [System.IO.File]::ReadAllText($glShiftsPath, $utf8NoBom)
+    $glTriggers = Get-SqlSection -SqlText $glShiftsSql -StartMarker '-- 3. GL & Chart of Accounts Immutability Triggers (6 triggers)' -EndMarker 'DELIMITER ;'
+    Write-Output "Re-applying 06_gl_and_shifts.sql triggers to restored '$Database'..."
+    [void](Invoke-MariaDbSql -SqlContent ("DELIMITER `$$`n" + $glTriggers) -TargetDatabase $Database)
+
+    $activityPath = Join-Path $dbDir '07_activity_logs.sql'
+    $activitySql = [System.IO.File]::ReadAllText($activityPath, $utf8NoBom)
+    $activityTriggers = Get-SqlSection -SqlText $activitySql -StartMarker '-- === TRIGGERS START ===' -EndMarker '-- === TRIGGERS END ==='
+    Write-Output "Re-applying 07_activity_logs.sql triggers to restored '$Database'..."
+    [void](Invoke-MariaDbSql -SqlContent $activityTriggers -TargetDatabase $Database)
+
+    if (-not $ViewsAndTriggersOnly) {
+        $grantsPath = Join-Path $dbDir '05_grants.sql'
+        Write-Output "Re-applying 05_grants.sql to restored '$Database'..."
+        $grantsSql = Replace-VistaTokens -SqlText ([System.IO.File]::ReadAllText($grantsPath, $utf8NoBom)) -IncludePasswords $true
+        [void](Invoke-MariaDbSql -SqlContent $grantsSql -TargetDatabase $Database)
+
+        $glGrants = Get-SqlSection -SqlText $glShiftsSql -StartMarker '-- 5. Least-Privilege MariaDB Grants for New Tables' -EndMarker 'FLUSH PRIVILEGES;'
+        Write-Output "Re-applying 06_gl_and_shifts.sql grants to restored '$Database'..."
+        [void](Invoke-MariaDbSql -SqlContent (Replace-VistaTokens -SqlText $glGrants) -TargetDatabase $Database)
+
+        $activityGrants = Get-SqlSection -SqlText $activitySql -StartMarker '-- === GRANTS START ===' -EndMarker '-- === GRANTS END ==='
+        Write-Output "Re-applying 07_activity_logs.sql grants to restored '$Database'..."
+        [void](Invoke-MariaDbSql -SqlContent ((Replace-VistaTokens -SqlText $activityGrants) + "`nFLUSH PRIVILEGES;`n") -TargetDatabase $Database)
+    }
+} else {
+    # 1. Server-scope CREATE / DROP DATABASE
+    $bootstrapSql = ""
+    if ($Recreate) {
+        $bootstrapSql += "DROP DATABASE IF EXISTS ``$Database``;`n"
+    }
+    $bootstrapSql += "CREATE DATABASE IF NOT EXISTS ``$Database`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`n"
+    [void](Invoke-MariaDbSql -SqlContent $bootstrapSql)
+
+    # 2. Apply 01_schema.sql .. 04_seed.sql sequentially
+    foreach ($scriptName in @('01_schema.sql', '02_views.sql', '03_triggers.sql', '04_seed.sql')) {
+        $scriptPath = Join-Path $dbDir $scriptName
+        if (-not (Test-Path $scriptPath)) {
+            Write-Error "Missing SQL script: $scriptPath"
+            exit 1
+        }
+        Write-Output "Applying $scriptName to $Database..."
+        $sqlText = [System.IO.File]::ReadAllText($scriptPath, $utf8NoBom)
+        [void](Invoke-MariaDbSql -SqlContent $sqlText -TargetDatabase $Database)
+    }
+
+    # 3. Apply 05_grants.sql with in-memory .Replace() substitution
+    $grantsPath = Join-Path $dbDir '05_grants.sql'
+    if (-not (Test-Path $grantsPath)) {
+        Write-Error "Missing SQL script: $grantsPath"
+        exit 1
+    }
+    Write-Output "Applying 05_grants.sql to $Database..."
+    $grantsSql = Replace-VistaTokens -SqlText ([System.IO.File]::ReadAllText($grantsPath, $utf8NoBom)) -IncludePasswords $true
+    [void](Invoke-MariaDbSql -SqlContent $grantsSql -TargetDatabase $Database)
+
+    # 3b. Apply 06_gl_and_shifts.sql with in-memory .Replace() user substitution
+    $glShiftsPath = Join-Path $dbDir '06_gl_and_shifts.sql'
+    if (-not (Test-Path $glShiftsPath)) {
+        Write-Error "Missing SQL script: $glShiftsPath"
+        exit 1
+    }
+    Write-Output "Applying 06_gl_and_shifts.sql to $Database..."
+    $glShiftsSql = Replace-VistaTokens -SqlText ([System.IO.File]::ReadAllText($glShiftsPath, $utf8NoBom))
+    [void](Invoke-MariaDbSql -SqlContent $glShiftsSql -TargetDatabase $Database)
+
+    # 3c. Apply 07_activity_logs.sql with in-memory .Replace() user substitution
+    $activityPath = Join-Path $dbDir '07_activity_logs.sql'
+    if (-not (Test-Path $activityPath)) {
+        Write-Error "Missing SQL script: $activityPath"
+        exit 1
+    }
+    Write-Output "Applying 07_activity_logs.sql to $Database..."
+    $activitySql = Replace-VistaTokens -SqlText ([System.IO.File]::ReadAllText($activityPath, $utf8NoBom))
+    [void](Invoke-MariaDbSql -SqlContent $activitySql -TargetDatabase $Database)
 }
-Write-Output "Applying 06_gl_and_shifts.sql to $Database..."
-$glShiftsSql = [System.IO.File]::ReadAllText($glShiftsPath, $utf8NoBom)
-$glShiftsSql = $glShiftsSql.Replace('__VISTA_PUR_USER__', (Escape-MySqlLiteral $userBindings['vista_pur']))
-$glShiftsSql = $glShiftsSql.Replace('__VISTA_INV_USER__', (Escape-MySqlLiteral $userBindings['vista_inv']))
-$glShiftsSql = $glShiftsSql.Replace('__VISTA_POS_USER__', (Escape-MySqlLiteral $userBindings['vista_pos']))
-$glShiftsSql = $glShiftsSql.Replace('__VISTA_ACC_USER__', (Escape-MySqlLiteral $userBindings['vista_acc']))
-[void](Invoke-MariaDbSql -SqlContent $glShiftsSql -TargetDatabase $Database)
 
 # 4. Post-apply server variable verification
 $varOut = (Invoke-MariaDbSql -SqlContent "SELECT @@GLOBAL.innodb_lock_wait_timeout, @@GLOBAL.sql_mode;" -TargetDatabase $Database -QueryMode).Trim()

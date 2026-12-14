@@ -40,18 +40,23 @@ Public Class StockDashboardControl
 
         pnlKpiSkus.AccentColor = UiThemePalette.Primary
         pnlKpiValue.AccentColor = UiThemePalette.PrimaryHover
+        pnlKpiCritical.AccentColor = UiThemePalette.Danger
         pnlKpiLow.AccentColor = UiThemePalette.Warning
         pnlKpiNearExp.AccentColor = UiThemePalette.Warning
         pnlKpiExpired.AccentColor = UiThemePalette.Danger
-        For Each card As VistaCardPanel In {pnlKpiSkus, pnlKpiValue, pnlKpiLow, pnlKpiNearExp, pnlKpiExpired, pnlToolbarCard, pnlGridCard}
+        pnlKpiShrinkage.AccentColor = UiThemePalette.Warning
+        For Each card As VistaCardPanel In {pnlKpiSkus, pnlKpiValue, pnlKpiCritical, pnlKpiLow, pnlKpiNearExp, pnlKpiExpired, pnlKpiShrinkage}
+            card.CardPaddingLogical = 8
+        Next
+        For Each card As VistaCardPanel In {pnlToolbarCard, pnlGridCard}
             card.CardPaddingLogical = 10
         Next
-        For Each tlp As TableLayoutPanel In {tlpKpiSkus, tlpKpiValue, tlpKpiLow, tlpKpiNearExp, tlpKpiExpired}
+        For Each tlp As TableLayoutPanel In {tlpKpiSkus, tlpKpiValue, tlpKpiCritical, tlpKpiLow, tlpKpiNearExp, tlpKpiExpired, tlpKpiShrinkage}
             tlp.BackColor = UiThemePalette.Surface
         Next
         pnlToolbar.BackColor = UiThemePalette.Surface
 
-        For Each cap As Label In {lblKpiSkusCap, lblKpiValueCap, lblKpiLowCap, lblKpiNearExpCap, lblKpiExpiredCap}
+        For Each cap As Label In {lblKpiSkusCap, lblKpiValueCap, lblKpiCriticalCap, lblKpiLowCap, lblKpiNearExpCap, lblKpiExpiredCap, lblKpiShrinkageCap}
             cap.Font = UiThemePalette.CaptionFont
             cap.ForeColor = UiThemePalette.Muted
         Next
@@ -59,12 +64,16 @@ Public Class StockDashboardControl
             valLbl.Font = UiThemePalette.TitleFont
             valLbl.ForeColor = UiThemePalette.Text
         Next
+        lblKpiCriticalVal.Font = UiThemePalette.TitleFont
+        lblKpiCriticalVal.ForeColor = UiThemePalette.DangerText
         lblKpiLowVal.Font = UiThemePalette.TitleFont
         lblKpiLowVal.ForeColor = UiThemePalette.WarningText
         lblKpiNearExpVal.Font = UiThemePalette.TitleFont
         lblKpiNearExpVal.ForeColor = UiThemePalette.WarningText
         lblKpiExpiredVal.Font = UiThemePalette.TitleFont
         lblKpiExpiredVal.ForeColor = UiThemePalette.DangerText
+        lblKpiShrinkageVal.Font = UiThemePalette.TitleFont
+        lblKpiShrinkageVal.ForeColor = UiThemePalette.WarningText
 
         VistaControlStyling.StyleSecondaryButton(btnViewDetail, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnAlertSettings, UiDensityProfile.ErpOperational)
@@ -77,28 +86,28 @@ Public Class StockDashboardControl
     Private Sub ConfigureGrid()
         dgvStock.Columns.Clear()
 
-        Dim colProduct = dgvStock.AddNotSortableColumn("colProduct", "Product", 155, VistaColumnKind.EllipsizableText)
+        Dim colProduct = dgvStock.AddNotSortableColumn("colProduct", "Product", 185, VistaColumnKind.EllipsizableText)
         colProduct.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colProduct.MinimumWidth = VistaDpiHelper.ScalePx(155, Me)
+        colProduct.MinimumWidth = VistaDpiHelper.ScalePx(185, Me)
 
-        dgvStock.AddNotSortableColumn("colCategory", "Category", VistaDpiHelper.ScalePx(124, Me), VistaColumnKind.EllipsizableText)
+        dgvStock.AddNotSortableColumn("colCategory", "Category", VistaDpiHelper.ScalePx(148, Me), VistaColumnKind.EllipsizableText)
 
-        Dim colStock = dgvStock.AddNotSortableColumn("colStock", "Stock", VistaDpiHelper.ScalePx(70, Me), VistaColumnKind.CriticalData)
+        Dim colStock = dgvStock.AddNotSortableColumn("colStock", "Stock", VistaDpiHelper.ScalePx(68, Me), VistaColumnKind.CriticalData)
         colStock.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colStock.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        Dim colRetail = dgvStock.AddNotSortableColumn("colRetail", "Retail", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
+        Dim colRetail = dgvStock.AddNotSortableColumn("colRetail", "Retail", VistaDpiHelper.ScalePx(76, Me), VistaColumnKind.CriticalData)
         colRetail.ApplyCurrencyColumn()
 
-        Dim colFifoCost = dgvStock.AddNotSortableColumn("colFifoCost", "FIFO Cost", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
+        Dim colFifoCost = dgvStock.AddNotSortableColumn("colFifoCost", "FIFO Cost", VistaDpiHelper.ScalePx(76, Me), VistaColumnKind.CriticalData)
         colFifoCost.ApplyCurrencyColumn()
 
-        Dim colValue = dgvStock.AddNotSortableColumn("colValue", "Value", VistaDpiHelper.ScalePx(94, Me), VistaColumnKind.CriticalData)
+        Dim colValue = dgvStock.AddNotSortableColumn("colValue", "Value", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
         colValue.ApplyCurrencyColumn()
 
-        dgvStock.AddNotSortableColumn("colVelocity", "Velocity", VistaDpiHelper.ScalePx(114, Me), VistaColumnKind.CriticalData)
-        dgvStock.AddNotSortableColumn("colRunway", "Runway (d)", VistaDpiHelper.ScalePx(106, Me), VistaColumnKind.CriticalData)
-        dgvStock.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(78, Me), VistaColumnKind.CriticalData)
+        dgvStock.AddNotSortableColumn("colVelocity", "Velocity", VistaDpiHelper.ScalePx(112, Me), VistaColumnKind.CriticalData)
+        dgvStock.AddNotSortableColumn("colRunway", "Runway (d)", VistaDpiHelper.ScalePx(102, Me), VistaColumnKind.CriticalData)
+        dgvStock.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(70, Me), VistaColumnKind.CriticalData)
         dgvStock.AddNotSortableColumn("colExpiry", "Expiry", VistaDpiHelper.ScalePx(90, Me), VistaColumnKind.CriticalData)
     End Sub
 
@@ -109,6 +118,7 @@ Public Class StockDashboardControl
 
         cboFilterMode.DataSource = New DashboardFilterMode() {
             DashboardFilterMode.All,
+            DashboardFilterMode.Critical,
             DashboardFilterMode.LowOrOut,
             DashboardFilterMode.NearExpiry,
             DashboardFilterMode.Expired,
@@ -176,9 +186,11 @@ Public Class StockDashboardControl
 
         lblKpiSkusVal.Text = data.TotalActiveProducts.ToString("N0")
         lblKpiValueVal.Text = $"₱{data.TotalStockValue:N2}"
+        lblKpiCriticalVal.Text = data.CriticalStockCount.ToString("N0")
         lblKpiLowVal.Text = data.LowStockCount.ToString("N0")
         lblKpiNearExpVal.Text = data.NearExpiryBatchCount.ToString("N0")
         lblKpiExpiredVal.Text = data.ExpiredBatchCount.ToString("N0")
+        lblKpiShrinkageVal.Text = $"₱{data.MonthlyShrinkageValue:N2}"
 
         Dim selectedCategory As String = If(TryCast(cboCategory.SelectedItem, String), "All Categories")
         Dim mode As DashboardFilterMode = If(cboFilterMode.SelectedItem IsNot Nothing, CType(cboFilterMode.SelectedItem, DashboardFilterMode), DashboardFilterMode.All)
@@ -238,7 +250,7 @@ Public Class StockDashboardControl
 
     Private Shared Function ResolveStockStatusTone(status As String) As VistaStatusTone
         Select Case status
-            Case "Out"
+            Case "Out", "Critical"
                 Return VistaStatusTone.Danger
             Case "Low"
                 Return VistaStatusTone.Warning
@@ -272,8 +284,10 @@ Public Class StockDashboardControl
 
     Private Shared Function MatchesFilter(r As ProductDashboardRowDto, mode As DashboardFilterMode) As Boolean
         Select Case mode
+            Case DashboardFilterMode.Critical
+                Return r.IsAlertEnabled AndAlso (r.CurrentStock = 0 OrElse r.StockoutRisk = StockoutRiskLevel.Critical)
             Case DashboardFilterMode.LowOrOut
-                Return r.IsAlertEnabled AndAlso r.CurrentStock <= r.MinimumThreshold
+                Return r.IsAlertEnabled AndAlso r.CurrentStock > 0 AndAlso r.CurrentStock <= r.MinimumThreshold AndAlso r.StockoutRisk <> StockoutRiskLevel.Critical
             Case DashboardFilterMode.NearExpiry
                 Return r.ExpiryBucket = ExpiryBucket.NearExpiry
             Case DashboardFilterMode.Expired
@@ -295,12 +309,14 @@ Public Class StockDashboardControl
         Dim sample As New StockDashboardDto() With {
             .TotalActiveProducts = 20,
             .TotalStockValue = 148500.00D,
+            .CriticalStockCount = 2,
             .LowStockCount = 3,
             .NearExpiryBatchCount = 2,
             .ExpiredBatchCount = 1,
+            .MonthlyShrinkageValue = 2160.00D,
             .Products = New ProductDashboardRowDto() {
                 New ProductDashboardRowDto() With {.ProductId = 1, .Sku = "FERT-001", .ProductName = "Complete Fertilizer 14-14-14", .CategoryName = "Fertilizers", .CurrentStock = 42, .Unit = "bag", .RetailPrice = 1250D, .FifoOldestUnitCost = 1000D, .StockValue = 42000D, .MinimumThreshold = 10, .IsAlertEnabled = True, .VelocityTier = VelocityTier.Fast, .AvgDailySales = 3.2D, .DaysUntilStockout = 13.1D, .StockoutRisk = StockoutRiskLevel.Warning, .StockStatus = "Normal", .ExpiryBucket = ExpiryBucket.Ok},
-                New ProductDashboardRowDto() With {.ProductId = 6, .Sku = "PEST-001", .ProductName = "Malathion 57 EC", .CategoryName = "Pesticides/Chemicals", .CurrentStock = 4, .Unit = "bottle", .RetailPrice = 480D, .FifoOldestUnitCost = 360D, .StockValue = 1440D, .MinimumThreshold = 5, .IsAlertEnabled = True, .VelocityTier = VelocityTier.Moderate, .AvgDailySales = 0.8D, .DaysUntilStockout = 5.0D, .StockoutRisk = StockoutRiskLevel.Critical, .StockStatus = "Low", .ExpiryBucket = ExpiryBucket.NearExpiry},
+                New ProductDashboardRowDto() With {.ProductId = 6, .Sku = "PEST-001", .ProductName = "Malathion 57 EC", .CategoryName = "Pesticides/Chemicals", .CurrentStock = 4, .Unit = "bottle", .RetailPrice = 480D, .FifoOldestUnitCost = 360D, .StockValue = 1440D, .MinimumThreshold = 5, .IsAlertEnabled = True, .VelocityTier = VelocityTier.Moderate, .AvgDailySales = 0.8D, .DaysUntilStockout = 5.0D, .StockoutRisk = StockoutRiskLevel.Critical, .StockStatus = "Critical", .ExpiryBucket = ExpiryBucket.NearExpiry},
                 New ProductDashboardRowDto() With {.ProductId = 11, .Sku = "SEED-001", .ProductName = "Hybrid Rice RC222", .CategoryName = "Seeds", .CurrentStock = 0, .Unit = "kg", .RetailPrice = 1950D, .FifoOldestUnitCost = 0D, .StockValue = 0D, .MinimumThreshold = 5, .IsAlertEnabled = True, .VelocityTier = VelocityTier.Dead, .AvgDailySales = 0D, .StockoutRisk = StockoutRiskLevel.Ok, .StockStatus = "Out", .ExpiryBucket = ExpiryBucket.Expired}
             }
         }
@@ -339,6 +355,31 @@ Public Class StockDashboardControl
 
     Private Sub cboCategory_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboCategory.SelectedIndexChanged
         If _lastData IsNot Nothing Then RenderDashboard(_lastData)
+    End Sub
+
+    Private Sub cboFilterMode_Format(sender As Object, e As ListControlConvertEventArgs) Handles cboFilterMode.Format
+        If TypeOf e.ListItem Is DashboardFilterMode Then
+            Select Case DirectCast(e.ListItem, DashboardFilterMode)
+                Case DashboardFilterMode.All
+                    e.Value = "All"
+                Case DashboardFilterMode.Critical
+                    e.Value = "Critical"
+                Case DashboardFilterMode.LowOrOut
+                    e.Value = "Low Stock"
+                Case DashboardFilterMode.NearExpiry
+                    e.Value = "Near Expiry"
+                Case DashboardFilterMode.Expired
+                    e.Value = "Expired"
+                Case DashboardFilterMode.VelocityFast
+                    e.Value = "Fast Moving"
+                Case DashboardFilterMode.VelocityModerate
+                    e.Value = "Moderate"
+                Case DashboardFilterMode.VelocitySlow
+                    e.Value = "Slow Moving"
+                Case DashboardFilterMode.VelocityDead
+                    e.Value = "Dead Stock"
+            End Select
+        End If
     End Sub
 
     Private Sub cboFilterMode_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboFilterMode.SelectedIndexChanged

@@ -107,6 +107,22 @@ Namespace Services
                         Throw New ConcurrencyConflictException("Pos_VatConfiguration", "1")
                     End If
 
+                    Await _catalogStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.PointOfSale",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.VAT_CONFIG_UPDATED,
+                            .EntityType = "Pos_VatConfiguration",
+                            .EntityId = "1",
+                            .Summary = $"Updated POS tax settings (VAT-Registered={normalizedRequest.IsVatRegistered}, VAT={normalizedRequest.VatRate:P2}, Non-VAT={normalizedRequest.NonVatPercentageTaxRate:P2}).",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = True
+                        },
+                        attemptCt).ConfigureAwait(False)
+
                     Return Await _receiptStore.GetVatConfigurationAsync(tx, RowLockMode.None, attemptCt).ConfigureAwait(False)
                 End Function,
                 ct).ConfigureAwait(False)

@@ -28,6 +28,11 @@ Namespace Services
             _glStore = glStore
         End Sub
 
+        Public Async Function GetAvailableFiscalYearsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of Integer))
+            AccountingRoleGuard.AssertCanRead()
+            Return Await _glStore.GetAvailableFiscalYearsAsync(ct).ConfigureAwait(False)
+        End Function
+
         Public Async Function GetIncomeStatementAsync(
             scope As ReportPeriodScope,
             year As Integer,

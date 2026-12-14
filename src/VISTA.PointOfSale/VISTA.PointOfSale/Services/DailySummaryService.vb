@@ -52,6 +52,7 @@ Namespace Services
             ct As CancellationToken) As Task(Of PosSummaryReportDto)
 
             Dim raw = Await _catalogStore.GetPeriodSalesAndReturnsAsync(startUtc, endUtcExclusive, ct).ConfigureAwait(False)
+            Dim recentRefs = Await _catalogStore.GetPeriodReferencesAsync(startUtc, endUtcExclusive, 100, ct).ConfigureAwait(False)
             Dim byMethod As New Dictionary(Of PaymentMethod, (TxCount As Integer, TotalAmt As Decimal))()
             For Each m As PaymentMethod In {PaymentMethod.Cash, PaymentMethod.GCash, PaymentMethod.BankTransfer, PaymentMethod.Credit}
                 byMethod(m) = (0, 0D)
@@ -94,7 +95,8 @@ Namespace Services
                 .AverageTicket = avgTicket,
                 .ReturnCount = raw.ReturnCount,
                 .PaymentBreakdown = sortedBreakdown,
-                .TopProducts = raw.TopProducts
+                .TopProducts = raw.TopProducts,
+                .RecentReferences = recentRefs
             }
         End Function
     End Class

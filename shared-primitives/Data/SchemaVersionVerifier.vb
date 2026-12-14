@@ -27,8 +27,8 @@ Namespace Global.VISTA.Shared.Data
     ''' Read-only startup verification against __SchemaMigrations (never executes DDL).
     ''' </summary>
     Public NotInheritable Class SchemaVersionVerifier
-        Public Const AppMinRequiredScript As String = "06_gl_and_shifts.sql"
-        Public Const MinRequiredMigrationCount As Integer = 6
+        Public Const AppMinRequiredScript As String = "07_activity_logs.sql"
+        Public Const MinRequiredMigrationCount As Integer = 7
 
         Private Sub New()
         End Sub
@@ -57,7 +57,7 @@ Namespace Global.VISTA.Shared.Data
                                     appliedCount,
                                     latestScript,
                                     Nothing,
-                                    $"Database schema is incomplete (applied={appliedCount}, latest='{latestScript}', required>='{AppMinRequiredScript}'). Apply db/01_schema.sql through db/06_gl_and_shifts.sql.")
+                                    $"Database schema is incomplete (applied={appliedCount}, latest='{latestScript}', required>='{AppMinRequiredScript}'). Apply db/01_schema.sql through db/{AppMinRequiredScript}.")
                             End If
 
                             Return New SchemaVerificationResult(True, appliedCount, latestScript, Nothing, "Schema verified.")

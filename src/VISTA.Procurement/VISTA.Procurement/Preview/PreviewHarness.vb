@@ -261,6 +261,10 @@ Namespace Preview
             Public Function GetDashboardSummaryAsync(manilaTodayStartUtc As DateTime, sixMonthWindowStartUtc As DateTime, topVendorsLimit As Integer, Optional ct As CancellationToken = Nothing) As Task(Of PurchasingDashboardSummaryDto) Implements IPurchaseOrderIntakeStore.GetDashboardSummaryAsync
                 Return Task.FromResult(New PurchasingDashboardSummaryDto())
             End Function
+
+            Public Function InsertActivityLogAsync(tx As IPurchasingTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IPurchaseOrderIntakeStore.InsertActivityLogAsync
+                Return Task.CompletedTask
+            End Function
         End Class
 
         Private NotInheritable Class PreviewReorderStore
@@ -377,11 +381,11 @@ Namespace Preview
                     Dim stateArg As String = If(entry.Kind = PreviewKind.State, entry.State, Nothing)
                     Return CreateHostedPreviewForm("Purchase Orders", UserRole.Manager, stateArg)
                 Case "GoodsReceivingControl"
-                    Return CreateHostedPreviewForm("Goods Receiving", UserRole.ProcurementClerk)
+                    Return CreateHostedPreviewForm("Receiving", UserRole.ProcurementClerk)
                 Case "VendorDirectoryControl"
-                    Return CreateHostedPreviewForm("Vendors", UserRole.Manager)
+                    Return CreateHostedPreviewForm("Supplier Directory", UserRole.Manager)
                 Case "VendorCatalogControl"
-                    Return CreateHostedPreviewForm("Vendor Catalog", UserRole.Manager)
+                    Return CreateHostedPreviewForm("Supplier Catalog", UserRole.Manager)
                 Case "AccountsPayableControl"
                     Dim stateArg As String = If(entry.Kind = PreviewKind.State, entry.State, Nothing)
                     Return CreateHostedPreviewForm("Accounts Payable", UserRole.Manager, stateArg)

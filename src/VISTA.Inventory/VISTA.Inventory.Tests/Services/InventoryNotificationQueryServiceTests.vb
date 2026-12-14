@@ -46,6 +46,23 @@ Namespace Services
         End Function
 
         <Fact>
+        Public Async Function GetNotificationsAsync_AlertsWhenOnlyCriticalStockExists() As Task
+            SessionContext.InitializeSession(5, "inv_clerk", UserRole.InventoryClerk, PermissionCodes.AllCodes)
+
+            Dim analyticsStore As New FakeAnalyticsStore()
+            analyticsStore.Products.Add(New Product() With {.Id = 1, .Sku = "FERT-001", .Name = "Zero Stock Item", .MinimumThreshold = 10, .IsActive = True})
+
+            Dim dashSvc As New StockDashboardService(analyticsStore)
+            Dim expSvc As New ExpiryTrackingService(New FakeInventoryTxRunner(), New FakeCatalogStore(), New FakeOperationsStore())
+            Dim svc As New InventoryNotificationQueryService(dashSvc, expSvc)
+
+            Dim items = Await svc.GetNotificationsAsync()
+            Dim stockAlert = Assert.Single(items)
+            Assert.Equal(NotificationSeverity.Critical, stockAlert.Severity)
+            Assert.Contains("Critical: 1, Low: 0", stockAlert.Detail, StringComparison.Ordinal)
+        End Function
+
+        <Fact>
         Public Async Function GetNotificationsAsync_ReturnsEmptyWhenHealthy() As Task
             SessionContext.InitializeSession(5, "inv_clerk", UserRole.InventoryClerk, PermissionCodes.AllCodes)
             Dim dashSvc As New StockDashboardService(New FakeAnalyticsStore())

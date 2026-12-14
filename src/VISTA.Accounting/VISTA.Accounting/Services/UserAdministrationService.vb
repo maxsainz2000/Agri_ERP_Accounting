@@ -51,8 +51,19 @@ Namespace Services
             End If
 
             Dim hash As String = Argon2PasswordHasher.HashPassword(request.InitialOrResetPassword)
+            Dim auditEntry As New ActivityLogEntry() With {
+                .SourceApp = "VISTA.Accounting",
+                .UserId = SessionContext.CurrentUserId,
+                .Username = SessionContext.CurrentUsername,
+                .UserRole = CInt(SessionContext.CurrentRole),
+                .ActionType = ActivityActionTypes.USER_CREATED,
+                .EntityType = "Sys_UserAccounts",
+                .Summary = $"Created user '{username}' with role {request.Role}.",
+                .OccurredAtUtc = ManilaBusinessClock.UtcNow(),
+                .IsSuccess = True
+            }
             Try
-                Return Await _userStore.CreateUserAsync(request, hash, ct).ConfigureAwait(False)
+                Return Await _userStore.CreateUserAsync(request, hash, auditEntry, ct).ConfigureAwait(False)
             Catch ex As MySqlException When DatabaseConstraintHelper.IsDuplicateKey(ex)
                 Throw New InvalidOperationException($"Username '{username}' already exists.", ex)
             End Try
@@ -80,7 +91,20 @@ Namespace Services
                 End If
             End If
 
-            Dim affected As Integer = Await _userStore.UpdateUserAsync(request, ct).ConfigureAwait(False)
+            Dim auditEntry As New ActivityLogEntry() With {
+                .SourceApp = "VISTA.Accounting",
+                .UserId = SessionContext.CurrentUserId,
+                .Username = SessionContext.CurrentUsername,
+                .UserRole = CInt(SessionContext.CurrentRole),
+                .ActionType = ActivityActionTypes.USER_UPDATED,
+                .EntityType = "Sys_UserAccounts",
+                .EntityId = request.UserId.Value.ToString(),
+                .Summary = $"Updated user #{request.UserId.Value} ({request.Username.Trim()}): Role={request.Role}, Active={request.IsActive}.",
+                .OccurredAtUtc = ManilaBusinessClock.UtcNow(),
+                .IsSuccess = True
+            }
+
+            Dim affected As Integer = Await _userStore.UpdateUserAsync(request, auditEntry, ct).ConfigureAwait(False)
             If affected <> 1 Then
                 Throw New ConcurrencyConflictException("UserAccount", request.UserId.Value.ToString(), $"User account #{request.UserId.Value} was modified concurrently.")
             End If
@@ -99,7 +123,19 @@ Namespace Services
             End If
 
             Dim hash As String = Argon2PasswordHasher.HashPassword(newPassword)
-            Dim affected As Integer = Await _userStore.ResetUserPasswordAsync(userId, expectedRowVersion, hash, forcePasswordChange, ct).ConfigureAwait(False)
+            Dim auditEntry As New ActivityLogEntry() With {
+                .SourceApp = "VISTA.Accounting",
+                .UserId = SessionContext.CurrentUserId,
+                .Username = SessionContext.CurrentUsername,
+                .UserRole = CInt(SessionContext.CurrentRole),
+                .ActionType = ActivityActionTypes.USER_PASSWORD_RESET,
+                .EntityType = "Sys_UserAccounts",
+                .EntityId = userId.ToString(),
+                .Summary = $"Reset password for user #{userId} (ForceChange={forcePasswordChange}).",
+                .OccurredAtUtc = ManilaBusinessClock.UtcNow(),
+                .IsSuccess = True
+            }
+            Dim affected As Integer = Await _userStore.ResetUserPasswordAsync(userId, expectedRowVersion, hash, forcePasswordChange, auditEntry, ct).ConfigureAwait(False)
             If affected <> 1 Then
                 Throw New ConcurrencyConflictException("UserAccount", userId.ToString(), $"User account #{userId} was modified concurrently.")
             End If
@@ -111,7 +147,19 @@ Namespace Services
             Optional ct As CancellationToken = Nothing) As Task
 
             SessionWriteGuard.AssertCanWriteWithPermission(PermissionCodes.SYS_USER_MANAGE, UserRole.SuperAdmin)
-            Dim affected As Integer = Await _userStore.UnlockUserAsync(userId, expectedRowVersion, ct).ConfigureAwait(False)
+            Dim auditEntry As New ActivityLogEntry() With {
+                .SourceApp = "VISTA.Accounting",
+                .UserId = SessionContext.CurrentUserId,
+                .Username = SessionContext.CurrentUsername,
+                .UserRole = CInt(SessionContext.CurrentRole),
+                .ActionType = ActivityActionTypes.USER_UNLOCKED,
+                .EntityType = "Sys_UserAccounts",
+                .EntityId = userId.ToString(),
+                .Summary = $"Unlocked user #{userId} and cleared failed login attempts.",
+                .OccurredAtUtc = ManilaBusinessClock.UtcNow(),
+                .IsSuccess = True
+            }
+            Dim affected As Integer = Await _userStore.UnlockUserAsync(userId, expectedRowVersion, auditEntry, ct).ConfigureAwait(False)
             If affected <> 1 Then
                 Throw New ConcurrencyConflictException("UserAccount", userId.ToString(), $"User account #{userId} was modified concurrently.")
             End If
@@ -162,7 +210,20 @@ Namespace Services
                 Next
             End If
 
-            Await _userStore.UpsertRolePermissionsAsync(role, grants, SessionContext.CurrentUsername, ct).ConfigureAwait(False)
+            Dim auditEntry As New ActivityLogEntry() With {
+                .SourceApp = "VISTA.Accounting",
+                .UserId = SessionContext.CurrentUserId,
+                .Username = SessionContext.CurrentUsername,
+                .UserRole = CInt(SessionContext.CurrentRole),
+                .ActionType = ActivityActionTypes.ROLE_PERMISSIONS_UPDATED,
+                .EntityType = "Sys_RolePermissions",
+                .EntityId = CInt(role).ToString(),
+                .Summary = $"Updated {grants.Count} permission(s) for role {role}.",
+                .OccurredAtUtc = ManilaBusinessClock.UtcNow(),
+                .IsSuccess = True
+            }
+
+            Await _userStore.UpsertRolePermissionsAsync(role, grants, SessionContext.CurrentUsername, auditEntry, ct).ConfigureAwait(False)
         End Function
     End Class
 End Namespace

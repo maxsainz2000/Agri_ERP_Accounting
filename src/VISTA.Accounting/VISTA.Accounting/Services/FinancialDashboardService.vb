@@ -129,6 +129,7 @@ Namespace Services
             Return New FinancialOverviewDto() With {
                 .PeriodLabel = bounds.PeriodLabel,
                 .IsVatRegistered = taxPreview.IsVatRegistered,
+                .ActiveTaxRate = taxPreview.ActiveTaxRate,
                 .CurrentPeriodIsClosed = snapshot.CurrentPeriodIsClosed,
                 .TodayGrossSales = snapshot.TodayGrossSales,
                 .YtdGrossSales = snapshot.YtdGrossSales,

@@ -19,7 +19,6 @@ Partial Class PurchasingDashboardControl
     Friend WithEvents lblTitle As System.Windows.Forms.Label
     Friend WithEvents flpHeaderActions As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents btnCostAlerts As System.Windows.Forms.Button
-    Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents tblKpis As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents pnlKpiAp As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents tlpKpiAp As System.Windows.Forms.TableLayoutPanel
@@ -59,7 +58,6 @@ Partial Class PurchasingDashboardControl
         Me.lblTitle = New System.Windows.Forms.Label()
         Me.flpHeaderActions = New System.Windows.Forms.FlowLayoutPanel()
         Me.btnCostAlerts = New System.Windows.Forms.Button()
-        Me.btnRefresh = New System.Windows.Forms.Button()
         Me.tblKpis = New System.Windows.Forms.TableLayoutPanel()
         Me.pnlKpiAp = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.tlpKpiAp = New System.Windows.Forms.TableLayoutPanel()
@@ -140,17 +138,11 @@ Partial Class PurchasingDashboardControl
         Me.flpHeaderActions.Name = "flpHeaderActions"
         Me.flpHeaderActions.WrapContents = False
         Me.flpHeaderActions.Controls.Add(Me.btnCostAlerts)
-        Me.flpHeaderActions.Controls.Add(Me.btnRefresh)
 
         Me.btnCostAlerts.AutoSize = True
-        Me.btnCostAlerts.Margin = New System.Windows.Forms.Padding(0, 0, 8, 0)
+        Me.btnCostAlerts.Margin = New System.Windows.Forms.Padding(0)
         Me.btnCostAlerts.Name = "btnCostAlerts"
         Me.btnCostAlerts.Text = "Cost Alerts (0)"
-
-        Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0)
-        Me.btnRefresh.Name = "btnRefresh"
-        Me.btnRefresh.Text = "Refresh"
 
         Me.tblKpis.Dock = System.Windows.Forms.DockStyle.Fill
         Me.tblKpis.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
@@ -165,7 +157,7 @@ Partial Class PurchasingDashboardControl
         ConfigureKpiCard(Me.pnlKpiOverdue, "pnlKpiOverdue", New System.Windows.Forms.Padding(4, 0, 4, 0), Me.tlpKpiOverdue, "tlpKpiOverdue", Me.lblKpiOverdueCap, "lblKpiOverdueCap", "Overdue AP", Me.lblKpiOverdueVal, "lblKpiOverdueVal", "₱0.00")
         ConfigureKpiCard(Me.pnlKpiPending, "pnlKpiPending", New System.Windows.Forms.Padding(4, 0, 4, 0), Me.tlpKpiPending, "tlpKpiPending", Me.lblKpiPendingCap, "lblKpiPendingCap", "Pending Deliveries", Me.lblKpiPendingVal, "lblKpiPendingVal", "0")
         ConfigureKpiCard(Me.pnlKpiReorders, "pnlKpiReorders", New System.Windows.Forms.Padding(4, 0, 4, 0), Me.tlpKpiReorders, "tlpKpiReorders", Me.lblKpiReordersCap, "lblKpiReordersCap", "Pending Reorders", Me.lblKpiReordersVal, "lblKpiReordersVal", "0")
-        ConfigureKpiCard(Me.pnlKpiVendors, "pnlKpiVendors", New System.Windows.Forms.Padding(4, 0, 0, 0), Me.tlpKpiVendors, "tlpKpiVendors", Me.lblKpiVendorsCap, "lblKpiVendorsCap", "Active Vendors", Me.lblKpiVendorsVal, "lblKpiVendorsVal", "0")
+        ConfigureKpiCard(Me.pnlKpiVendors, "pnlKpiVendors", New System.Windows.Forms.Padding(4, 0, 0, 0), Me.tlpKpiVendors, "tlpKpiVendors", Me.lblKpiVendorsCap, "lblKpiVendorsCap", "Active Suppliers", Me.lblKpiVendorsVal, "lblKpiVendorsVal", "0")
         Me.tblKpis.Controls.Add(Me.pnlKpiAp, 0, 0)
         Me.tblKpis.Controls.Add(Me.pnlKpiOverdue, 1, 0)
         Me.tblKpis.Controls.Add(Me.pnlKpiPending, 2, 0)
@@ -203,7 +195,7 @@ Partial Class PurchasingDashboardControl
         Me.lblTopVendors.AutoSize = True
         Me.lblTopVendors.Margin = New System.Windows.Forms.Padding(0, 0, 0, 4)
         Me.lblTopVendors.Name = "lblTopVendors"
-        Me.lblTopVendors.Text = "Top 5 Vendors"
+        Me.lblTopVendors.Text = "Top 5 Suppliers"
 
         Me.dgvTopVendors.Dock = System.Windows.Forms.DockStyle.Fill
         Me.dgvTopVendors.Margin = New System.Windows.Forms.Padding(0)

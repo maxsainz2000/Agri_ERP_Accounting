@@ -292,6 +292,19 @@ Namespace Preview
                 }
                 Return Task.FromResult((buckets, 1, 656D, topProds))
             End Function
+
+            Public Function GetPeriodReferencesAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional limit As Integer = 100, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of DailySummaryReferenceRowDto)) Implements IPosCatalogAndSalesStore.GetPeriodReferencesAsync
+                Dim nowUtc As DateTime = ManilaBusinessClock.UtcNow()
+                Dim list As IReadOnlyList(Of DailySummaryReferenceRowDto) = New DailySummaryReferenceRowDto() {
+                    New DailySummaryReferenceRowDto() With {.TransactionNumber = "TX-POS-01-2026-0012", .ReceiptNumber = "OR-2026-0012", .PaymentMethod = PaymentMethod.GCash, .GatewayReferenceNumber = "xnd_ref_2026_0012", .TotalAmount = 2500D, .OccurredAtUtc = nowUtc.AddMinutes(-15)},
+                    New DailySummaryReferenceRowDto() With {.TransactionNumber = "TX-POS-01-2026-0011", .ReceiptNumber = "OR-2026-0011", .PaymentMethod = PaymentMethod.Cash, .GatewayReferenceNumber = String.Empty, .TotalAmount = 1344D, .OccurredAtUtc = nowUtc.AddMinutes(-40)}
+                }
+                Return Task.FromResult(list)
+            End Function
+
+            Public Function InsertActivityLogAsync(tx As IPosTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IPosCatalogAndSalesStore.InsertActivityLogAsync
+                Return Task.CompletedTask
+            End Function
         End Class
 
         Private NotInheritable Class PreviewCreditStore
@@ -530,8 +543,11 @@ Namespace Preview
                 Case "CreditManagementControl"
                     Dim stateArg As String = If(entry.Kind = PreviewKind.State, entry.State, Nothing)
                     Return New PosManagerShellForm("manager (Preview)", UserRole.Manager, Nothing, Nothing, Nothing, previewServices, "Utang (Credit)", Nothing, stateArg)
-                Case "ShiftManagementControl", "DailySummaryControl"
+                Case "ShiftManagementControl"
                     Return New PosManagerShellForm("manager (Preview)", UserRole.Manager, Nothing, Nothing, Nothing, previewServices, "Shifts (X/Z)")
+                Case "DailySummaryControl"
+                    Dim stateArg As String = If(entry.Kind = PreviewKind.State, entry.State, "summary")
+                    Return New PosManagerShellForm("manager (Preview)", UserRole.Manager, Nothing, Nothing, Nothing, previewServices, "Shifts (X/Z)", Nothing, stateArg)
                 Case "VatSettingsControl"
                     Return New PosManagerShellForm("manager (Preview)", UserRole.Manager, Nothing, Nothing, Nothing, previewServices, "VAT Settings")
                 Case "ShiftCloseDialog"
@@ -549,6 +565,8 @@ Namespace Preview
                     Return New EWalletPaymentDialog(Nothing, sampleIntent)
                 Case "CartDiscountDialog"
                     Return New CartDiscountDialog(2000D, 100D)
+                Case "CartQuantityPromptDialog"
+                    Return New CartQuantityPromptDialog("Complete Fertilizer 14-14-14", 2, 42)
                 Case "CreditCustomerPickerDialog"
                     Return New CreditCustomerPickerDialog(previewServices.Credit)
                 Case "ReceiptPreviewDialog"

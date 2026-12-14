@@ -125,6 +125,11 @@ Public Class DailySummaryControl
             .TopProducts = New TopProductSalesDto() {
                 New TopProductSalesDto() With {.ProductId = 1, .ProductName = "Complete Fertilizer 14-14-14", .QuantitySold = 8, .TotalRevenue = 10752D},
                 New TopProductSalesDto() With {.ProductId = 11, .ProductName = "Hybrid Rice RC222", .QuantitySold = 4, .TotalRevenue = 7800D}
+            },
+            .RecentReferences = New DailySummaryReferenceRowDto() {
+                New DailySummaryReferenceRowDto() With {.TransactionNumber = "TX-POS-01-2026-0012", .ReceiptNumber = "OR-2026-0012", .PaymentMethod = PaymentMethod.GCash, .GatewayReferenceNumber = "xnd_ref_2026_0012", .TotalAmount = 2500D, .OccurredAtUtc = ManilaBusinessClock.UtcNow().AddMinutes(-18)},
+                New DailySummaryReferenceRowDto() With {.TransactionNumber = "TX-POS-01-2026-0011", .ReceiptNumber = "OR-2026-0011", .PaymentMethod = PaymentMethod.Cash, .GatewayReferenceNumber = String.Empty, .TotalAmount = 1344D, .OccurredAtUtc = ManilaBusinessClock.UtcNow().AddMinutes(-42)},
+                New DailySummaryReferenceRowDto() With {.TransactionNumber = "TX-POS-01-2026-0010", .ReceiptNumber = "OR-2026-0010", .PaymentMethod = PaymentMethod.BankTransfer, .GatewayReferenceNumber = "xnd_ref_2026_0010", .TotalAmount = 3900D, .OccurredAtUtc = ManilaBusinessClock.UtcNow().AddHours(-2)}
             }
         }
         BindReport(sample)
@@ -147,6 +152,19 @@ Public Class DailySummaryControl
         For Each p As TopProductSalesDto In report.TopProducts
             dgvTopProducts.Rows.Add(p.ProductName, p.QuantitySold, p.TotalRevenue)
         Next
+
+        dgvReferences.Rows.Clear()
+        If report.RecentReferences IsNot Nothing Then
+            For Each r As DailySummaryReferenceRowDto In report.RecentReferences
+                Dim gwRef As String = If(String.IsNullOrWhiteSpace(r.GatewayReferenceNumber), "—", r.GatewayReferenceNumber)
+                Dim phtTime As String = ManilaBusinessClock.ToManila(r.OccurredAtUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                dgvReferences.Rows.Add(r.TransactionNumber, r.ReceiptNumber, r.PaymentMethod.ToString(), gwRef, r.TotalAmount, phtTime)
+            Next
+        End If
+    End Sub
+
+    Public Sub SelectReferencesTab()
+        tabSummary.SelectedTab = tpReferences
     End Sub
 
     Private Sub ApplyTheme()
@@ -156,6 +174,9 @@ Public Class DailySummaryControl
         pnlToolbar.Height = VistaDpiHelper.ScalePx(54, Me)
         pnlLeftCard.CardPaddingLogical = 12
         pnlRightCard.CardPaddingLogical = 12
+        pnlReferencesCard.CardPaddingLogical = 12
+        tpBreakdown.BackColor = UiThemePalette.Bg
+        tpReferences.BackColor = UiThemePalette.Bg
 
         lblPeriodLabel.Font = UiThemePalette.BodyFont
         lblPeriodLabel.ForeColor = UiThemePalette.Muted
@@ -169,6 +190,8 @@ Public Class DailySummaryControl
         dgvBreakdown.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         dgvTopProducts.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         dgvTopProducts.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        dgvReferences.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
+        dgvReferences.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
 
         VistaControlStyling.StylePrimaryButton(btnRefresh, UiDensityProfile.ErpOperational)
     End Sub
@@ -211,6 +234,32 @@ Public Class DailySummaryControl
         colTRev.ApplyCurrencyColumn()
         colTRev.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
         colTRev.Width = VistaDpiHelper.ScalePx(120, Me)
+
+        dgvReferences.Columns.Clear()
+        Dim colRefTx = dgvReferences.AddNotSortableColumn("colRefTx", "Transaction #", 180, VistaColumnKind.CriticalData)
+        colRefTx.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+        colRefTx.Width = VistaDpiHelper.ScalePx(180, Me)
+
+        Dim colRefOr = dgvReferences.AddNotSortableColumn("colRefOr", "Receipt #", 170, VistaColumnKind.CriticalData)
+        colRefOr.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+        colRefOr.Width = VistaDpiHelper.ScalePx(170, Me)
+
+        Dim colRefMethod = dgvReferences.AddNotSortableColumn("colRefMethod", "Method", 110, VistaColumnKind.CriticalData)
+        colRefMethod.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+        colRefMethod.Width = VistaDpiHelper.ScalePx(110, Me)
+
+        Dim colRefGateway = dgvReferences.AddNotSortableColumn("colRefGateway", "Gateway Ref", 190, VistaColumnKind.EllipsizableText)
+        colRefGateway.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+        colRefGateway.MinimumWidth = VistaDpiHelper.ScalePx(190, Me)
+
+        Dim colRefTotal = dgvReferences.AddNotSortableColumn("colRefTotal", "Total", 120, VistaColumnKind.CriticalData)
+        colRefTotal.ApplyCurrencyColumn()
+        colRefTotal.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+        colRefTotal.Width = VistaDpiHelper.ScalePx(120, Me)
+
+        Dim colRefTime = dgvReferences.AddNotSortableColumn("colRefTime", "Time (PHT)", 155, VistaColumnKind.CriticalData)
+        colRefTime.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+        colRefTime.Width = VistaDpiHelper.ScalePx(155, Me)
     End Sub
 
     Private Sub UpdatePeriodSelectors()

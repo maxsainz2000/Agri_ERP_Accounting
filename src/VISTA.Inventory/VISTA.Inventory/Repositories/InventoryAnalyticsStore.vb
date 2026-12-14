@@ -324,5 +324,26 @@ Namespace Repositories
 
             Return result
         End Function
+
+        Public Async Function GetTotalShrinkageValueAsync(
+            fromUtc As DateTime,
+            toUtcExclusive As DateTime,
+            Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IInventoryAnalyticsStore.GetTotalShrinkageValueAsync
+
+            InventoryDateNormalization.EnsureUtc(fromUtc, NameOf(fromUtc))
+            InventoryDateNormalization.EnsureUtc(toUtcExclusive, NameOf(toUtcExclusive))
+
+            Using conn As MySqlConnection = Await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText =
+                        "SELECT COALESCE(SUM(TotalValue), 0.0000) " &
+                        "FROM Inv_ShrinkageRecords " &
+                        "WHERE RecordedDate >= @fromUtc AND RecordedDate < @toUtc;"
+                    cmd.Parameters.AddWithValue("@fromUtc", fromUtc)
+                    cmd.Parameters.AddWithValue("@toUtc", toUtcExclusive)
+                    Return Convert.ToDecimal(Await cmd.ExecuteScalarAsync(ct).ConfigureAwait(False))
+                End Using
+            End Using
+        End Function
     End Class
 End Namespace

@@ -30,7 +30,7 @@ Partial Class IncomeStatementControl
     Friend WithEvents rdoQuarterly As System.Windows.Forms.RadioButton
     Friend WithEvents rdoAnnual As System.Windows.Forms.RadioButton
     Friend WithEvents lblYear As System.Windows.Forms.Label
-    Friend WithEvents numYear As System.Windows.Forms.NumericUpDown
+    Friend WithEvents cboYear As System.Windows.Forms.ComboBox
     Friend WithEvents lblPeriod As System.Windows.Forms.Label
     Friend WithEvents cmbPeriod As System.Windows.Forms.ComboBox
     Friend WithEvents btnRefresh As System.Windows.Forms.Button
@@ -64,7 +64,7 @@ Partial Class IncomeStatementControl
         Me.rdoQuarterly = New System.Windows.Forms.RadioButton()
         Me.rdoAnnual = New System.Windows.Forms.RadioButton()
         Me.lblYear = New System.Windows.Forms.Label()
-        Me.numYear = New System.Windows.Forms.NumericUpDown()
+        Me.cboYear = New System.Windows.Forms.ComboBox()
         Me.lblPeriod = New System.Windows.Forms.Label()
         Me.cmbPeriod = New System.Windows.Forms.ComboBox()
         Me.btnRefresh = New System.Windows.Forms.Button()
@@ -89,7 +89,6 @@ Partial Class IncomeStatementControl
         Me.tlpFilters.SuspendLayout()
         Me.flpFilterLeft.SuspendLayout()
         Me.flpFilterRight.SuspendLayout()
-        CType(Me.numYear, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tabMain.SuspendLayout()
         Me.tabStatement.SuspendLayout()
         CType(Me.dgvStatement, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -184,7 +183,7 @@ Partial Class IncomeStatementControl
         Me.flpFilterLeft.Controls.Add(Me.rdoQuarterly)
         Me.flpFilterLeft.Controls.Add(Me.rdoAnnual)
         Me.flpFilterLeft.Controls.Add(Me.lblYear)
-        Me.flpFilterLeft.Controls.Add(Me.numYear)
+        Me.flpFilterLeft.Controls.Add(Me.cboYear)
         Me.flpFilterLeft.Controls.Add(Me.lblPeriod)
         Me.flpFilterLeft.Controls.Add(Me.cmbPeriod)
         Me.flpFilterLeft.Controls.Add(Me.btnRefresh)
@@ -216,13 +215,11 @@ Partial Class IncomeStatementControl
         Me.lblYear.Name = "lblYear"
         Me.lblYear.Text = "Year:"
 
-        Me.numYear.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.numYear.Margin = New System.Windows.Forms.Padding(0, 3, 10, 3)
-        Me.numYear.Maximum = New Decimal(New Integer() {2100, 0, 0, 0})
-        Me.numYear.Minimum = New Decimal(New Integer() {2000, 0, 0, 0})
-        Me.numYear.Name = "numYear"
-        Me.numYear.Size = New System.Drawing.Size(72, 24)
-        Me.numYear.Value = New Decimal(New Integer() {2026, 0, 0, 0})
+        Me.cboYear.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.cboYear.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cboYear.Margin = New System.Windows.Forms.Padding(0, 3, 10, 3)
+        Me.cboYear.Name = "cboYear"
+        Me.cboYear.Size = New System.Drawing.Size(78, 24)
 
         Me.lblPeriod.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblPeriod.AutoSize = True
@@ -342,7 +339,6 @@ Partial Class IncomeStatementControl
         Me.flpFilterLeft.PerformLayout()
         Me.flpFilterRight.ResumeLayout(False)
         Me.flpFilterRight.PerformLayout()
-        CType(Me.numYear, System.ComponentModel.ISupportInitialize).EndInit()
         Me.tabMain.ResumeLayout(False)
         Me.tabStatement.ResumeLayout(False)
         CType(Me.dgvStatement, System.ComponentModel.ISupportInitialize).EndInit()

@@ -35,7 +35,7 @@ Namespace Exporting
                 .Title = "FIFO Inventory Valuation Report",
                 .Subtitle = $"Active SKUs: {dashboard.TotalActiveProducts}",
                 .SummaryLines = New String() {
-                    $"Total Stock Valuation: {FormatPeso(dashboard.TotalStockValue)} | Low Stock: {dashboard.LowStockCount} | Near-Expiry Batches: {dashboard.NearExpiryBatchCount} | Expired Batches: {dashboard.ExpiredBatchCount}"
+                    $"Total Stock Valuation: {FormatPeso(dashboard.TotalStockValue)} | Critical: {dashboard.CriticalStockCount} | Low Stock: {dashboard.LowStockCount} | Near-Expiry Batches: {dashboard.NearExpiryBatchCount} | Expired Batches: {dashboard.ExpiredBatchCount}"
                 },
                 .Sections = New ReportTableSection() {
                     New ReportTableSection() With {

@@ -28,7 +28,7 @@ Public Class ExpiryAndShrinkageCompositeControl
             flpSegmented,
             {
                 ("Expiry Monitor", "btnSegExpiry"),
-                ("Shrinkage Log", "btnSegShrinkage")
+                ("Stock Out / Shrinkage", "btnSegShrinkage")
             },
             AddressOf SelectSubTabAsync)
 
@@ -70,9 +70,10 @@ Public Class ExpiryAndShrinkageCompositeControl
 
     Private Shared Function ResolveSubTabKey(subTabKey As String) As String
         Dim normalized As String = If(subTabKey, String.Empty).Trim()
-        If String.Equals(normalized, "Shrinkage Log", StringComparison.OrdinalIgnoreCase) OrElse
+        If String.Equals(normalized, "Stock Out / Shrinkage", StringComparison.OrdinalIgnoreCase) OrElse
+           String.Equals(normalized, "Shrinkage Log", StringComparison.OrdinalIgnoreCase) OrElse
            String.Equals(normalized, "Shrinkage", StringComparison.OrdinalIgnoreCase) Then
-            Return "Shrinkage Log"
+            Return "Stock Out / Shrinkage"
         End If
         Return "Expiry Monitor"
     End Function
@@ -82,7 +83,7 @@ Public Class ExpiryAndShrinkageCompositeControl
         InventoryShellHelper.HighlightSegmentedButtons(_segButtons, subTabKey)
 
         Dim ctrl As UserControl
-        If String.Equals(subTabKey, "Shrinkage Log", StringComparison.Ordinal) Then
+        If String.Equals(subTabKey, "Stock Out / Shrinkage", StringComparison.Ordinal) Then
             Dim shr As New ShrinkageControl(_services?.Shrinkage, _services?.Catalog, _services?.Auth, _role)
             If _isPreview Then shr.LoadPreviewSampleData(_role)
             ctrl = shr

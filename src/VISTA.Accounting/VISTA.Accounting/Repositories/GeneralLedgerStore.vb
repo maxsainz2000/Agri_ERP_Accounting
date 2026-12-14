@@ -880,6 +880,40 @@ Namespace Repositories
             Return results
         End Function
 
+        Public Async Function GetAvailableFiscalYearsAsync(
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of Integer)) Implements IGeneralLedgerStore.GetAvailableFiscalYearsAsync
+
+            Dim years As New HashSet(Of Integer)()
+            years.Add(ManilaBusinessClock.TodayManila().Year)
+
+            Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText =
+                        "SELECT DISTINCT YEAR(DATE_ADD(StartDate, INTERVAL 8 HOUR)) AS FiscalYear FROM Acc_FinancialPeriods WHERE IsClosed = 1 " &
+                        "UNION " &
+                        "SELECT DISTINCT YEAR(DATE_ADD(EntryDateUtc, INTERVAL 8 HOUR)) AS FiscalYear FROM Acc_JournalEntries " &
+                        "UNION " &
+                        "SELECT DISTINCT `Year` AS FiscalYear FROM Acc_VatReturns " &
+                        "UNION " &
+                        "SELECT DISTINCT YEAR(DATE_ADD(TransactionDate, INTERVAL 8 HOUR)) AS FiscalYear FROM Pos_SalesTransactions " &
+                        "UNION " &
+                        "SELECT DISTINCT YEAR(DATE_ADD(ReceivedDate, INTERVAL 8 HOUR)) AS FiscalYear FROM Pur_GoodsReceipts;"
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            If Not reader.IsDBNull(0) Then
+                                Dim y As Integer = reader.GetInt32(0)
+                                If y >= 2000 AndAlso y <= 2100 Then
+                                    years.Add(y)
+                                End If
+                            End If
+                        End While
+                    End Using
+                End Using
+            End Using
+
+            Return years.OrderByDescending(Function(y) y).ToList()
+        End Function
+
         Private Shared Async Function LoadJournalLinesAsync(
             conn As MySqlConnection,
             mysqlTx As MySqlTransaction,

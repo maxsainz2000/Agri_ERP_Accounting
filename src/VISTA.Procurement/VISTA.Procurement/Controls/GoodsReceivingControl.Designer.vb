@@ -20,7 +20,6 @@ Partial Class GoodsReceivingControl
     Friend WithEvents lblSelectPo As System.Windows.Forms.Label
     Friend WithEvents cboSubmittedPo As System.Windows.Forms.ComboBox
     Friend WithEvents txtNotes As System.Windows.Forms.TextBox
-    Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents btnConfirm As System.Windows.Forms.Button
     Friend WithEvents btnTools As System.Windows.Forms.Button
     Friend WithEvents pnlLegend As System.Windows.Forms.Panel
@@ -36,7 +35,6 @@ Partial Class GoodsReceivingControl
         Me.lblSelectPo = New System.Windows.Forms.Label()
         Me.cboSubmittedPo = New System.Windows.Forms.ComboBox()
         Me.txtNotes = New System.Windows.Forms.TextBox()
-        Me.btnRefresh = New System.Windows.Forms.Button()
         Me.btnConfirm = New System.Windows.Forms.Button()
         Me.btnTools = New System.Windows.Forms.Button()
         Me.pnlLegend = New System.Windows.Forms.Panel()
@@ -92,11 +90,6 @@ Partial Class GoodsReceivingControl
         Me.txtNotes.PlaceholderText = "Receipt notes (optional)..."
         Me.txtNotes.Width = 220
 
-        Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0, 0, 8, 0)
-        Me.btnRefresh.Name = "btnRefresh"
-        Me.btnRefresh.Text = "Refresh"
-
         Me.btnConfirm.AutoSize = True
         Me.btnConfirm.Margin = New System.Windows.Forms.Padding(0, 0, 8, 0)
         Me.btnConfirm.Name = "btnConfirm"
@@ -108,7 +101,7 @@ Partial Class GoodsReceivingControl
         Me.btnTools.Text = "Tools ▾"
 
         Me.flpHeader.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.lblSelectPo, Me.cboSubmittedPo, Me.txtNotes, Me.btnRefresh, Me.btnConfirm, Me.btnTools
+            Me.lblSelectPo, Me.cboSubmittedPo, Me.txtNotes, Me.btnConfirm, Me.btnTools
         })
 
         Me.pnlLegend.Dock = System.Windows.Forms.DockStyle.Top

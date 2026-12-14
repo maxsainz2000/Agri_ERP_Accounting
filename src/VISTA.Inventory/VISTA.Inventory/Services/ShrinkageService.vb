@@ -297,6 +297,22 @@ Namespace Services
                 Await operationsStore.InsertJournalEntryAsync(tx, glDraft, ct).ConfigureAwait(False)
             End If
 
+            Await operationsStore.InsertActivityLogAsync(
+                tx,
+                New VISTA.Shared.Security.ActivityLogEntry() With {
+                    .SourceApp = "VISTA.Inventory",
+                    .UserId = VISTA.Shared.Security.SessionContext.CurrentUserId,
+                    .Username = createdBy,
+                    .UserRole = CInt(VISTA.Shared.Security.SessionContext.CurrentRole),
+                    .ActionType = VISTA.Shared.Security.ActivityActionTypes.SHRINKAGE_RECORDED,
+                    .EntityType = "Inv_ShrinkageRecords",
+                    .EntityId = record.Id.ToString(),
+                    .Summary = $"{reason} write-off: {product.Name} (x{totalQuantityLost}, ₱{totalValue:N2}).",
+                    .OccurredAtUtc = utcNow,
+                    .IsSuccess = True
+                },
+                ct).ConfigureAwait(False)
+
             Return record
         End Function
     End Class

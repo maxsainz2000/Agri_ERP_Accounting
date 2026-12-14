@@ -239,6 +239,10 @@ Namespace Preview
                 Dim list As IReadOnlyList(Of ExpiryCandidateRow) = Array.Empty(Of ExpiryCandidateRow)()
                 Return Task.FromResult(list)
             End Function
+
+            Public Function InsertActivityLogAsync(tx As IInventoryTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IStockOperationsStore.InsertActivityLogAsync
+                Return Task.CompletedTask
+            End Function
         End Class
 
         Private Function CreatePreviewCatalogService() As ProductCatalogService

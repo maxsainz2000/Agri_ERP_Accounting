@@ -76,16 +76,13 @@ Public Class PurchasingDashboardControl
         btnCostAlerts.Padding = New Padding(alertPadX, 0, alertPadX, 0)
         btnCostAlerts.Height = VistaDpiHelper.ScalePx(32, Me)
 
-        VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
-        btnRefresh.Height = VistaDpiHelper.ScalePx(32, Me)
-
         dgvTopVendors.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         dgvPendingDeliveries.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
     End Sub
 
     Private Sub ConfigureGrids()
         dgvTopVendors.Columns.Clear()
-        Dim colTopVendor = dgvTopVendors.AddNotSortableColumn("colVendor", "Vendor", 185, VistaColumnKind.EllipsizableText)
+        Dim colTopVendor = dgvTopVendors.AddNotSortableColumn("colVendor", "Supplier", 185, VistaColumnKind.EllipsizableText)
         colTopVendor.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colTopVendor.MinimumWidth = VistaDpiHelper.ScalePx(185, Me)
 
@@ -101,7 +98,7 @@ Public Class PurchasingDashboardControl
         dgvPendingDeliveries.AddNotSortableColumn("colOrderDate", "Order Date", VistaDpiHelper.ScalePx(104, Me), VistaColumnKind.CriticalData)
         dgvPendingDeliveries.AddNotSortableColumn("colExpDate", "Expected Delivery", VistaDpiHelper.ScalePx(140, Me), VistaColumnKind.CriticalData)
 
-        Dim colPendVendor = dgvPendingDeliveries.AddNotSortableColumn("colVendor", "Vendor", 210, VistaColumnKind.EllipsizableText)
+        Dim colPendVendor = dgvPendingDeliveries.AddNotSortableColumn("colVendor", "Supplier", 210, VistaColumnKind.EllipsizableText)
         colPendVendor.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colPendVendor.MinimumWidth = VistaDpiHelper.ScalePx(210, Me)
 
@@ -176,10 +173,6 @@ Public Class PurchasingDashboardControl
             dgvPendingDeliveries.Rows(rowIdx).Cells("colStatus").ApplyStatusCellStyle(VistaStatusTone.Warning)
             dgvPendingDeliveries.Rows(rowIdx).Cells("colState").ApplyStatusCellStyle(If(pd.IsOverdue, VistaStatusTone.Danger, VistaStatusTone.Success))
         Next
-    End Sub
-
-    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
-        Await RefreshDataAsync()
     End Sub
 
     Private Async Sub btnCostAlerts_Click(sender As Object, e As EventArgs) Handles btnCostAlerts.Click

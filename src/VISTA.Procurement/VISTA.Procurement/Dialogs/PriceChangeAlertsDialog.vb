@@ -59,7 +59,7 @@ Public Class PriceChangeAlertsDialog
         colProd.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colProd.MinimumWidth = VistaDpiHelper.ScalePx(150, Me)
 
-        dgvAlerts.AddNotSortableColumn("colVendor", "Vendor", VistaDpiHelper.ScalePx(140, Me), VistaColumnKind.EllipsizableText)
+        dgvAlerts.AddNotSortableColumn("colVendor", "Supplier", VistaDpiHelper.ScalePx(140, Me), VistaColumnKind.EllipsizableText)
 
         Dim colPrev = dgvAlerts.AddNotSortableColumn("colPrev", "Prev Cost", VistaDpiHelper.ScalePx(92, Me), VistaColumnKind.CriticalData)
         colPrev.ApplyCurrencyColumn()

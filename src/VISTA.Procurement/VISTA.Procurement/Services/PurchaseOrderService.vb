@@ -267,6 +267,22 @@ Namespace Services
                         Throw New ConcurrencyConflictException("Pur_PurchaseOrders", poId.ToString())
                     End If
 
+                    Await _intakeStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Procurement",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = user,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.PO_SUBMITTED,
+                            .EntityType = "Pur_PurchaseOrders",
+                            .EntityId = poId.ToString(),
+                            .Summary = $"Submitted PO {existing.OrderNumber} ({existing.Lines.Count} line(s)).",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = True
+                        },
+                        txCt).ConfigureAwait(False)
+
                     existing.Status = PurchaseOrderStatus.Submitted
                     existing.ModifiedBy = user
                     existing.ModifiedAt = utcNow

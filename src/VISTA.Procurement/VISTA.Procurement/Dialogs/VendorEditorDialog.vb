@@ -41,13 +41,13 @@ Public Class VendorEditorDialog
 
     Private Sub BindFields()
         If _existing Is Nothing Then
-            Text = "Add Vendor"
+            Text = "Add Supplier"
             lblHeading.Text = "New Supplier Profile"
             nudLeadTime.Value = 7D
             Return
         End If
 
-        Text = "Edit Vendor"
+        Text = "Edit Supplier"
         lblHeading.Text = $"Edit Supplier — {_existing.Name}"
         txtName.Text = _existing.Name
         txtContact.Text = _existing.ContactPerson

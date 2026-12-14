@@ -350,6 +350,13 @@ Namespace Services
             Dim list = ExpiryCandidates.Where(Function(c) c.ExpiryDate <= cutoffEndUtc AndAlso (Not productId.HasValue OrElse c.ProductId = productId.Value)).ToList()
             Return Task.FromResult(CType(list, IReadOnlyList(Of ExpiryCandidateRow)))
         End Function
+
+        Public ReadOnly ActivityLogs As New List(Of VISTA.Shared.Security.ActivityLogEntry)()
+
+        Public Function InsertActivityLogAsync(tx As IInventoryTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IStockOperationsStore.InsertActivityLogAsync
+            ActivityLogs.Add(entry)
+            Return Task.CompletedTask
+        End Function
     End Class
 
     Friend NotInheritable Class FakeAnalyticsStore
@@ -363,6 +370,7 @@ Namespace Services
         Public Property LastWindowStartUtc As DateTime?
         Public Property LastWindowEndUtcExclusive As DateTime?
         Public Property LastMovementCutoffUtc As DateTime?
+        Public Property MonthlyShrinkageValue As Decimal
 
         Public Function GetActiveDashboardSnapshotAsync(Optional ct As CancellationToken = Nothing) As Task(Of (Products As IReadOnlyList(Of Product), NonZeroBatches As IReadOnlyList(Of StockBatch), AlertConfigs As IReadOnlyDictionary(Of Integer, StockAlertConfig))) Implements IInventoryAnalyticsStore.GetActiveDashboardSnapshotAsync
             Return Task.FromResult((CType(Products, IReadOnlyList(Of Product)), CType(Batches, IReadOnlyList(Of StockBatch)), CType(AlertConfigs, IReadOnlyDictionary(Of Integer, StockAlertConfig))))
@@ -377,6 +385,10 @@ Namespace Services
             LastWindowStartUtc = windowStartUtc
             LastWindowEndUtcExclusive = windowEndUtcExclusive
             Return Task.FromResult(CType(NetSales, IReadOnlyDictionary(Of Integer, Integer)))
+        End Function
+
+        Public Function GetTotalShrinkageValueAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IInventoryAnalyticsStore.GetTotalShrinkageValueAsync
+            Return Task.FromResult(MonthlyShrinkageValue)
         End Function
     End Class
 
@@ -628,9 +640,10 @@ Namespace Services
 
             Assert.Equal(2, dash.TotalActiveProducts)
             Assert.Equal(5000D, dash.TotalStockValue)
-            Assert.Equal(1, dash.LowStockCount)
+            Assert.Equal(1, dash.CriticalStockCount)
+            Assert.Equal(0, dash.LowStockCount)
             Assert.Equal(1, dash.ExpiredBatchCount)
-            Assert.Equal("Low", dash.Products(0).StockStatus)
+            Assert.Equal("Critical", dash.Products(0).StockStatus)
             Assert.Equal(VelocityTier.Fast, dash.Products(0).VelocityTier)
             Assert.Equal("Alerts Off", dash.Products(1).StockStatus)
             Assert.Equal(ExpiryBucket.Expired, dash.Products(1).ExpiryBucket)
@@ -642,6 +655,33 @@ Namespace Services
 
             anaStore.DetailProduct = Nothing
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.GetProductDetailAsync(999))
+        End Function
+
+        <Fact>
+        Public Async Function StockDashboardService_MutuallyExclusiveCriticalLowAndMonthlyShrinkage_Work() As Task
+            ManilaBusinessClock.SetUtcNowProvider(Function() New DateTime(2026, 11, 28, 4, 0, 0, DateTimeKind.Utc))
+            Dim todayStart As DateTime = InventoryDateNormalization.GetManilaTodayStartUtc()
+
+            Dim anaStore As New FakeAnalyticsStore() With {.MonthlyShrinkageValue = 1850.50D}
+            ' Out of stock -> Critical
+            anaStore.Products.Add(New Product() With {.Id = 1, .Name = "Out Item", .Sku = "OUT-1", .CategoryName = "Seeds", .RetailPrice = 500D, .MinimumThreshold = 5, .IsActive = True})
+            ' Non-critical low stock (no recent sales -> Ok stockout risk, stock <= threshold) -> Low
+            anaStore.Products.Add(New Product() With {.Id = 2, .Name = "Low Item", .Sku = "LOW-1", .CategoryName = "Seeds", .RetailPrice = 500D, .MinimumThreshold = 10, .IsActive = True})
+            anaStore.Batches.Add(New StockBatch() With {.Id = 1, .ProductId = 2, .QuantityRemaining = 4, .UnitCost = 300D, .ReceiptDate = todayStart.AddDays(-3)})
+
+            Dim svc As New StockDashboardService(anaStore)
+            SignInClerk()
+            Dim dash = Await svc.GetDashboardDataAsync()
+
+            Assert.Equal(1, dash.CriticalStockCount)
+            Assert.Equal(1, dash.LowStockCount)
+            Assert.Equal(1850.50D, dash.MonthlyShrinkageValue)
+            Assert.Equal("Out", dash.Products(0).StockStatus)
+            Assert.Equal("Low", dash.Products(1).StockStatus)
+
+            Dim pdf = VISTA.Inventory.Exporting.InventoryPdfReportExporter.GenerateStockValuationPdf(dash)
+            Assert.NotNull(pdf)
+            Assert.True(pdf.PdfBytes.Length > 0)
         End Function
 
         <Fact>

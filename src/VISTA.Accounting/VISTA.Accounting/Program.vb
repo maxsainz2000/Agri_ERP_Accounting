@@ -4,6 +4,7 @@ Option Compare Binary
 
 Imports System.IO
 Imports System.Text.Json
+Imports System.Threading
 Imports System.Windows.Forms
 Imports VISTA.Accounting.Domain
 Imports VISTA.Accounting.Repositories
@@ -64,6 +65,8 @@ Module Program
         Dim auditStore As New TamperAuditStore(factory)
         Dim userStore As New UserAdministrationStore(factory)
         Dim glStore As New GeneralLedgerStore(factory)
+        Dim activityLogStore As New ActivityLogStore(factory)
+        Dim backupExecutor As New DatabaseBackupExecutor(factory)
 
         Dim dashboardSvc As New FinancialDashboardService(ledgerStore, vatStore, glStore)
         Dim statementsSvc As New FinancialStatementsService(glStore)
@@ -75,7 +78,10 @@ Module Program
             New UserAdministrationService(userStore),
             New GeneralLedgerService(txRunner, glStore),
             statementsSvc,
-            New AccountingNotificationQueryService(dashboardSvc, statementsSvc))
+            New AccountingNotificationQueryService(dashboardSvc, statementsSvc),
+            New AccountingVatSettingsService(txRunner, ledgerStore, vatStore),
+            New ActivityLogQueryService(activityLogStore),
+            New DatabaseBackupService(backupExecutor, activityLogStore))
 
         RunSessionLoop(factory, authService, services, config.AppName)
     End Sub
@@ -102,11 +108,12 @@ Module Program
                     End Using
                 End Function
 
+            Dim activeUserId As Integer? = SessionContext.CurrentUserId
+            Dim activeUsername As String = SessionContext.CurrentUsername
+            Dim activeRole As UserRole = SessionContext.CurrentRole
+
             Using healthMonitor As New ConnectionHealthMonitor(factory),
                   idleMonitor As New WinFormsIdleMonitor()
-
-                Dim activeUsername As String = SessionContext.CurrentUsername
-                Dim activeRole As UserRole = SessionContext.CurrentRole
 
                 Using shell As Form = CreateRoleShell(
                     activeUsername,
@@ -124,12 +131,30 @@ Module Program
                 End Using
             End Using
 
+            Using logoutCts As New CancellationTokenSource(TimeSpan.FromSeconds(2))
+                ActivityLogWriter.WriteAutocommitAsync(
+                    factory,
+                    New ActivityLogEntry() With {
+                        .SourceApp = "VISTA.Accounting",
+                        .UserId = activeUserId,
+                        .Username = activeUsername,
+                        .UserRole = CInt(activeRole),
+                        .ActionType = ActivityActionTypes.LOGOUT,
+                        .Summary = $"Session ended ({exitReason}).",
+                        .OccurredAtUtc = ManilaBusinessClock.UtcNow(),
+                        .IsSuccess = True
+                    },
+                    logoutCts.Token).GetAwaiter().GetResult()
+            End Using
+
             Select Case exitReason
                 Case AccountingShellExitReason.SwitchUser
                     pendingSwitch = True
                 Case AccountingShellExitReason.SignOut
+                    SessionContext.ClearSession()
                     pendingSwitch = False
                 Case Else
+                    SessionContext.ClearSession()
                     Exit While
             End Select
         End While

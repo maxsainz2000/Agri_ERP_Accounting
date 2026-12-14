@@ -14,11 +14,14 @@ Imports VISTA.Shared.UI
 Public Class VendorDirectoryControl
     Private ReadOnly _vendorService As VendorService
     Private _vendors As List(Of Vendor) = New List(Of Vendor)()
+    Private _searchDebounceTimer As System.Windows.Forms.Timer
+    Private _suppressSearchTextChanged As Boolean
 
     Public Sub New()
         InitializeComponent()
         ApplyTheme()
         ConfigureGrid()
+        InitializeSearchTimer()
     End Sub
 
     Public Sub New(vendorService As VendorService)
@@ -45,7 +48,7 @@ Public Class VendorDirectoryControl
 
         dgvVendors.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         VistaControlStyling.StylePrimaryButton(btnAdd, UiDensityProfile.ErpOperational)
-        For Each btn As Button In {btnEdit, btnRestore, btnRefresh}
+        For Each btn As Button In {btnEdit, btnRestore}
             VistaControlStyling.StyleSecondaryButton(btn, UiDensityProfile.ErpOperational)
         Next
         VistaControlStyling.StyleDangerButton(btnDelete, UiDensityProfile.ErpOperational)
@@ -53,7 +56,7 @@ Public Class VendorDirectoryControl
 
     Private Sub ConfigureGrid()
         dgvVendors.Columns.Clear()
-        dgvVendors.AddNotSortableColumn("colName", "Vendor Name", VistaDpiHelper.ScalePx(200, Me), VistaColumnKind.EllipsizableText)
+        dgvVendors.AddNotSortableColumn("colName", "Supplier Name", VistaDpiHelper.ScalePx(200, Me), VistaColumnKind.EllipsizableText)
         dgvVendors.AddNotSortableColumn("colContact", "Contact Person", VistaDpiHelper.ScalePx(145, Me), VistaColumnKind.EllipsizableText)
         dgvVendors.AddNotSortableColumn("colPhone", "Phone", VistaDpiHelper.ScalePx(120, Me), VistaColumnKind.CriticalData)
         dgvVendors.AddNotSortableColumn("colEmail", "Email", VistaDpiHelper.ScalePx(195, Me), VistaColumnKind.EllipsizableText)
@@ -79,7 +82,7 @@ Public Class VendorDirectoryControl
             dgvVendors.Rows.Clear()
             dgvVendors.Visible = False
             stateOverlay.ShowError(
-                "Unable to load vendors",
+                "Unable to load suppliers",
                 ex.Message,
                 "Retry",
                 Sub()
@@ -103,11 +106,17 @@ Public Class VendorDirectoryControl
         If _vendors.Count = 0 Then
             dgvVendors.Visible = False
             stateOverlay.ShowEmpty(
-                "No vendors match these filters",
+                "No suppliers match these filters",
                 "Clear your search text or toggle Show Archived to view all suppliers.",
                 "Clear Filters",
                 Sub()
-                    txtSearch.Clear()
+                    _suppressSearchTextChanged = True
+                    Try
+                        If _searchDebounceTimer IsNot Nothing Then _searchDebounceTimer.Stop()
+                        txtSearch.Clear()
+                    Finally
+                        _suppressSearchTextChanged = False
+                    End Try
                     chkShowArchived.Checked = False
                     Dim t = RefreshDataAsync()
                 End Sub)
@@ -152,7 +161,7 @@ Public Class VendorDirectoryControl
         Dim selected As Vendor = GetSelectedVendor()
         If selected Is Nothing OrElse _vendorService Is Nothing Then Return
         If selected.IsDeleted Then
-            ProcurementShellHelper.ShowWarning(FindForm(), "Restore archived vendor before editing.")
+            ProcurementShellHelper.ShowWarning(FindForm(), "Restore archived supplier before editing.")
             Return
         End If
         Using dlg As New VendorEditorDialog(_vendorService, selected)
@@ -165,7 +174,7 @@ Public Class VendorDirectoryControl
     Private Async Sub btnDelete_Click(sender As Object, e As EventArgs) Handles btnDelete.Click
         Dim selected As Vendor = GetSelectedVendor()
         If selected Is Nothing OrElse _vendorService Is Nothing OrElse selected.IsDeleted Then Return
-        If MessageBox.Show($"Archive vendor '{selected.Name}'?", "Confirm Archive", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then
+        If MessageBox.Show($"Archive supplier '{selected.Name}'?", "Confirm Archive", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then
             Return
         End If
         Dim shouldRefresh As Boolean = False
@@ -201,13 +210,50 @@ Public Class VendorDirectoryControl
         If shouldRefresh Then Await RefreshDataAsync()
     End Sub
 
-    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
-        Await RefreshDataAsync()
-    End Sub
-
     Private Async Sub chkShowArchived_CheckedChanged(sender As Object, e As EventArgs) Handles chkShowArchived.CheckedChanged
         If _vendorService IsNot Nothing Then
             Await RefreshDataAsync()
         End If
+    End Sub
+
+    Private Sub InitializeSearchTimer()
+        _searchDebounceTimer = New System.Windows.Forms.Timer() With {.Interval = 250}
+        AddHandler _searchDebounceTimer.Tick, AddressOf OnSearchDebounceTick
+    End Sub
+
+    Private Sub DisposeSearchTimer()
+        If _searchDebounceTimer IsNot Nothing Then
+            RemoveHandler _searchDebounceTimer.Tick, AddressOf OnSearchDebounceTick
+            _searchDebounceTimer.Stop()
+            _searchDebounceTimer.Dispose()
+            _searchDebounceTimer = Nothing
+        End If
+    End Sub
+
+    Protected Overrides Sub OnHandleDestroyed(e As EventArgs)
+        DisposeSearchTimer()
+        MyBase.OnHandleDestroyed(e)
+    End Sub
+
+    Private Sub txtSearch_TextChanged(sender As Object, e As EventArgs) Handles txtSearch.TextChanged
+        If _suppressSearchTextChanged OrElse _vendorService Is Nothing OrElse _searchDebounceTimer Is Nothing OrElse IsDisposed Then Return
+        _searchDebounceTimer.Stop()
+        _searchDebounceTimer.Start()
+    End Sub
+
+    Private Async Sub txtSearch_KeyDown(sender As Object, e As KeyEventArgs) Handles txtSearch.KeyDown
+        If e.KeyCode = Keys.Enter Then
+            e.SuppressKeyPress = True
+            If _searchDebounceTimer IsNot Nothing Then _searchDebounceTimer.Stop()
+            If _vendorService IsNot Nothing Then
+                Await RefreshDataAsync()
+            End If
+        End If
+    End Sub
+
+    Private Async Sub OnSearchDebounceTick(sender As Object, e As EventArgs)
+        If _searchDebounceTimer IsNot Nothing Then _searchDebounceTimer.Stop()
+        If IsDisposed OrElse Not IsHandleCreated OrElse _vendorService Is Nothing Then Return
+        Await RefreshDataAsync()
     End Sub
 End Class

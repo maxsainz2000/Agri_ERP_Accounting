@@ -60,7 +60,6 @@ Public Class VendorCatalogControl
         lblCatalogHeading.ForeColor = UiThemePalette.Text
         chkShowArchived.ForeColor = UiThemePalette.Text
         VistaControlStyling.StylePrimaryButton(btnAddProduct, UiDensityProfile.ErpOperational)
-        VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
         dgvCatalog.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
     End Sub
 
@@ -167,10 +166,6 @@ Public Class VendorCatalogControl
                 Await LoadSelectedVendorCatalogAsync()
             End If
         End Using
-    End Sub
-
-    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
-        Await RefreshDataAsync()
     End Sub
 
     Private Async Sub dgvCatalog_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvCatalog.CellContentClick

@@ -315,17 +315,22 @@ Friend Module AccountingShellHelper
         ("Audit & Admin", "btnNavAuditAdmin")
     }
 
-    Public Function CreateCompositeScreenControl(screenKey As String, isOwner As Boolean, services As AccountingServices) As UserControl
+    Public Function CreateCompositeScreenControl(
+        screenKey As String,
+        isOwner As Boolean,
+        services As AccountingServices,
+        Optional isOnlineProvider As Func(Of Boolean) = Nothing) As UserControl
+
         Select Case screenKey
             Case "Overview"
                 If isOwner Then
-                    Return New OwnerOverviewCompositeControl(services?.Dashboard)
+                    Return New OwnerOverviewCompositeControl(services?.Dashboard, isOnlineProvider)
                 End If
-                Return New FinancialOverviewControl(services?.Dashboard)
+                Return New FinancialOverviewControl(services?.Dashboard, isOnlineProvider)
             Case "Owner Dashboard"
                 Return New OwnerDashboardControl(services?.Dashboard)
             Case "Financial Overview"
-                Return New FinancialOverviewControl(services?.Dashboard)
+                Return New FinancialOverviewControl(services?.Dashboard, isOnlineProvider)
             Case "General Ledger"
                 Return New GeneralLedgerControl(services?.GeneralLedger, services?.FinancialStatements, services?.VatReporting)
             Case "Financial Statements"
@@ -335,17 +340,23 @@ Friend Module AccountingShellHelper
             Case "Sales Summary"
                 Return New SalesSummaryControl(services?.IncomeStatement)
             Case "BIR Tax & RELIEF"
-                Return New BirTaxAndReliefCompositeControl(services?.VatReporting)
+                Return New BirTaxAndReliefCompositeControl(services?.VatReporting, services?.VatSettings)
             Case "BIR VAT Returns"
                 Return New VatReturnControl(services?.VatReporting)
             Case "VAT RELIEF"
                 Return New VatReliefControl(services?.VatReporting)
+            Case "Tax Settings"
+                Return New TaxSettingsControl(services?.VatSettings)
             Case "Audit & Admin"
-                Return New AuditAndAdminCompositeControl(services?.TamperAudit, services?.VatReporting, services?.UserAdmin)
+                Return New AuditAndAdminCompositeControl(services?.TamperAudit, services?.VatReporting, services?.UserAdmin, services?.ActivityLogQuery, services?.DatabaseBackup)
             Case "Tamper Audit"
                 Return New TamperAuditControl(services?.TamperAudit, services?.VatReporting)
+            Case "Activity Logs"
+                Return New ActivityLogsControl(services?.ActivityLogQuery)
             Case "Users & Permissions"
                 Return New UserPermissionManagementControl(services?.UserAdmin)
+            Case "Database Backup"
+                Return New DatabaseBackupControl(services?.DatabaseBackup)
             Case Else
                 Throw New ArgumentException($"Unknown Accounting screen '{screenKey}'.", NameOf(screenKey))
         End Select

@@ -27,8 +27,44 @@ Namespace Database
             Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_POS"))
             Dim result = Await SchemaVersionVerifier.VerifyAsync(factory)
             Assert.True(result.IsValid, result.Message)
-            Assert.True(result.AppliedCount >= 6)
-            Assert.Equal("06_gl_and_shifts.sql", result.LatestScript)
+            Assert.True(result.AppliedCount >= 7)
+            Assert.Equal("07_activity_logs.sql", result.LatestScript)
+        End Function
+
+        <Fact>
+        Public Async Function VistaPos_AllowsActivityLogInsertAndBlocksSelectUpdateDelete() As Task
+            Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_POS"))
+            Using conn As MySqlConnection = Await factory.OpenConnectionAsync()
+                Using tx As MySqlTransaction = Await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted)
+                    Try
+                        Using ins As MySqlCommand = conn.CreateCommand()
+                            ins.Transaction = tx
+                            ins.CommandText =
+                                "INSERT INTO Sys_ActivityLogs (OccurredAt, SourceApp, Username, ActionType, Summary, MachineName, IsSuccess) " &
+                                "VALUES (UTC_TIMESTAMP(6), 'VISTA.PointOfSale', 'cashier', 'TEST_PROBE', 'Grant probe', 'TESTHOST', 1);"
+                            Assert.Equal(1, Await ins.ExecuteNonQueryAsync())
+                        End Using
+
+                        For Each sql As String In {
+                            "SELECT COUNT(*) FROM Sys_ActivityLogs;",
+                            "UPDATE Sys_ActivityLogs SET Summary = 'Tamper';",
+                            "DELETE FROM Sys_ActivityLogs;"
+                        }
+                            Dim ex As MySqlException = Await Assert.ThrowsAsync(Of MySqlException)(
+                                Async Function() As Task
+                                    Using cmd As MySqlCommand = conn.CreateCommand()
+                                        cmd.Transaction = tx
+                                        cmd.CommandText = sql
+                                        Await cmd.ExecuteNonQueryAsync()
+                                    End Using
+                                End Function)
+                            Assert.Equal(1142, ex.Number)
+                        Next
+                    Finally
+                        tx.Rollback()
+                    End Try
+                End Using
+            End Using
         End Function
 
         <Fact>

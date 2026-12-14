@@ -24,7 +24,7 @@ Partial Class VatReturnControl
     Friend WithEvents pnlFilters As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents flpFilters As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents lblYear As System.Windows.Forms.Label
-    Friend WithEvents numYear As System.Windows.Forms.NumericUpDown
+    Friend WithEvents cboYear As System.Windows.Forms.ComboBox
     Friend WithEvents lblForm As System.Windows.Forms.Label
     Friend WithEvents cmbForm As System.Windows.Forms.ComboBox
     Friend WithEvents lblPeriod As System.Windows.Forms.Label
@@ -55,7 +55,7 @@ Partial Class VatReturnControl
         Me.pnlFilters = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.flpFilters = New System.Windows.Forms.FlowLayoutPanel()
         Me.lblYear = New System.Windows.Forms.Label()
-        Me.numYear = New System.Windows.Forms.NumericUpDown()
+        Me.cboYear = New System.Windows.Forms.ComboBox()
         Me.lblForm = New System.Windows.Forms.Label()
         Me.cmbForm = New System.Windows.Forms.ComboBox()
         Me.lblPeriod = New System.Windows.Forms.Label()
@@ -80,7 +80,6 @@ Partial Class VatReturnControl
         Me.tlpHeader.SuspendLayout()
         Me.pnlFilters.SuspendLayout()
         Me.flpFilters.SuspendLayout()
-        CType(Me.numYear, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tlpActions.SuspendLayout()
         Me.flpActionsLeft.SuspendLayout()
         Me.flpActionsRight.SuspendLayout()
@@ -147,7 +146,7 @@ Partial Class VatReturnControl
         Me.flpFilters.Name = "flpFilters"
         Me.flpFilters.WrapContents = False
         Me.flpFilters.Controls.Add(Me.lblYear)
-        Me.flpFilters.Controls.Add(Me.numYear)
+        Me.flpFilters.Controls.Add(Me.cboYear)
         Me.flpFilters.Controls.Add(Me.lblForm)
         Me.flpFilters.Controls.Add(Me.cmbForm)
         Me.flpFilters.Controls.Add(Me.lblPeriod)
@@ -161,13 +160,11 @@ Partial Class VatReturnControl
         Me.lblYear.Name = "lblYear"
         Me.lblYear.Text = "Year:"
 
-        Me.numYear.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.numYear.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
-        Me.numYear.Maximum = New Decimal(New Integer() {2100, 0, 0, 0})
-        Me.numYear.Minimum = New Decimal(New Integer() {2000, 0, 0, 0})
-        Me.numYear.Name = "numYear"
-        Me.numYear.Size = New System.Drawing.Size(72, 24)
-        Me.numYear.Value = New Decimal(New Integer() {2026, 0, 0, 0})
+        Me.cboYear.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.cboYear.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cboYear.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
+        Me.cboYear.Name = "cboYear"
+        Me.cboYear.Size = New System.Drawing.Size(78, 24)
 
         Me.lblForm.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblForm.AutoSize = True
@@ -308,7 +305,6 @@ Partial Class VatReturnControl
         Me.pnlFilters.ResumeLayout(False)
         Me.flpFilters.ResumeLayout(False)
         Me.flpFilters.PerformLayout()
-        CType(Me.numYear, System.ComponentModel.ISupportInitialize).EndInit()
         Me.tlpActions.ResumeLayout(False)
         Me.tlpActions.PerformLayout()
         Me.flpActionsLeft.ResumeLayout(False)

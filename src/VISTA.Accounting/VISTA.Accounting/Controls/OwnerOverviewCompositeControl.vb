@@ -11,13 +11,18 @@ Public Class OwnerOverviewCompositeControl
     Implements IAccountingModuleControl
 
     Private ReadOnly _dashboardService As FinancialDashboardService
+    Private ReadOnly _isOnlineProvider As Func(Of Boolean)
     Private _segButtons As Dictionary(Of String, Button)
     Private _activeSubTab As String = "Owner Dashboard"
     Private _activeControl As UserControl
 
-    Public Sub New(dashboardService As FinancialDashboardService)
+    Public Sub New(
+        dashboardService As FinancialDashboardService,
+        Optional isOnlineProvider As Func(Of Boolean) = Nothing)
+
         InitializeComponent()
         _dashboardService = dashboardService
+        _isOnlineProvider = isOnlineProvider
         BackColor = UiThemePalette.Bg
 
         _segButtons = AccountingShellHelper.BuildSegmentedBar(
@@ -61,7 +66,7 @@ Public Class OwnerOverviewCompositeControl
 
         Dim nextCtrl As UserControl = If(
             String.Equals(subTabKey, "6-Month Trend", StringComparison.Ordinal),
-            CType(New FinancialOverviewControl(_dashboardService), UserControl),
+            CType(New FinancialOverviewControl(_dashboardService, _isOnlineProvider), UserControl),
             New OwnerDashboardControl(_dashboardService))
         _activeControl = nextCtrl
         AccountingShellHelper.HostUserControl(pnlHost, nextCtrl)

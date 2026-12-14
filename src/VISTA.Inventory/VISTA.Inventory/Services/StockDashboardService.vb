@@ -45,9 +45,16 @@ Namespace Services
 
             Dim rows As New List(Of ProductDashboardRowDto)(snapshot.Products.Count)
             Dim totalStockValue As Decimal = 0D
+            Dim criticalStockCount As Integer = 0
             Dim lowStockCount As Integer = 0
             Dim nearExpiryBatchCount As Integer = 0
             Dim expiredBatchCount As Integer = 0
+
+            Dim monthBounds = VISTA.Shared.Data.ManilaBusinessClock.GetMonthBoundsUtc(manilaToday.Year, manilaToday.Month)
+            Dim monthlyShrinkageValue As Decimal = Await _analyticsStore.GetTotalShrinkageValueAsync(
+                monthBounds.StartUtc,
+                monthBounds.EndUtcExclusive,
+                ct).ConfigureAwait(False)
 
             For Each p As Product In snapshot.Products
                 Dim cfg As StockAlertConfig = Nothing
@@ -90,7 +97,10 @@ Namespace Services
                     stockStatus = "Alerts Off"
                 ElseIf valuation.CurrentStock = 0 Then
                     stockStatus = "Out"
-                    lowStockCount += 1
+                    criticalStockCount += 1
+                ElseIf forecast.RiskLevel = StockoutRiskLevel.Critical Then
+                    stockStatus = "Critical"
+                    criticalStockCount += 1
                 ElseIf valuation.CurrentStock <= p.MinimumThreshold Then
                     stockStatus = "Low"
                     lowStockCount += 1
@@ -125,9 +135,11 @@ Namespace Services
             Return New StockDashboardDto() With {
                 .TotalActiveProducts = snapshot.Products.Count,
                 .TotalStockValue = totalStockValue,
+                .CriticalStockCount = criticalStockCount,
                 .LowStockCount = lowStockCount,
                 .NearExpiryBatchCount = nearExpiryBatchCount,
                 .ExpiredBatchCount = expiredBatchCount,
+                .MonthlyShrinkageValue = monthlyShrinkageValue,
                 .Products = rows
             }
         End Function

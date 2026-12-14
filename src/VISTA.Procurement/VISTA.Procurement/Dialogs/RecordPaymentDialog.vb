@@ -56,7 +56,7 @@ Public Class RecordPaymentDialog
     End Sub
 
     Private Sub BindSummary()
-        lblSummary.Text = $"Vendor: {_entry.VendorName} | Invoice: {_entry.InvoiceNumber} | PO: {_entry.OrderNumber}"
+        lblSummary.Text = $"Supplier: {_entry.VendorName} | Invoice: {_entry.InvoiceNumber} | PO: {_entry.OrderNumber}"
         lblBalanceValue.Text = $"₱{_entry.Balance:N2}"
         nudAmount.Value = Math.Max(0.01D, Math.Round(_entry.Balance, 2, MidpointRounding.ToEven))
     End Sub

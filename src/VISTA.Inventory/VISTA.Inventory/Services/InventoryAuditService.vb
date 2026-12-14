@@ -224,6 +224,22 @@ Namespace Services
                         Await _operationsStore.InsertJournalEntryAsync(tx, glDraft, attemptCt).ConfigureAwait(False)
                     End If
 
+                    Await _operationsStore.InsertActivityLogAsync(
+                        tx,
+                        New VISTA.Shared.Security.ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Inventory",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = SessionContext.CurrentUsername,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.INVENTORY_AUDIT_POSTED,
+                            .EntityType = "Inv_StockAuditRecords",
+                            .EntityId = audit.Id.ToString(),
+                            .Summary = $"Stock audit for {prod.Name}: expected {submission.ExpectedSystemQuantity}, physical {submission.PhysicalCount} (variance {variance}).",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = True
+                        },
+                        attemptCt).ConfigureAwait(False)
+
                     Return audit
                 End Function,
                 ct).ConfigureAwait(False)

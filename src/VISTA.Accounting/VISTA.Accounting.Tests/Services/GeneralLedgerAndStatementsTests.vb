@@ -195,6 +195,11 @@ Namespace Services
                 Dim list As IReadOnlyList(Of RawApAgingCandidate) = Array.Empty(Of RawApAgingCandidate)()
                 Return Task.FromResult(list)
             End Function
+
+            Public Function GetAvailableFiscalYearsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of Integer)) Implements IGeneralLedgerStore.GetAvailableFiscalYearsAsync
+                Dim years As IReadOnlyList(Of Integer) = New Integer() {2026}
+                Return Task.FromResult(years)
+            End Function
         End Class
 
         <Fact>

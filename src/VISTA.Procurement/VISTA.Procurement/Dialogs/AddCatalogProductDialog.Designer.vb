@@ -79,7 +79,7 @@ Partial Class AddCatalogProductDialog
         Me.lblHeading.AutoSize = True
         Me.lblHeading.Margin = New System.Windows.Forms.Padding(0, 0, 0, 10)
         Me.lblHeading.Name = "lblHeading"
-        Me.lblHeading.Text = "Add Product to Vendor Catalog"
+        Me.lblHeading.Text = "Add Product to Supplier Catalog"
 
         Me.tlpSearch.AutoSize = True
         Me.tlpSearch.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink

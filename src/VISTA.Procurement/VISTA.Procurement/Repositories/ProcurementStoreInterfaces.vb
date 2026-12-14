@@ -5,6 +5,7 @@ Option Compare Binary
 Imports System.Threading
 Imports VISTA.Procurement.Domain
 Imports VISTA.Shared.Finance
+Imports VISTA.Shared.Security
 
 Namespace Repositories
     Public Interface IPurchasingTransaction
@@ -70,6 +71,7 @@ Namespace Repositories
         Function GetApAgingSnapshotAsync(asOfUtcExclusive As DateTime, Optional vendorId As Integer? = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ApAgingRowDto))
         Function InsertJournalEntryAsync(tx As IPurchasingTransaction, draft As JournalPostingDraft, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
         Function GetDashboardSummaryAsync(manilaTodayStartUtc As DateTime, sixMonthWindowStartUtc As DateTime, topVendorsLimit As Integer, Optional ct As CancellationToken = Nothing) As Task(Of PurchasingDashboardSummaryDto)
+        Function InsertActivityLogAsync(tx As IPurchasingTransaction, entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task
     End Interface
 
     Public Interface IReorderStore

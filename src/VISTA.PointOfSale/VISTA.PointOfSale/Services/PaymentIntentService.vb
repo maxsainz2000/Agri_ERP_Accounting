@@ -189,6 +189,7 @@ Namespace Services
                         .CustomerName = If(String.IsNullOrWhiteSpace(chk.CustomerName), Nothing, chk.CustomerName.Trim()),
                         .Items = snapshotItems,
                         .CartDiscountAmount = chk.CartDiscountAmount,
+                        .DiscountCategory = chk.DiscountCategory,
                         .ExpectedIsVatRegistered = vatConfig.IsVatRegistered,
                         .ExpectedVatAmount = calcResult.VatAmount,
                         .ExpectedGrandTotal = calcResult.GrandTotal,

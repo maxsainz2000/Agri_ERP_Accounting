@@ -25,7 +25,7 @@ Partial Class VatReliefControl
     Friend WithEvents lblType As System.Windows.Forms.Label
     Friend WithEvents cmbType As System.Windows.Forms.ComboBox
     Friend WithEvents lblYear As System.Windows.Forms.Label
-    Friend WithEvents numYear As System.Windows.Forms.NumericUpDown
+    Friend WithEvents cboYear As System.Windows.Forms.ComboBox
     Friend WithEvents lblMonth As System.Windows.Forms.Label
     Friend WithEvents cmbMonth As System.Windows.Forms.ComboBox
     Friend WithEvents flpFilterRight As System.Windows.Forms.FlowLayoutPanel
@@ -65,7 +65,7 @@ Partial Class VatReliefControl
         Me.lblType = New System.Windows.Forms.Label()
         Me.cmbType = New System.Windows.Forms.ComboBox()
         Me.lblYear = New System.Windows.Forms.Label()
-        Me.numYear = New System.Windows.Forms.NumericUpDown()
+        Me.cboYear = New System.Windows.Forms.ComboBox()
         Me.lblMonth = New System.Windows.Forms.Label()
         Me.cmbMonth = New System.Windows.Forms.ComboBox()
         Me.flpFilterRight = New System.Windows.Forms.FlowLayoutPanel()
@@ -98,7 +98,6 @@ Partial Class VatReliefControl
         Me.pnlFilters.SuspendLayout()
         Me.tlpFilters.SuspendLayout()
         Me.flpFilterLeft.SuspendLayout()
-        CType(Me.numYear, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.flpFilterRight.SuspendLayout()
         Me.tlpKpis.SuspendLayout()
         Me.pnlKpi1.SuspendLayout()
@@ -165,7 +164,7 @@ Partial Class VatReliefControl
         Me.flpFilterLeft.Controls.Add(Me.lblType)
         Me.flpFilterLeft.Controls.Add(Me.cmbType)
         Me.flpFilterLeft.Controls.Add(Me.lblYear)
-        Me.flpFilterLeft.Controls.Add(Me.numYear)
+        Me.flpFilterLeft.Controls.Add(Me.cboYear)
         Me.flpFilterLeft.Controls.Add(Me.lblMonth)
         Me.flpFilterLeft.Controls.Add(Me.cmbMonth)
 
@@ -187,13 +186,11 @@ Partial Class VatReliefControl
         Me.lblYear.Name = "lblYear"
         Me.lblYear.Text = "Year:"
 
-        Me.numYear.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.numYear.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
-        Me.numYear.Maximum = New Decimal(New Integer() {2100, 0, 0, 0})
-        Me.numYear.Minimum = New Decimal(New Integer() {2000, 0, 0, 0})
-        Me.numYear.Name = "numYear"
-        Me.numYear.Size = New System.Drawing.Size(72, 24)
-        Me.numYear.Value = New Decimal(New Integer() {2026, 0, 0, 0})
+        Me.cboYear.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.cboYear.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.cboYear.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
+        Me.cboYear.Name = "cboYear"
+        Me.cboYear.Size = New System.Drawing.Size(78, 24)
 
         Me.lblMonth.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblMonth.AutoSize = True
@@ -290,7 +287,6 @@ Partial Class VatReliefControl
         Me.tlpFilters.PerformLayout()
         Me.flpFilterLeft.ResumeLayout(False)
         Me.flpFilterLeft.PerformLayout()
-        CType(Me.numYear, System.ComponentModel.ISupportInitialize).EndInit()
         Me.flpFilterRight.ResumeLayout(False)
         Me.flpFilterRight.PerformLayout()
         Me.tlpKpis.ResumeLayout(False)

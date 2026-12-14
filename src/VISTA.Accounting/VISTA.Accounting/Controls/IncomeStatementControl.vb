@@ -26,6 +26,7 @@ Public Class IncomeStatementControl
     Private _currentStatement As IncomeStatementDto
     Private _currentExpenses As IReadOnlyList(Of ExpenseRecord) = Array.Empty(Of ExpenseRecord)()
     Private _isEmbeddedInComposite As Boolean
+    Private _isBindingYears As Boolean
 
     <DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
     Public Property IsEmbeddedInComposite As Boolean
@@ -45,7 +46,7 @@ Public Class IncomeStatementControl
         _incomeService = incomeService
         _vatService = vatService
         Dim todayManila As Date = ManilaBusinessClock.TodayManila()
-        numYear.Value = todayManila.Year
+        BindYearOptions(New Integer() {todayManila.Year}, todayManila.Year)
         rdoMonthly.Checked = True
         PopulatePeriodCombo()
         cmbCategory.Items.AddRange(New Object() {"All", "Operating", "Shrinkage"})
@@ -183,8 +184,12 @@ Public Class IncomeStatementControl
         Dim token As CancellationToken = _loadCts.Token
 
         Try
+            Dim availableYears As IReadOnlyList(Of Integer) = Await _incomeService.GetAvailableFiscalYearsAsync(token)
+            If IsDisposed OrElse token.IsCancellationRequested Then Return
+            BindYearOptions(availableYears, GetSelectedYear())
+
             Dim scope As ReportPeriodScope = GetSelectedScope()
-            Dim yr As Integer = CInt(numYear.Value)
+            Dim yr As Integer = GetSelectedYear()
             Dim pd As Integer = GetSelectedPeriodOrMonth()
             Dim catFilter As ExpenseCategoryFilter = GetSelectedExpenseCategoryFilter()
 
@@ -283,6 +288,38 @@ Public Class IncomeStatementControl
         Return ExpenseCategoryFilter.All
     End Function
 
+    Private Function GetSelectedYear() As Integer
+        If cboYear.SelectedItem IsNot Nothing Then
+            Dim parsed As Integer
+            If Integer.TryParse(cboYear.SelectedItem.ToString(), parsed) Then
+                Return parsed
+            End If
+        End If
+        Return ManilaBusinessClock.TodayManila().Year
+    End Function
+
+    Private Sub BindYearOptions(years As IReadOnlyList(Of Integer), preferredYear As Integer)
+        Dim list As List(Of Integer) = If(years IsNot Nothing AndAlso years.Count > 0, years.Distinct().OrderByDescending(Function(y) y).ToList(), New List(Of Integer) From {ManilaBusinessClock.TodayManila().Year})
+        _isBindingYears = True
+        Try
+            cboYear.Items.Clear()
+            For Each y As Integer In list
+                cboYear.Items.Add(y)
+            Next
+            Dim idx As Integer = list.IndexOf(preferredYear)
+            cboYear.SelectedIndex = If(idx >= 0, idx, 0)
+        Finally
+            _isBindingYears = False
+        End Try
+    End Sub
+
+    Private Async Sub cboYear_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboYear.SelectedIndexChanged
+        If _isBindingYears Then Return
+        If IsHandleCreated AndAlso _incomeService IsNot Nothing Then
+            Await ReloadAsync(CancellationToken.None)
+        End If
+    End Sub
+
     Private Function GetSelectedScope() As ReportPeriodScope
         If rdoQuarterly.Checked Then Return ReportPeriodScope.Quarterly
         If rdoAnnual.Checked Then Return ReportPeriodScope.Annual
@@ -364,7 +401,7 @@ Public Class IncomeStatementControl
         If _currentStatement Is Nothing OrElse _incomeService Is Nothing OrElse _vatService Is Nothing Then Return
         Try
             Dim scope As ReportPeriodScope = GetSelectedScope()
-            Dim yr As Integer = CInt(numYear.Value)
+            Dim yr As Integer = GetSelectedYear()
             Dim pd As Integer = GetSelectedPeriodOrMonth()
             Dim catFilter As ExpenseCategoryFilter = GetSelectedExpenseCategoryFilter()
 
@@ -389,7 +426,7 @@ Public Class IncomeStatementControl
         If _currentStatement Is Nothing OrElse _incomeService Is Nothing OrElse _vatService Is Nothing Then Return
         Try
             Dim scope As ReportPeriodScope = GetSelectedScope()
-            Dim yr As Integer = CInt(numYear.Value)
+            Dim yr As Integer = GetSelectedYear()
             Dim pd As Integer = GetSelectedPeriodOrMonth()
             Dim catFilter As ExpenseCategoryFilter = GetSelectedExpenseCategoryFilter()
 

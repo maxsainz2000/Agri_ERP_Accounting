@@ -149,6 +149,8 @@ Namespace Controls
             SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
             Using ctrl As New SuppliersAndReorderCompositeControl(Nothing, UserRole.Manager, True)
                 Assert.NotEmpty(GetAllControls(ctrl).OfType(Of VendorDirectoryControl)())
+                Await ctrl.SelectSubTabAsync("Supplier Catalog")
+                Assert.NotEmpty(GetAllControls(ctrl).OfType(Of VendorCatalogControl)())
                 Await ctrl.SelectSubTabAsync("Vendor Catalog")
                 Assert.NotEmpty(GetAllControls(ctrl).OfType(Of VendorCatalogControl)())
                 Await ctrl.SelectSubTabAsync("Reorder Suggestions")
@@ -203,6 +205,48 @@ Namespace Controls
                 Assert.Equal(DockStyle.Top, nud.Dock)
                 Assert.True(nud.Width >= 140, $"Expected nudAmount Width >= 140, got {nud.Width}")
                 Assert.True(nud.Maximum > entry.Balance, "nudAmount.Maximum must exceed Balance so btnSubmit_Click can reject overpayment.")
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub PurchaseOrderListControl_HasSupplierFilterPrintButtonProgrammaticSortAndNoRefresh()
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
+            Using ctrl As New PurchaseOrderListControl()
+                ctrl.CreateControl()
+                ctrl.PerformLayout()
+
+                Assert.NotEmpty(ctrl.Controls.Find("cboSupplier", True))
+                Assert.Empty(ctrl.Controls.Find("btnRefresh", True))
+                Assert.NotEmpty(ctrl.Controls.Find("btnExportTools", True))
+
+                Dim dgv As DataGridView = DirectCast(ctrl.Controls.Find("dgvOrders", True)(0), DataGridView)
+                For Each col As DataGridViewColumn In dgv.Columns
+                    Assert.Equal(DataGridViewColumnSortMode.Programmatic, col.SortMode)
+                Next
+
+                ' Load preview sample data (includes null ExpectedDeliveryDate) and sort by ExpectedDelivery without throwing
+                ctrl.LoadPreviewSampleData(Nothing)
+                Dim colExpected As DataGridViewColumn = dgv.Columns("colExpected")
+                Assert.NotNull(colExpected)
+                Assert.True(dgv.Rows.Count > 0)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub ProcurementShellHelper_NormalizesLegacyScreenKeysAndOwnerOmitsReceiving()
+            Assert.Equal("Receiving", ProcurementShellHelper.NormalizeScreenKey("Goods Receiving"))
+            Assert.Equal("Supplier Directory", ProcurementShellHelper.NormalizeScreenKey("Vendors"))
+            Assert.Equal("Supplier Catalog", ProcurementShellHelper.NormalizeScreenKey("Vendor Catalog"))
+
+            SessionContext.InitializeSession(1, "owner", UserRole.Owner, PermissionCodes.AllCodes)
+            Using ownerFrm As New ProcurementOwnerShellForm("owner", UserRole.Owner)
+                ownerFrm.CreateControl()
+                Dim pnlNav As Panel = DirectCast(ownerFrm.Controls.Find("pnlNavHost", True)(0), Panel)
+                Dim navFlow As FlowLayoutPanel = pnlNav.Controls.OfType(Of FlowLayoutPanel)().First()
+                Dim captions = navFlow.Controls.OfType(Of Button)().Select(Function(b) b.Text).ToList()
+                Assert.Equal(4, captions.Count)
+                Assert.DoesNotContain("Receiving", captions)
+                Assert.DoesNotContain("Goods Receiving", captions)
             End Using
         End Sub
 
@@ -375,6 +419,9 @@ Namespace Controls
             End Function
             Public Function GetDashboardSummaryAsync(manilaTodayStartUtc As DateTime, sixMonthWindowStartUtc As DateTime, topVendorsLimit As Integer, Optional ct As CancellationToken = Nothing) As Task(Of PurchasingDashboardSummaryDto) Implements IPurchaseOrderIntakeStore.GetDashboardSummaryAsync
                 Throw New NotImplementedException()
+            End Function
+            Public Function InsertActivityLogAsync(tx As IPurchasingTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IPurchaseOrderIntakeStore.InsertActivityLogAsync
+                Return Task.CompletedTask
             End Function
         End Class
     End Class

@@ -133,6 +133,13 @@ Public Class PosManagerShellForm
                 If hist IsNot Nothing Then hist.ApplyPreviewState(_previewState)
                 Dim cred As CreditManagementControl = TryCast(ctrl, CreditManagementControl)
                 If cred IsNot Nothing Then cred.ApplyPreviewState(_previewState)
+                Dim shiftCtrl As ShiftManagementControl = TryCast(ctrl, ShiftManagementControl)
+                If shiftCtrl IsNot Nothing Then
+                    Await shiftCtrl.SelectSubTabAsync("Daily Sales Summary")
+                    If String.Equals(_previewState, "references", StringComparison.OrdinalIgnoreCase) Then
+                        shiftCtrl.SelectDailySummaryReferencesTab()
+                    End If
+                End If
             Next
         End If
 #End If

@@ -17,7 +17,13 @@ Public Class PurchaseOrderListControl
     Private ReadOnly _poService As PurchaseOrderService
     Private ReadOnly _vendorService As VendorService
     Private ReadOnly _catalogService As VendorProductService
-    Private _orders As List(Of PurchaseOrder) = New List(Of PurchaseOrder)()
+    Private _allOrders As List(Of PurchaseOrder) = New List(Of PurchaseOrder)()
+    Private _displayedOrders As List(Of PurchaseOrder) = New List(Of PurchaseOrder)()
+    Private _sortColumnName As String = "colOrderDate"
+    Private _sortDirection As SortOrder = SortOrder.Descending
+    Private _searchDebounceTimer As System.Windows.Forms.Timer
+    Private _suppressSearchTextChanged As Boolean
+    Private _suppressSupplierChanged As Boolean
     Private _canDraft As Boolean
     Private _canApprove As Boolean
 
@@ -26,6 +32,8 @@ Public Class PurchaseOrderListControl
         ApplyTheme()
         ConfigureGrid()
         BindStatusFilter()
+        BindSupplierFilter(Nothing)
+        InitializeSearchTimer()
     End Sub
 
     Public Sub New(poService As PurchaseOrderService, vendorService As VendorService, catalogService As VendorProductService)
@@ -58,7 +66,7 @@ Public Class PurchaseOrderListControl
 
         dgvOrders.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         VistaControlStyling.StylePrimaryButton(btnNew, UiDensityProfile.ErpOperational)
-        For Each btn As Button In {btnEdit, btnSubmit, btnVerify, btnClosePo, btnRefresh, btnExportTools}
+        For Each btn As Button In {btnEdit, btnSubmit, btnVerify, btnClosePo, btnExportTools}
             VistaControlStyling.StyleSecondaryButton(btn, UiDensityProfile.ErpOperational)
         Next
         VistaControlStyling.StyleDangerButton(btnDelete, UiDensityProfile.ErpOperational)
@@ -66,17 +74,26 @@ Public Class PurchaseOrderListControl
 
     Private Sub ConfigureGrid()
         dgvOrders.Columns.Clear()
-        dgvOrders.AddNotSortableColumn("colOrderNum", "PO Number", VistaDpiHelper.ScalePx(130, Me), VistaColumnKind.CriticalData)
-        Dim colVendor = dgvOrders.AddNotSortableColumn("colVendor", "Vendor", 240, VistaColumnKind.EllipsizableText)
+        Dim colOrderNum = dgvOrders.AddNotSortableColumn("colOrderNum", "PO Number", VistaDpiHelper.ScalePx(128, Me), VistaColumnKind.CriticalData)
+        colOrderNum.SortMode = DataGridViewColumnSortMode.Programmatic
+
+        Dim colVendor = dgvOrders.AddNotSortableColumn("colVendor", "Supplier", 200, VistaColumnKind.EllipsizableText)
         colVendor.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colVendor.MinimumWidth = VistaDpiHelper.ScalePx(240, Me)
+        colVendor.MinimumWidth = VistaDpiHelper.ScalePx(200, Me)
+        colVendor.SortMode = DataGridViewColumnSortMode.Programmatic
 
-        dgvOrders.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(100, Me), VistaColumnKind.CriticalData)
-        dgvOrders.AddNotSortableColumn("colOrderDate", "Order Date", VistaDpiHelper.ScalePx(104, Me), VistaColumnKind.CriticalData)
-        dgvOrders.AddNotSortableColumn("colExpected", "Expected Delivery", VistaDpiHelper.ScalePx(140, Me), VistaColumnKind.CriticalData)
+        Dim colStatus = dgvOrders.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(98, Me), VistaColumnKind.CriticalData)
+        colStatus.SortMode = DataGridViewColumnSortMode.Programmatic
 
-        Dim colTotal = dgvOrders.AddNotSortableColumn("colTotal", "Total Amount", VistaDpiHelper.ScalePx(132, Me), VistaColumnKind.CriticalData)
+        Dim colOrderDate = dgvOrders.AddNotSortableColumn("colOrderDate", "Order Date", VistaDpiHelper.ScalePx(120, Me), VistaColumnKind.CriticalData)
+        colOrderDate.SortMode = DataGridViewColumnSortMode.Programmatic
+
+        Dim colExpected = dgvOrders.AddNotSortableColumn("colExpected", "Expected Delivery", VistaDpiHelper.ScalePx(154, Me), VistaColumnKind.CriticalData)
+        colExpected.SortMode = DataGridViewColumnSortMode.Programmatic
+
+        Dim colTotal = dgvOrders.AddNotSortableColumn("colTotal", "Total Amount", VistaDpiHelper.ScalePx(138, Me), VistaColumnKind.CriticalData)
         colTotal.ApplyCurrencyColumn()
+        colTotal.SortMode = DataGridViewColumnSortMode.Programmatic
     End Sub
 
     Private Sub BindStatusFilter()
@@ -97,10 +114,15 @@ Public Class PurchaseOrderListControl
             If cboStatus.SelectedIndex > 0 Then
                 statusFilter = DirectCast([Enum].Parse(GetType(PurchaseOrderStatus), cboStatus.SelectedItem.ToString()), PurchaseOrderStatus)
             End If
-            _orders = (Await _poService.GetAllAsync(statusFilter, txtSearch.Text)).ToList()
-            BindGrid()
+            If _vendorService IsNot Nothing Then
+                Dim activeSuppliers = Await _vendorService.GetAllAsync(False)
+                BindSupplierFilter(activeSuppliers)
+            End If
+            _allOrders = (Await _poService.GetAllAsync(statusFilter, txtSearch.Text)).ToList()
+            ApplySupplierFilterAndSort()
         Catch ex As Exception
-            _orders.Clear()
+            _allOrders.Clear()
+            _displayedOrders.Clear()
             dgvOrders.Rows.Clear()
             dgvOrders.Visible = False
             stateOverlay.ShowError(
@@ -116,19 +138,25 @@ Public Class PurchaseOrderListControl
     Public Sub LoadPreviewSampleData(role As UserRole)
         ApplyRolePermissions(role)
         Dim nowUtc As DateTime = ManilaBusinessClock.UtcNow()
-        _orders = New List(Of PurchaseOrder) From {
-            New PurchaseOrder() With {.Id = 1, .OrderNumber = "PO-2026-0001", .VendorName = "AgriChem Supplies", .Status = PurchaseOrderStatus.Draft, .OrderDate = nowUtc, .ExpectedDeliveryDate = nowUtc.AddDays(5), .TotalAmount = 10500D},
-            New PurchaseOrder() With {.Id = 2, .OrderNumber = "PO-2026-0002", .VendorName = "FarmFresh Seeds Corp.", .Status = PurchaseOrderStatus.Submitted, .OrderDate = nowUtc.AddDays(-2), .ExpectedDeliveryDate = nowUtc.AddDays(3), .TotalAmount = 19200D},
-            New PurchaseOrder() With {.Id = 3, .OrderNumber = "PO-2026-0003", .VendorName = "Golden Feeds Trading", .Status = PurchaseOrderStatus.Verified, .OrderDate = nowUtc.AddDays(-7), .ExpectedDeliveryDate = nowUtc.AddDays(-2), .TotalAmount = 24800D}
+        BindSupplierFilter(New Vendor() {
+            New Vendor() With {.Id = 1, .Name = "AgriChem Supplies"},
+            New Vendor() With {.Id = 2, .Name = "FarmFresh Seeds Corp."},
+            New Vendor() With {.Id = 3, .Name = "Golden Feeds Trading"}
+        })
+        _allOrders = New List(Of PurchaseOrder) From {
+            New PurchaseOrder() With {.Id = 1, .OrderNumber = "PO-2026-0001", .VendorId = 1, .VendorName = "AgriChem Supplies", .Status = PurchaseOrderStatus.Draft, .OrderDate = nowUtc, .ExpectedDeliveryDate = nowUtc.AddDays(5), .TotalAmount = 10500D},
+            New PurchaseOrder() With {.Id = 2, .OrderNumber = "PO-2026-0002", .VendorId = 2, .VendorName = "FarmFresh Seeds Corp.", .Status = PurchaseOrderStatus.Submitted, .OrderDate = nowUtc.AddDays(-2), .ExpectedDeliveryDate = nowUtc.AddDays(3), .TotalAmount = 19200D},
+            New PurchaseOrder() With {.Id = 3, .OrderNumber = "PO-2026-0003", .VendorId = 3, .VendorName = "Golden Feeds Trading", .Status = PurchaseOrderStatus.Verified, .OrderDate = nowUtc.AddDays(-7), .ExpectedDeliveryDate = nowUtc.AddDays(-2), .TotalAmount = 24800D}
         }
-        BindGrid()
+        ApplySupplierFilterAndSort()
     End Sub
 
 #If DEBUG Then
     Friend Sub ApplyPreviewState(state As String)
         Select Case If(state, String.Empty).Trim().ToLowerInvariant()
             Case "empty"
-                _orders.Clear()
+                _allOrders.Clear()
+                _displayedOrders.Clear()
                 dgvOrders.Rows.Clear()
                 dgvOrders.Visible = False
                 stateOverlay.ShowEmpty(
@@ -137,7 +165,8 @@ Public Class PurchaseOrderListControl
                     "Clear Filters",
                     AddressOf ClearFiltersAndReload)
             Case "error"
-                _orders.Clear()
+                _allOrders.Clear()
+                _displayedOrders.Clear()
                 dgvOrders.Rows.Clear()
                 dgvOrders.Visible = False
                 stateOverlay.ShowError(
@@ -155,18 +184,124 @@ Public Class PurchaseOrderListControl
 #End If
 
     Private Sub ClearFiltersAndReload()
-        cboStatus.SelectedIndex = 0
-        txtSearch.Clear()
+        _suppressSupplierChanged = True
+        Try
+            cboStatus.SelectedIndex = 0
+            cboSupplier.SelectedIndex = 0
+        Finally
+            _suppressSupplierChanged = False
+        End Try
+        _suppressSearchTextChanged = True
+        Try
+            If _searchDebounceTimer IsNot Nothing Then _searchDebounceTimer.Stop()
+            txtSearch.Clear()
+        Finally
+            _suppressSearchTextChanged = False
+        End Try
         Dim t = RefreshDataAsync()
+    End Sub
+
+    Private Sub BindSupplierFilter(suppliers As IEnumerable(Of Vendor))
+        Dim prevId As Integer = 0
+        Dim prevOpt = TryCast(cboSupplier.SelectedItem, SupplierFilterOption)
+        If prevOpt IsNot Nothing Then prevId = prevOpt.VendorId
+
+        _suppressSupplierChanged = True
+        Try
+            cboSupplier.Items.Clear()
+            cboSupplier.Items.Add(New SupplierFilterOption(0, "All Suppliers"))
+            If suppliers IsNot Nothing Then
+                For Each s As Vendor In suppliers.OrderBy(Function(v) v.Name, StringComparer.OrdinalIgnoreCase)
+                    cboSupplier.Items.Add(New SupplierFilterOption(s.Id, s.Name))
+                Next
+            End If
+            Dim restoreIdx As Integer = 0
+            If prevId > 0 Then
+                For i As Integer = 1 To cboSupplier.Items.Count - 1
+                    Dim opt = TryCast(cboSupplier.Items(i), SupplierFilterOption)
+                    If opt IsNot Nothing AndAlso opt.VendorId = prevId Then
+                        restoreIdx = i
+                        Exit For
+                    End If
+                Next
+            End If
+            cboSupplier.SelectedIndex = restoreIdx
+        Finally
+            _suppressSupplierChanged = False
+        End Try
+    End Sub
+
+    Private Sub ApplySupplierFilterAndSort()
+        Dim selectedSupplierId As Integer = 0
+        Dim opt = TryCast(cboSupplier.SelectedItem, SupplierFilterOption)
+        If opt IsNot Nothing Then selectedSupplierId = opt.VendorId
+
+        Dim filtered As IEnumerable(Of PurchaseOrder) = _allOrders
+        If selectedSupplierId > 0 Then
+            filtered = filtered.Where(Function(po) po.VendorId = selectedSupplierId)
+        End If
+
+        Dim sorted As List(Of PurchaseOrder) = filtered.ToList()
+        sorted.Sort(Function(a As PurchaseOrder, b As PurchaseOrder) As Integer
+                        Return CompareOrders(a, b, _sortColumnName, _sortDirection)
+                    End Function)
+        _displayedOrders = sorted
+        BindGrid()
+        UpdateSortGlyphs()
+    End Sub
+
+    Private Shared Function CompareOrders(a As PurchaseOrder, b As PurchaseOrder, colName As String, dir As SortOrder) As Integer
+        If ReferenceEquals(a, b) Then Return 0
+        If a Is Nothing Then Return -1
+        If b Is Nothing Then Return 1
+
+        Dim ascSign As Integer = If(dir = SortOrder.Descending, -1, 1)
+        Dim cmp As Integer = 0
+
+        Select Case colName
+            Case "colOrderNum"
+                cmp = StringComparer.OrdinalIgnoreCase.Compare(a.OrderNumber, b.OrderNumber) * ascSign
+            Case "colVendor"
+                cmp = StringComparer.OrdinalIgnoreCase.Compare(a.VendorName, b.VendorName) * ascSign
+            Case "colStatus"
+                cmp = StringComparer.OrdinalIgnoreCase.Compare(a.Status.ToString(), b.Status.ToString()) * ascSign
+            Case "colExpected"
+                ' Null ExpectedDeliveryDate always sorts last in both directions.
+                If Not a.ExpectedDeliveryDate.HasValue AndAlso Not b.ExpectedDeliveryDate.HasValue Then
+                    cmp = 0
+                ElseIf Not a.ExpectedDeliveryDate.HasValue Then
+                    Return 1
+                ElseIf Not b.ExpectedDeliveryDate.HasValue Then
+                    Return -1
+                Else
+                    cmp = DateTime.Compare(a.ExpectedDeliveryDate.Value, b.ExpectedDeliveryDate.Value) * ascSign
+                End If
+            Case "colTotal"
+                cmp = Decimal.Compare(a.TotalAmount, b.TotalAmount) * ascSign
+            Case Else
+                cmp = DateTime.Compare(a.OrderDate, b.OrderDate) * ascSign
+        End Select
+
+        If cmp <> 0 Then Return cmp
+        Return StringComparer.OrdinalIgnoreCase.Compare(a.OrderNumber, b.OrderNumber)
+    End Function
+
+    Private Sub UpdateSortGlyphs()
+        For Each col As DataGridViewColumn In dgvOrders.Columns
+            col.HeaderCell.SortGlyphDirection = If(
+                String.Equals(col.Name, _sortColumnName, StringComparison.Ordinal),
+                _sortDirection,
+                SortOrder.None)
+        Next
     End Sub
 
     Private Sub BindGrid()
         dgvOrders.Rows.Clear()
-        If _orders.Count = 0 Then
+        If _displayedOrders.Count = 0 Then
             dgvOrders.Visible = False
             stateOverlay.ShowEmpty(
                 "No purchase orders match these filters",
-                "Clear the status filter or search box to view all purchase orders.",
+                "Clear the status, supplier, or search filter to view all purchase orders.",
                 "Clear Filters",
                 AddressOf ClearFiltersAndReload)
             Return
@@ -174,7 +309,7 @@ Public Class PurchaseOrderListControl
 
         dgvOrders.Visible = True
         stateOverlay.HideOverlay()
-        For Each po As PurchaseOrder In _orders
+        For Each po As PurchaseOrder In _displayedOrders
             Dim rowIdx As Integer = dgvOrders.Rows.Add(
                 po.OrderNumber,
                 po.VendorName,
@@ -196,10 +331,10 @@ Public Class PurchaseOrderListControl
     End Sub
 
     Private Function GetSelectedOrder() As PurchaseOrder
-        If dgvOrders.CurrentRow Is Nothing OrElse dgvOrders.CurrentRow.Index < 0 OrElse dgvOrders.CurrentRow.Index >= _orders.Count Then
+        If dgvOrders.CurrentRow Is Nothing OrElse dgvOrders.CurrentRow.Index < 0 OrElse dgvOrders.CurrentRow.Index >= _displayedOrders.Count Then
             Return Nothing
         End If
-        Return _orders(dgvOrders.CurrentRow.Index)
+        Return _displayedOrders(dgvOrders.CurrentRow.Index)
     End Function
 
     Private Async Sub btnNew_Click(sender As Object, e As EventArgs) Handles btnNew.Click
@@ -261,9 +396,9 @@ Public Class PurchaseOrderListControl
     Private Sub btnExportTools_Click(sender As Object, e As EventArgs) Handles btnExportTools.Click
         Dim hasSelected As Boolean = GetSelectedOrder() IsNot Nothing
         ProcurementShellHelper.ShowToolsMenu(btnExportTools, {
-            ("Purchase Order PDF...", hasSelected, Sub()
-                                                       Dim t = ExportSelectedPoPdfAsync()
-                                                   End Sub)
+            ("Print Selected PO...", hasSelected, Sub()
+                                                      Dim t = ExportSelectedPoPdfAsync()
+                                                  End Sub)
         })
     End Sub
 
@@ -303,13 +438,81 @@ Public Class PurchaseOrderListControl
         End If
     End Function
 
-    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
-        Await RefreshDataAsync()
-    End Sub
-
     Private Async Sub cboStatus_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboStatus.SelectedIndexChanged
         If _poService IsNot Nothing Then
             Await RefreshDataAsync()
         End If
     End Sub
+
+    Private Sub cboSupplier_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboSupplier.SelectedIndexChanged
+        If _suppressSupplierChanged Then Return
+        ApplySupplierFilterAndSort()
+    End Sub
+
+    Private Sub dgvOrders_ColumnHeaderMouseClick(sender As Object, e As DataGridViewCellMouseEventArgs) Handles dgvOrders.ColumnHeaderMouseClick
+        If e.ColumnIndex < 0 OrElse e.ColumnIndex >= dgvOrders.Columns.Count Then Return
+        Dim clickedCol As String = dgvOrders.Columns(e.ColumnIndex).Name
+        If String.Equals(_sortColumnName, clickedCol, StringComparison.Ordinal) Then
+            _sortDirection = If(_sortDirection = SortOrder.Ascending, SortOrder.Descending, SortOrder.Ascending)
+        Else
+            _sortColumnName = clickedCol
+            _sortDirection = If(String.Equals(clickedCol, "colOrderDate", StringComparison.Ordinal), SortOrder.Descending, SortOrder.Ascending)
+        End If
+        ApplySupplierFilterAndSort()
+    End Sub
+
+    Private Sub InitializeSearchTimer()
+        _searchDebounceTimer = New System.Windows.Forms.Timer() With {.Interval = 250}
+        AddHandler _searchDebounceTimer.Tick, AddressOf OnSearchDebounceTick
+    End Sub
+
+    Private Sub DisposeSearchTimer()
+        If _searchDebounceTimer IsNot Nothing Then
+            RemoveHandler _searchDebounceTimer.Tick, AddressOf OnSearchDebounceTick
+            _searchDebounceTimer.Stop()
+            _searchDebounceTimer.Dispose()
+            _searchDebounceTimer = Nothing
+        End If
+    End Sub
+
+    Protected Overrides Sub OnHandleDestroyed(e As EventArgs)
+        DisposeSearchTimer()
+        MyBase.OnHandleDestroyed(e)
+    End Sub
+
+    Private Sub txtSearch_TextChanged(sender As Object, e As EventArgs) Handles txtSearch.TextChanged
+        If _suppressSearchTextChanged OrElse _poService Is Nothing OrElse _searchDebounceTimer Is Nothing OrElse IsDisposed Then Return
+        _searchDebounceTimer.Stop()
+        _searchDebounceTimer.Start()
+    End Sub
+
+    Private Async Sub txtSearch_KeyDown(sender As Object, e As KeyEventArgs) Handles txtSearch.KeyDown
+        If e.KeyCode = Keys.Enter Then
+            e.SuppressKeyPress = True
+            If _searchDebounceTimer IsNot Nothing Then _searchDebounceTimer.Stop()
+            If _poService IsNot Nothing Then
+                Await RefreshDataAsync()
+            End If
+        End If
+    End Sub
+
+    Private Async Sub OnSearchDebounceTick(sender As Object, e As EventArgs)
+        If _searchDebounceTimer IsNot Nothing Then _searchDebounceTimer.Stop()
+        If IsDisposed OrElse Not IsHandleCreated OrElse _poService Is Nothing Then Return
+        Await RefreshDataAsync()
+    End Sub
+
+    Private NotInheritable Class SupplierFilterOption
+        Public ReadOnly VendorId As Integer
+        Public ReadOnly DisplayName As String
+
+        Public Sub New(vendorId As Integer, displayName As String)
+            Me.VendorId = vendorId
+            Me.DisplayName = displayName
+        End Sub
+
+        Public Overrides Function ToString() As String
+            Return DisplayName
+        End Function
+    End Class
 End Class

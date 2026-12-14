@@ -22,12 +22,13 @@ Public Class VatReturnControl
     Private _currentReturn As VatReturn
     Private _history As IReadOnlyList(Of VatReturnVersionOption) = Array.Empty(Of VatReturnVersionOption)()
     Private _isBindingHistory As Boolean
+    Private _isBindingYears As Boolean
 
     Public Sub New(vatService As VatReportingService)
         InitializeComponent()
         _vatService = vatService
         Dim todayManila As Date = ManilaBusinessClock.TodayManila()
-        numYear.Value = todayManila.Year
+        BindYearOptions(New Integer() {todayManila.Year}, todayManila.Year)
         cmbForm.Items.AddRange(New Object() {"Form 2550M (Monthly VAT)", "Form 2550Q (Quarterly VAT)", "Form 2551Q (Quarterly 3%)"})
         cmbForm.SelectedIndex = 0
         PopulatePeriodCombo()
@@ -126,7 +127,11 @@ Public Class VatReturnControl
         Dim token As CancellationToken = _loadCts.Token
 
         Try
-            Dim yr As Integer = CInt(numYear.Value)
+            Dim availableYears As IReadOnlyList(Of Integer) = Await _vatService.GetAvailableFiscalYearsAsync(token)
+            If IsDisposed OrElse token.IsCancellationRequested Then Return
+            BindYearOptions(availableYears, GetSelectedYear())
+
+            Dim yr As Integer = GetSelectedYear()
             Dim pd As Integer = GetSelectedPeriod()
             Dim formType As BirFormType = GetSelectedFormType()
 
@@ -348,7 +353,33 @@ Public Class VatReturnControl
         End If
     End Sub
 
-    Private Async Sub numYear_ValueChanged(sender As Object, e As EventArgs) Handles numYear.ValueChanged
+    Private Function GetSelectedYear() As Integer
+        If cboYear.SelectedItem IsNot Nothing Then
+            Dim parsed As Integer
+            If Integer.TryParse(cboYear.SelectedItem.ToString(), parsed) Then
+                Return parsed
+            End If
+        End If
+        Return ManilaBusinessClock.TodayManila().Year
+    End Function
+
+    Private Sub BindYearOptions(years As IReadOnlyList(Of Integer), preferredYear As Integer)
+        Dim list As List(Of Integer) = If(years IsNot Nothing AndAlso years.Count > 0, years.Distinct().OrderByDescending(Function(y) y).ToList(), New List(Of Integer) From {ManilaBusinessClock.TodayManila().Year})
+        _isBindingYears = True
+        Try
+            cboYear.Items.Clear()
+            For Each y As Integer In list
+                cboYear.Items.Add(y)
+            Next
+            Dim idx As Integer = list.IndexOf(preferredYear)
+            cboYear.SelectedIndex = If(idx >= 0, idx, 0)
+        Finally
+            _isBindingYears = False
+        End Try
+    End Sub
+
+    Private Async Sub cboYear_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboYear.SelectedIndexChanged
+        If _isBindingYears Then Return
         If IsHandleCreated AndAlso _vatService IsNot Nothing Then
             Await ReloadAsync(CancellationToken.None)
         End If
@@ -371,7 +402,7 @@ Public Class VatReturnControl
         If _vatService Is Nothing Then Return
         Try
             Dim preview = Await _vatService.PreviewReturnAsync(New GenerateVatReturnRequest() With {
-                .Year = CInt(numYear.Value),
+                .Year = GetSelectedYear(),
                 .Period = GetSelectedPeriod(),
                 .FormType = GetSelectedFormType()
             }, includeLines:=True)
@@ -387,7 +418,7 @@ Public Class VatReturnControl
         Dim shouldReload As Boolean = False
         Try
             Await _vatService.GenerateReturnAsync(New GenerateVatReturnRequest() With {
-                .Year = CInt(numYear.Value),
+                .Year = GetSelectedYear(),
                 .Period = GetSelectedPeriod(),
                 .FormType = GetSelectedFormType()
             })

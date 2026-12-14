@@ -9,6 +9,7 @@ Imports MySqlConnector
 Imports VISTA.Accounting.Domain
 Imports VISTA.Shared.Data
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 
 Namespace Repositories
     Public NotInheritable Class VatReportingStore
@@ -109,6 +110,7 @@ Namespace Repositories
 
                     Return New TaxPreviewScalarResult() With {
                         .IsVatRegistered = True,
+                        .ActiveTaxRate = cfg.VatRate,
                         .FormLabel = "2550M",
                         .TaxPayable = Math.Round(outputVat - inputVat, 2, MidpointRounding.ToEven)
                     }
@@ -127,6 +129,7 @@ Namespace Repositories
 
                     Return New TaxPreviewScalarResult() With {
                         .IsVatRegistered = False,
+                        .ActiveTaxRate = cfg.NonVatPercentageTaxRate,
                         .FormLabel = "2551Q",
                         .TaxPayable = Math.Round(exemptSales * cfg.NonVatPercentageTaxRate, 2, MidpointRounding.ToEven)
                     }
@@ -1051,6 +1054,56 @@ Namespace Repositories
                 .ModifiedAt = reader.GetNullableUtcDateTime("ModifiedAt"),
                 .RowVersion = reader.GetUInt64Safe("RowVersion")
             }
+        End Function
+
+        Public Async Function UpdateVatConfigurationAsync(
+            tx As IAccountingTransaction,
+            isVatRegistered As Boolean,
+            vatRate As Decimal,
+            nonVatPercentageTaxRate As Decimal,
+            effectiveFromUtc As DateTime,
+            businessTin As String,
+            businessName As String,
+            businessAddress As String,
+            modifiedBy As String,
+            modifiedAtUtc As DateTime,
+            expectedRowVersion As ULong,
+            Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVatReportingStore.UpdateVatConfigurationAsync
+
+            Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
+            If mysqlTx Is Nothing Then Throw New ArgumentNullException(NameOf(tx))
+
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                cmd.CommandText =
+                    "UPDATE Pos_VatConfiguration " &
+                    "SET IsVatRegistered = @isVat, VatRate = @vatRate, NonVatPercentageTaxRate = @pctRate, " &
+                    "EffectiveFrom = @effFrom, BusinessTIN = @tin, BusinessName = @bName, BusinessAddress = @bAddr, " &
+                    "ModifiedBy = @modBy, ModifiedAt = @modAt, RowVersion = RowVersion + 1 " &
+                    "WHERE Id = 1 AND RowVersion = @expectedRv;"
+                cmd.Parameters.AddWithValue("@isVat", If(isVatRegistered, 1, 0))
+                cmd.Parameters.AddWithValue("@vatRate", vatRate)
+                cmd.Parameters.AddWithValue("@pctRate", nonVatPercentageTaxRate)
+                AddUtcDateTimeParam(cmd, "@effFrom", effectiveFromUtc)
+                cmd.Parameters.AddWithValue("@tin", If(String.IsNullOrWhiteSpace(businessTin), DBNull.Value, CObj(businessTin.Trim())))
+                cmd.Parameters.AddWithValue("@bName", businessName.Trim())
+                cmd.Parameters.AddWithValue("@bAddr", businessAddress.Trim())
+                cmd.Parameters.AddWithValue("@modBy", modifiedBy)
+                AddUtcDateTimeParam(cmd, "@modAt", modifiedAtUtc)
+                cmd.Parameters.AddWithValue("@expectedRv", expectedRowVersion)
+
+                Return Await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(False)
+            End Using
+        End Function
+
+        Public Async Function InsertActivityLogAsync(
+            tx As IAccountingTransaction,
+            entry As ActivityLogEntry,
+            Optional ct As CancellationToken = Nothing) As Task Implements IVatReportingStore.InsertActivityLogAsync
+
+            Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
+            If mysqlTx Is Nothing Then Throw New ArgumentNullException(NameOf(tx))
+            Await ActivityLogWriter.InsertInTransactionAsync(mysqlTx.Connection, mysqlTx.Transaction, entry, ct).ConfigureAwait(False)
         End Function
     End Class
 End Namespace

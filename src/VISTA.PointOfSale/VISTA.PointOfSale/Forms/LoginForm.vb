@@ -114,7 +114,7 @@ Public Class LoginForm
                     Return
                 End If
 
-                Dim rotResult As AuthResult = Await _authService.ChangePasswordAsync(_pendingRotationUsername, _pendingCurrentPassword, txtNewPassword.Text)
+                Dim rotResult As AuthResult = Await _authService.ChangePasswordAsync(_pendingRotationUsername, _pendingCurrentPassword, txtNewPassword.Text, sourceApp:="VISTA.PointOfSale")
                 If Not rotResult.Succeeded Then
                     ShowError(rotResult.ErrorMessage)
                     Return
@@ -130,7 +130,7 @@ Public Class LoginForm
                 Return
             End If
 
-            Dim result As AuthResult = Await _authService.AuthenticateAsync(txtUsername.Text, txtPassword.Text, _allowedRoles)
+            Dim result As AuthResult = Await _authService.AuthenticateAsync(txtUsername.Text, txtPassword.Text, _allowedRoles, sourceApp:="VISTA.PointOfSale")
             If Not result.Succeeded Then
                 ShowError(result.ErrorMessage)
                 Return

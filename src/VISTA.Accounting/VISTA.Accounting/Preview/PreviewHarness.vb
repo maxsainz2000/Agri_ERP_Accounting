@@ -176,7 +176,7 @@ Namespace Preview
             End Function
 
             Public Function GetLiveTaxPreviewScalarAsync(monthStartUtc As DateTime, monthEndUtcExclusive As DateTime, quarterStartUtc As DateTime, quarterEndUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of TaxPreviewScalarResult) Implements IVatReportingStore.GetLiveTaxPreviewScalarAsync
-                Return Task.FromResult(New TaxPreviewScalarResult() With {.IsVatRegistered = True, .FormLabel = "2550M", .TaxPayable = 4210D})
+                Return Task.FromResult(New TaxPreviewScalarResult() With {.IsVatRegistered = True, .ActiveTaxRate = 0.12D, .FormLabel = "2550M", .TaxPayable = 4210D})
             End Function
 
             Public Function GetHistoricalVatRegistrationSnapshotAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Boolean?) Implements IVatReportingStore.GetHistoricalVatRegistrationSnapshotAsync
@@ -272,6 +272,14 @@ Namespace Preview
                 }
                 Return Task.FromResult(list)
             End Function
+
+            Public Function UpdateVatConfigurationAsync(tx As IAccountingTransaction, isVatRegistered As Boolean, vatRate As Decimal, nonVatPercentageTaxRate As Decimal, effectiveFromUtc As DateTime, businessTin As String, businessName As String, businessAddress As String, modifiedBy As String, modifiedAtUtc As DateTime, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVatReportingStore.UpdateVatConfigurationAsync
+                Return Task.FromResult(1)
+            End Function
+
+            Public Function InsertActivityLogAsync(tx As IAccountingTransaction, entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IVatReportingStore.InsertActivityLogAsync
+                Return Task.CompletedTask
+            End Function
         End Class
 
         Private NotInheritable Class PreviewTamperAuditStore
@@ -318,19 +326,19 @@ Namespace Preview
                 Return Task.FromResult(list)
             End Function
 
-            Public Function CreateUserAsync(request As SaveUserAccountRequest, passwordHash As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.CreateUserAsync
+            Public Function CreateUserAsync(request As SaveUserAccountRequest, passwordHash As String, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.CreateUserAsync
                 Return Task.FromResult(8)
             End Function
 
-            Public Function UpdateUserAsync(request As SaveUserAccountRequest, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UpdateUserAsync
+            Public Function UpdateUserAsync(request As SaveUserAccountRequest, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UpdateUserAsync
                 Return Task.FromResult(1)
             End Function
 
-            Public Function ResetUserPasswordAsync(userId As Integer, expectedRowVersion As ULong, newPasswordHash As String, forcePasswordChange As Boolean, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.ResetUserPasswordAsync
+            Public Function ResetUserPasswordAsync(userId As Integer, expectedRowVersion As ULong, newPasswordHash As String, forcePasswordChange As Boolean, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.ResetUserPasswordAsync
                 Return Task.FromResult(1)
             End Function
 
-            Public Function UnlockUserAsync(userId As Integer, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UnlockUserAsync
+            Public Function UnlockUserAsync(userId As Integer, expectedRowVersion As ULong, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UnlockUserAsync
                 Return Task.FromResult(1)
             End Function
 
@@ -342,7 +350,7 @@ Namespace Preview
                 Return Task.FromResult(list)
             End Function
 
-            Public Function UpsertRolePermissionsAsync(role As UserRole, grants As IReadOnlyDictionary(Of Integer, Boolean), modifiedBy As String, Optional ct As CancellationToken = Nothing) As Task Implements IUserAdministrationStore.UpsertRolePermissionsAsync
+            Public Function UpsertRolePermissionsAsync(role As UserRole, grants As IReadOnlyDictionary(Of Integer, Boolean), modifiedBy As String, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task Implements IUserAdministrationStore.UpsertRolePermissionsAsync
                 Return Task.CompletedTask
             End Function
         End Class
@@ -457,6 +465,43 @@ Namespace Preview
                 Dim list As IReadOnlyList(Of RawApAgingCandidate) = Array.Empty(Of RawApAgingCandidate)()
                 Return Task.FromResult(list)
             End Function
+
+            Public Function GetAvailableFiscalYearsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of Integer)) Implements IGeneralLedgerStore.GetAvailableFiscalYearsAsync
+                Dim years As IReadOnlyList(Of Integer) = New Integer() {2026, 2025}
+                Return Task.FromResult(years)
+            End Function
+        End Class
+
+        Private NotInheritable Class PreviewActivityLogStore
+            Implements IActivityLogStore
+
+            Public Function GetLogsAsync(filter As ActivityLogFilter, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ActivityLogRecord)) Implements IActivityLogStore.GetLogsAsync
+                Dim nowUtc As DateTime = ManilaBusinessClock.UtcNow()
+                Dim list As IReadOnlyList(Of ActivityLogRecord) = New ActivityLogRecord() {
+                    New ActivityLogRecord() With {.Id = 1, .OccurredAtUtc = nowUtc.AddMinutes(-2), .SourceApp = "VISTA.Accounting", .Username = "accountant", .ActionType = ActivityActionTypes.VAT_CONFIG_UPDATED, .EntityType = "Pos_VatConfiguration", .EntityId = "1", .Summary = "Updated store tax settings: Mode=VAT, VatRate=0.12.", .IsSuccess = True},
+                    New ActivityLogRecord() With {.Id = 2, .OccurredAtUtc = nowUtc.AddMinutes(-15), .SourceApp = "VISTA.PointOfSale", .Username = "cashier", .ActionType = ActivityActionTypes.POS_CHECKOUT, .EntityType = "Pos_SalesTransactions", .EntityId = "412", .Summary = "POS checkout OR-2026-00412 (Bulk / Wholesale).", .IsSuccess = True},
+                    New ActivityLogRecord() With {.Id = 3, .OccurredAtUtc = nowUtc.AddMinutes(-30), .SourceApp = "VISTA.Procurement", .Username = "p_clerk", .ActionType = ActivityActionTypes.PO_SUBMITTED, .EntityType = "Pur_PurchaseOrders", .EntityId = "88", .Summary = "Submitted PO-2026-0088.", .IsSuccess = True}
+                }
+                Return Task.FromResult(list)
+            End Function
+
+            Public Function InsertActivityLogAutocommitAsync(entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IActivityLogStore.InsertActivityLogAutocommitAsync
+                Return Task.CompletedTask
+            End Function
+        End Class
+
+        Private NotInheritable Class PreviewDatabaseBackupExecutor
+            Implements IDatabaseBackupExecutor
+
+            Public Function ExecuteBackupAsync(outputPath As String, Optional allowExternalDumpTool As Boolean = True, Optional ct As CancellationToken = Nothing) As Task(Of DatabaseBackupResult) Implements IDatabaseBackupExecutor.ExecuteBackupAsync
+                Return Task.FromResult(New DatabaseBackupResult() With {
+                    .OutputPath = outputPath,
+                    .FileSizeBytes = 146227L,
+                    .EngineUsed = "MySqlConnector",
+                    .TableCount = 48,
+                    .CompletedAtUtc = ManilaBusinessClock.UtcNow()
+                })
+            End Function
         End Class
 
         Private Function CreatePreviewServices() As AccountingServices
@@ -466,6 +511,8 @@ Namespace Preview
             Dim auditStore As New PreviewTamperAuditStore()
             Dim userStore As New PreviewUserAdministrationStore()
             Dim glStore As New PreviewGeneralLedgerStore()
+            Dim activityStore As New PreviewActivityLogStore()
+            Dim backupExecutor As New PreviewDatabaseBackupExecutor()
 
             Return New AccountingServices(
                 New FinancialDashboardService(ledgerStore, vatStore, glStore),
@@ -474,7 +521,11 @@ Namespace Preview
                 New ReceiptChainAuditService(auditStore),
                 New UserAdministrationService(userStore),
                 New GeneralLedgerService(txRunner, glStore),
-                New FinancialStatementsService(glStore))
+                New FinancialStatementsService(glStore),
+                Nothing,
+                New AccountingVatSettingsService(txRunner, ledgerStore, vatStore),
+                New ActivityLogQueryService(activityStore),
+                New DatabaseBackupService(backupExecutor, activityStore))
         End Function
 
         Private Sub AwaitPreviewInitialLoad(form As Form)
@@ -541,12 +592,21 @@ Namespace Preview
                 Case "VatReliefControl"
                     SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
                     Return New AccountingMainForm("accountant (Preview)", UserRole.Accountant, Nothing, Nothing, Nothing, previewServices, "BIR Tax & RELIEF")
+                Case "TaxSettingsControl"
+                    SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
+                    Return New AccountingMainForm("accountant (Preview)", UserRole.Accountant, Nothing, Nothing, Nothing, previewServices, "Tax Settings")
                 Case "AuditAndAdminCompositeControl", "TamperAuditControl"
                     SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
                     Return New AccountingMainForm("accountant (Preview)", UserRole.Accountant, Nothing, Nothing, Nothing, previewServices, "Audit & Admin")
+                Case "ActivityLogsControl"
+                    SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
+                    Return New AccountingMainForm("accountant (Preview)", UserRole.Accountant, Nothing, Nothing, Nothing, previewServices, "Activity Logs")
                 Case "UserPermissionManagementControl"
                     SessionContext.InitializeSession(3, "superadmin", UserRole.SuperAdmin, PermissionCodes.AllCodes)
                     Return New AccountingSuperAdminShellForm("superadmin (Preview)", UserRole.SuperAdmin, Nothing, Nothing, Nothing, previewServices, "Audit & Admin")
+                Case "DatabaseBackupControl"
+                    SessionContext.InitializeSession(3, "superadmin", UserRole.SuperAdmin, PermissionCodes.AllCodes)
+                    Return New AccountingSuperAdminShellForm("superadmin (Preview)", UserRole.SuperAdmin, Nothing, Nothing, Nothing, previewServices, "Database Backup")
                 Case "AdjustingEntryDialog"
                     SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
                     Dim accts = previewServices.GeneralLedger.GetChartOfAccountsAsync(True).GetAwaiter().GetResult()

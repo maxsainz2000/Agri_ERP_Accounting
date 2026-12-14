@@ -5,6 +5,9 @@ Partial Class VendorDirectoryControl
     <System.Diagnostics.DebuggerNonUserCode()>
     Protected Overrides Sub Dispose(ByVal disposing As Boolean)
         Try
+            If disposing Then
+                DisposeSearchTimer()
+            End If
             If disposing AndAlso components IsNot Nothing Then
                 components.Dispose()
             End If
@@ -23,7 +26,6 @@ Partial Class VendorDirectoryControl
     Friend WithEvents btnEdit As System.Windows.Forms.Button
     Friend WithEvents btnDelete As System.Windows.Forms.Button
     Friend WithEvents btnRestore As System.Windows.Forms.Button
-    Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents dgvVendors As System.Windows.Forms.DataGridView
     Friend WithEvents stateOverlay As Global.VISTA.Shared.UI.VistaStateOverlay
@@ -39,7 +41,6 @@ Partial Class VendorDirectoryControl
         Me.btnEdit = New System.Windows.Forms.Button()
         Me.btnDelete = New System.Windows.Forms.Button()
         Me.btnRestore = New System.Windows.Forms.Button()
-        Me.btnRefresh = New System.Windows.Forms.Button()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.dgvVendors = New System.Windows.Forms.DataGridView()
         Me.stateOverlay = New Global.VISTA.Shared.UI.VistaStateOverlay()
@@ -76,7 +77,7 @@ Partial Class VendorDirectoryControl
 
         Me.txtSearch.Margin = New System.Windows.Forms.Padding(0, 3, 8, 3)
         Me.txtSearch.Name = "txtSearch"
-        Me.txtSearch.PlaceholderText = "Search vendor name, phone, email..."
+        Me.txtSearch.PlaceholderText = "Search supplier name, phone, email..."
         Me.txtSearch.Width = 220
 
         Me.chkShowArchived.AutoSize = True
@@ -88,7 +89,7 @@ Partial Class VendorDirectoryControl
         Me.btnAdd.AutoSize = True
         Me.btnAdd.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
         Me.btnAdd.Name = "btnAdd"
-        Me.btnAdd.Text = "Add Vendor"
+        Me.btnAdd.Text = "Add Supplier"
 
         Me.btnEdit.AutoSize = True
         Me.btnEdit.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
@@ -101,17 +102,12 @@ Partial Class VendorDirectoryControl
         Me.btnDelete.Text = "Archive"
 
         Me.btnRestore.AutoSize = True
-        Me.btnRestore.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnRestore.Margin = New System.Windows.Forms.Padding(0)
         Me.btnRestore.Name = "btnRestore"
         Me.btnRestore.Text = "Restore"
 
-        Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0)
-        Me.btnRefresh.Name = "btnRefresh"
-        Me.btnRefresh.Text = "Refresh"
-
         Me.flpToolbar.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.txtSearch, Me.chkShowArchived, Me.btnAdd, Me.btnEdit, Me.btnDelete, Me.btnRestore, Me.btnRefresh
+            Me.txtSearch, Me.chkShowArchived, Me.btnAdd, Me.btnEdit, Me.btnDelete, Me.btnRestore
         })
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill

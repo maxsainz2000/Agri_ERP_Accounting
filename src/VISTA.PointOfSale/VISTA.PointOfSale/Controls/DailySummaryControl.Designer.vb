@@ -27,6 +27,11 @@ Partial Class DailySummaryControl
     Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents lblPeriodLabel As System.Windows.Forms.Label
     Friend WithEvents tblKpis As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents tabSummary As System.Windows.Forms.TabControl
+    Friend WithEvents tpBreakdown As System.Windows.Forms.TabPage
+    Friend WithEvents tpReferences As System.Windows.Forms.TabPage
+    Friend WithEvents pnlReferencesCard As Global.VISTA.Shared.UI.VistaCardPanel
+    Friend WithEvents dgvReferences As System.Windows.Forms.DataGridView
     Friend WithEvents tblGrids As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents pnlLeftCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents tlpLeft As System.Windows.Forms.TableLayoutPanel
@@ -49,6 +54,11 @@ Partial Class DailySummaryControl
         Me.btnRefresh = New System.Windows.Forms.Button()
         Me.lblPeriodLabel = New System.Windows.Forms.Label()
         Me.tblKpis = New System.Windows.Forms.TableLayoutPanel()
+        Me.tabSummary = New System.Windows.Forms.TabControl()
+        Me.tpBreakdown = New System.Windows.Forms.TabPage()
+        Me.tpReferences = New System.Windows.Forms.TabPage()
+        Me.pnlReferencesCard = New Global.VISTA.Shared.UI.VistaCardPanel()
+        Me.dgvReferences = New System.Windows.Forms.DataGridView()
         Me.tblGrids = New System.Windows.Forms.TableLayoutPanel()
         Me.pnlLeftCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.tlpLeft = New System.Windows.Forms.TableLayoutPanel()
@@ -64,6 +74,11 @@ Partial Class DailySummaryControl
         Me.flpToolbar.SuspendLayout()
         CType(Me.nudYear, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.nudMonth, System.ComponentModel.ISupportInitialize).BeginInit()
+        Me.tabSummary.SuspendLayout()
+        Me.tpBreakdown.SuspendLayout()
+        Me.tpReferences.SuspendLayout()
+        Me.pnlReferencesCard.SuspendLayout()
+        CType(Me.dgvReferences, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tblGrids.SuspendLayout()
         Me.pnlLeftCard.SuspendLayout()
         Me.tlpLeft.SuspendLayout()
@@ -83,7 +98,7 @@ Partial Class DailySummaryControl
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.tlpRoot.Controls.Add(Me.pnlToolbar, 0, 0)
         Me.tlpRoot.Controls.Add(Me.tblKpis, 0, 1)
-        Me.tlpRoot.Controls.Add(Me.tblGrids, 0, 2)
+        Me.tlpRoot.Controls.Add(Me.tabSummary, 0, 2)
 
         Me.pnlToolbar.Dock = System.Windows.Forms.DockStyle.Top
         Me.pnlToolbar.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
@@ -148,6 +163,33 @@ Partial Class DailySummaryControl
         Me.tblKpis.Name = "tblKpis"
         Me.tblKpis.RowCount = 1
         Me.tblKpis.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+
+        Me.tabSummary.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.tabSummary.Margin = New System.Windows.Forms.Padding(0)
+        Me.tabSummary.Name = "tabSummary"
+        Me.tabSummary.Padding = New System.Drawing.Point(16, 4)
+        Me.tabSummary.SelectedIndex = 0
+        Me.tabSummary.Controls.Add(Me.tpBreakdown)
+        Me.tabSummary.Controls.Add(Me.tpReferences)
+
+        Me.tpBreakdown.Controls.Add(Me.tblGrids)
+        Me.tpBreakdown.Name = "tpBreakdown"
+        Me.tpBreakdown.Padding = New System.Windows.Forms.Padding(6)
+        Me.tpBreakdown.Text = "Breakdown & Top Products"
+
+        Me.tpReferences.Controls.Add(Me.pnlReferencesCard)
+        Me.tpReferences.Name = "tpReferences"
+        Me.tpReferences.Padding = New System.Windows.Forms.Padding(6)
+        Me.tpReferences.Text = "Period Reference Numbers"
+
+        Me.pnlReferencesCard.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.pnlReferencesCard.Margin = New System.Windows.Forms.Padding(0)
+        Me.pnlReferencesCard.Name = "pnlReferencesCard"
+        Me.pnlReferencesCard.Controls.Add(Me.dgvReferences)
+
+        Me.dgvReferences.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.dgvReferences.Margin = New System.Windows.Forms.Padding(0)
+        Me.dgvReferences.Name = "dgvReferences"
 
         Me.tblGrids.ColumnCount = 3
         Me.tblGrids.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50.0!))
@@ -221,6 +263,11 @@ Partial Class DailySummaryControl
         Me.flpToolbar.PerformLayout()
         CType(Me.nudYear, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.nudMonth, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.tabSummary.ResumeLayout(False)
+        Me.tpBreakdown.ResumeLayout(False)
+        Me.tpReferences.ResumeLayout(False)
+        Me.pnlReferencesCard.ResumeLayout(False)
+        CType(Me.dgvReferences, System.ComponentModel.ISupportInitialize).EndInit()
         Me.tblGrids.ResumeLayout(False)
         Me.pnlLeftCard.ResumeLayout(False)
         Me.tlpLeft.ResumeLayout(False)

@@ -123,7 +123,7 @@ Partial Class VendorEditorDialog
         Me.lblName.AutoSize = True
         Me.lblName.Margin = New System.Windows.Forms.Padding(0, 4, 12, 8)
         Me.lblName.Name = "lblName"
-        Me.lblName.Text = "Vendor Name *"
+        Me.lblName.Text = "Supplier Name *"
 
         Me.txtName.Dock = System.Windows.Forms.DockStyle.Top
         Me.txtName.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)

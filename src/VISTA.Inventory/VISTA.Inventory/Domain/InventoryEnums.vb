@@ -37,6 +37,7 @@ Namespace Domain
         VelocityModerate = 5
         VelocitySlow = 6
         VelocityDead = 7
+        Critical = 8
     End Enum
 
     Public NotInheritable Class ShrinkageReasons

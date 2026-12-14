@@ -82,7 +82,8 @@ Namespace Global.VISTA.Shared.Security
             username As String,
             password As String,
             Optional allowedRoles As IReadOnlyCollection(Of UserRole) = Nothing,
-            Optional cancellationToken As CancellationToken = Nothing) As Task(Of AuthResult)
+            Optional cancellationToken As CancellationToken = Nothing,
+            Optional sourceApp As String = "VISTA") As Task(Of AuthResult)
 
             If String.IsNullOrWhiteSpace(username) OrElse String.IsNullOrEmpty(password) Then
                 Return AuthResult.Failure("Username and password are required.")
@@ -124,15 +125,52 @@ Namespace Global.VISTA.Shared.Security
                 End Using
 
                 If Not found Then
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .Username = trimmedUsername,
+                            .ActionType = ActivityActionTypes.LOGIN_FAILED,
+                            .Summary = "Sign-in failed: unknown username.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return AuthResult.Failure("Invalid username or password.")
                 End If
 
                 If Not isActive Then
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.LOGIN_FAILED,
+                            .Summary = "Sign-in failed: account deactivated.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return AuthResult.Failure("This user account is deactivated. Contact your SuperAdmin.")
                 End If
 
                 If lockedUntil.HasValue AndAlso lockedUntil.Value > utcNow Then
                     Dim minutesLeft As Integer = Math.Max(1, CInt(Math.Ceiling((lockedUntil.Value - utcNow).TotalMinutes)))
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.LOGIN_LOCKED,
+                            .Summary = $"Sign-in blocked: account locked ({minutesLeft} minute(s) remaining).",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return AuthResult.Failure($"Account is locked. Try again in {minutesLeft} minute(s).", True)
                 End If
 
@@ -142,9 +180,35 @@ Namespace Global.VISTA.Shared.Security
                     Await RecordFailedLoginAsync(connection, userId, newLockUntil, utcNow, cancellationToken).ConfigureAwait(False)
 
                     If newLockUntil.HasValue Then
+                        Await ActivityLogWriter.WriteAutocommitAsync(
+                            connection,
+                            New ActivityLogEntry() With {
+                                .SourceApp = sourceApp,
+                                .UserId = userId,
+                                .Username = dbUsername,
+                                .UserRole = roleValue,
+                                .ActionType = ActivityActionTypes.LOGIN_LOCKED,
+                                .Summary = $"Account locked for {LockoutMinutes} minutes after {nextFailed} failed attempts.",
+                                .OccurredAtUtc = utcNow,
+                                .IsSuccess = False
+                            },
+                            cancellationToken).ConfigureAwait(False)
                         Return AuthResult.Failure($"Too many failed attempts. Account locked for {LockoutMinutes} minutes.", True)
                     End If
 
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.LOGIN_FAILED,
+                            .Summary = $"Sign-in failed: incorrect password (attempt {nextFailed}/{MaxFailedAttempts}).",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return AuthResult.Failure("Invalid username or password.")
                 End If
 
@@ -154,12 +218,38 @@ Namespace Global.VISTA.Shared.Security
 
                 If Not System.Enum.IsDefined(GetType(UserRole), roleValue) Then
                     SessionContext.ClearSession()
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.LOGIN_DENIED_ROLE,
+                            .Summary = $"Sign-in denied: unrecognized role {roleValue}.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return AuthResult.Failure("User account has an unrecognized role.")
                 End If
 
                 Dim role As UserRole = CType(roleValue, UserRole)
                 If allowedRoles IsNot Nothing AndAlso allowedRoles.Count > 0 AndAlso Not allowedRoles.Contains(role) Then
                     SessionContext.ClearSession()
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.LOGIN_DENIED_ROLE,
+                            .Summary = $"Sign-in denied: role '{role}' is not permitted for {sourceApp}.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return AuthResult.Failure($"Role '{role}' is not permitted to sign into this application.")
                 End If
 
@@ -167,6 +257,19 @@ Namespace Global.VISTA.Shared.Security
                 SessionContext.InitializeSession(userId, dbUsername, role, permissions)
 
                 Dim requiresRotation As Boolean = Not lastPasswordChangeAt.HasValue
+                Await ActivityLogWriter.WriteAutocommitAsync(
+                    connection,
+                    New ActivityLogEntry() With {
+                        .SourceApp = sourceApp,
+                        .UserId = userId,
+                        .Username = dbUsername,
+                        .UserRole = roleValue,
+                        .ActionType = ActivityActionTypes.LOGIN_SUCCESS,
+                        .Summary = If(requiresRotation, "Authenticated; password rotation required", "Authenticated successfully."),
+                        .OccurredAtUtc = utcNow,
+                        .IsSuccess = True
+                    },
+                    cancellationToken).ConfigureAwait(False)
                 Return New AuthResult(True, requiresRotation, userId, dbUsername, role, permissions, False, String.Empty)
             End Using
         End Function
@@ -175,7 +278,8 @@ Namespace Global.VISTA.Shared.Security
             username As String,
             currentPassword As String,
             newPassword As String,
-            Optional cancellationToken As CancellationToken = Nothing) As Task(Of AuthResult)
+            Optional cancellationToken As CancellationToken = Nothing,
+            Optional sourceApp As String = "VISTA") As Task(Of AuthResult)
 
             If String.IsNullOrWhiteSpace(username) Then
                 Return AuthResult.Failure("Username is required.")
@@ -247,6 +351,21 @@ Namespace Global.VISTA.Shared.Security
                 Dim role As UserRole = CType(roleValue, UserRole)
                 Dim permissions As List(Of String) = Await LoadRolePermissionsAsync(connection, roleValue, cancellationToken).ConfigureAwait(False)
                 SessionContext.InitializeSession(userId, dbUsername, role, permissions)
+                Await ActivityLogWriter.WriteAutocommitAsync(
+                    connection,
+                    New ActivityLogEntry() With {
+                        .SourceApp = sourceApp,
+                        .UserId = userId,
+                        .Username = dbUsername,
+                        .UserRole = roleValue,
+                        .ActionType = ActivityActionTypes.PASSWORD_CHANGED,
+                        .EntityType = "Sys_UserAccounts",
+                        .EntityId = userId.ToString(),
+                        .Summary = "User rotated/changed account password.",
+                        .OccurredAtUtc = utcNow,
+                        .IsSuccess = True
+                    },
+                    cancellationToken).ConfigureAwait(False)
                 Return New AuthResult(True, False, userId, dbUsername, role, permissions, False, String.Empty)
             End Using
         End Function
@@ -254,7 +373,8 @@ Namespace Global.VISTA.Shared.Security
         Public Async Function VerifyManagerOverrideAsync(
             username As String,
             password As String,
-            Optional cancellationToken As CancellationToken = Nothing) As Task(Of OverrideAuthResult)
+            Optional cancellationToken As CancellationToken = Nothing,
+            Optional sourceApp As String = "VISTA") As Task(Of OverrideAuthResult)
 
             If String.IsNullOrWhiteSpace(username) OrElse String.IsNullOrEmpty(password) Then
                 Return OverrideAuthResult.Denied("Manager username and password are required.")
@@ -296,18 +416,70 @@ Namespace Global.VISTA.Shared.Security
                 End Using
 
                 If Not found OrElse Not isActive Then
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = If(found, CType(userId, Integer?), Nothing),
+                            .Username = If(found, dbUsername, trimmedUsername),
+                            .UserRole = If(found, CType(roleValue, Integer?), Nothing),
+                            .ActionType = ActivityActionTypes.MANAGER_OVERRIDE_FAILED,
+                            .Summary = "Manager override denied: unknown or inactive account.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return OverrideAuthResult.Denied("Manager authorization failed.")
                 End If
 
                 If roleValue <> CInt(UserRole.Manager) AndAlso roleValue <> CInt(UserRole.SuperAdmin) Then
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.MANAGER_OVERRIDE_FAILED,
+                            .Summary = "Manager override denied: account lacks Manager or SuperAdmin role.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return OverrideAuthResult.Denied("Override requires a Manager or SuperAdmin account.")
                 End If
 
                 If Not lastPasswordChangeAt.HasValue Then
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.MANAGER_OVERRIDE_FAILED,
+                            .Summary = "Manager override denied: initial password rotation incomplete.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return OverrideAuthResult.Denied("Manager account must complete initial password rotation before authorizing overrides.")
                 End If
 
                 If lockedUntil.HasValue AndAlso lockedUntil.Value > utcNow Then
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.MANAGER_OVERRIDE_FAILED,
+                            .Summary = "Manager override denied: account is temporarily locked.",
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return OverrideAuthResult.Denied("Manager account is temporarily locked due to failed attempts.", True)
                 End If
 
@@ -315,6 +487,19 @@ Namespace Global.VISTA.Shared.Security
                     Dim nextFailed As Integer = failedAttempts + 1
                     Dim newLockUntil As DateTime? = If(nextFailed >= MaxFailedAttempts, utcNow.AddMinutes(LockoutMinutes), CType(Nothing, DateTime?))
                     Await RecordFailedLoginAsync(connection, userId, newLockUntil, utcNow, cancellationToken).ConfigureAwait(False)
+                    Await ActivityLogWriter.WriteAutocommitAsync(
+                        connection,
+                        New ActivityLogEntry() With {
+                            .SourceApp = sourceApp,
+                            .UserId = userId,
+                            .Username = dbUsername,
+                            .UserRole = roleValue,
+                            .ActionType = ActivityActionTypes.MANAGER_OVERRIDE_FAILED,
+                            .Summary = If(newLockUntil.HasValue, $"Manager override failed and locked account for {LockoutMinutes} minutes.", "Manager override denied: invalid credentials."),
+                            .OccurredAtUtc = utcNow,
+                            .IsSuccess = False
+                        },
+                        cancellationToken).ConfigureAwait(False)
                     Return OverrideAuthResult.Denied(
                         If(newLockUntil.HasValue, $"Manager account locked for {LockoutMinutes} minutes.", "Invalid manager credentials."),
                         newLockUntil.HasValue)
@@ -324,6 +509,19 @@ Namespace Global.VISTA.Shared.Security
                     Await ResetFailedLoginsAsync(connection, userId, utcNow, cancellationToken).ConfigureAwait(False)
                 End If
 
+                Await ActivityLogWriter.WriteAutocommitAsync(
+                    connection,
+                    New ActivityLogEntry() With {
+                        .SourceApp = sourceApp,
+                        .UserId = userId,
+                        .Username = dbUsername,
+                        .UserRole = roleValue,
+                        .ActionType = ActivityActionTypes.MANAGER_OVERRIDE_SUCCESS,
+                        .Summary = "Manager override authorized.",
+                        .OccurredAtUtc = utcNow,
+                        .IsSuccess = True
+                    },
+                    cancellationToken).ConfigureAwait(False)
                 Return New OverrideAuthResult(True, dbUsername, CType(roleValue, UserRole), False, String.Empty)
             End Using
         End Function

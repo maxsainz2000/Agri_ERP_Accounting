@@ -2,7 +2,9 @@ Option Strict On
 Option Explicit On
 Option Compare Binary
 
+Imports System.Diagnostics
 Imports System.Globalization
+Imports System.IO
 Imports System.Text
 Imports MySqlConnector
 Imports VISTA.Accounting.Calculators
@@ -128,7 +130,7 @@ Namespace Database
                     "UPDATE Pos_VatConfiguration SET IsVatRegistered = 0, VatRate = 0.1200, NonVatPercentageTaxRate = 0.0300, EffectiveFrom = '2026-01-01 00:00:00.000000', BusinessTIN = NULL, BusinessName = 'Villon Farm Supply', BusinessAddress = NULL, RowVersion = 1 WHERE Id = 1;",
                     "DELETE FROM Sys_UserAccounts WHERE Id > 7;",
                     "UPDATE Sys_UserAccounts SET FailedLoginAttempts = 0, LockedUntil = NULL, IsActive = 1, LastPasswordChangeAt = NULL, RowVersion = 1 WHERE Id BETWEEN 1 AND 7;",
-                    "UPDATE Sys_RolePermissions SET IsAllowed = 1 WHERE Role = 7 AND PermissionId IN (21, 23, 24, 25, 26, 29, 30, 31, 32);"
+                    "UPDATE Sys_RolePermissions SET IsAllowed = 1 WHERE Role = 7 AND PermissionId IN (19, 21, 23, 24, 25, 26, 29, 30, 31, 32);"
                 }
                 For Each sql As String In stmts
                     Using cmd As MySqlCommand = conn.CreateCommand()
@@ -900,6 +902,223 @@ Namespace Database
             Finally
                 RestoreNonReceiptBaseline(adminConn)
             End Try
+        End Function
+
+        <Fact>
+        Public Async Function Cuj5_MirroredTaxSettings_ActivityLogs_And_BackupRestoreRoundTrip() As Task
+            Dim adminConn As String = RequireConn("VISTA_TEST_CONN_ADMIN")
+            Dim accConn As String = RequireConn("VISTA_TEST_CONN_ACC")
+            Dim factory As New DbConnectionFactory(accConn)
+            Dim txRunner As New MySqlAccountingTransactionRunner(factory)
+            Dim ledgerStore As New LedgerAndPeriodStore(factory)
+            Dim vatStore As New VatReportingStore(factory)
+            Dim glStore As New GeneralLedgerStore(factory)
+            Dim activityStore As New ActivityLogStore(factory)
+            Dim backupExecutor As New DatabaseBackupExecutor(factory)
+
+            Dim vatSettingsSvc As New AccountingVatSettingsService(txRunner, ledgerStore, vatStore)
+            Dim activitySvc As New ActivityLogQueryService(activityStore)
+            Dim backupSvc As New DatabaseBackupService(backupExecutor, activityStore)
+
+            Dim tempDir As String = Path.Combine(Path.GetTempPath(), $"vista_backup_cuj_{Guid.NewGuid():N}")
+            Directory.CreateDirectory(tempDir)
+            Const scratchDb As String = "vista_restore_test"
+
+            Try
+                RestoreNonReceiptBaseline(adminConn)
+
+                ' 1. Mirrored Tax Settings (Accountant updates NonVatPercentageTaxRate + concurrency conflict)
+                SignIn(UserRole.Accountant, 7, "accountant")
+                Dim beforeCfg = Await vatSettingsSvc.GetCurrentAsync()
+                Dim updatedCfg = Await vatSettingsSvc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {
+                    .IsVatRegistered = False,
+                    .BusinessTIN = "",
+                    .VatRate = 0.12D,
+                    .NonVatPercentageTaxRate = 0.035D,
+                    .BusinessName = beforeCfg.BusinessName,
+                    .BusinessAddress = "National Highway, Bukidnon",
+                    .ExpectedRowVersion = beforeCfg.RowVersion
+                })
+                Assert.Equal(beforeCfg.RowVersion + 1UL, updatedCfg.RowVersion)
+                Assert.Equal(0.035D, updatedCfg.NonVatPercentageTaxRate)
+
+                Await Assert.ThrowsAsync(Of ConcurrencyConflictException)(Function() vatSettingsSvc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {
+                    .IsVatRegistered = False,
+                    .BusinessTIN = "",
+                    .VatRate = 0.12D,
+                    .NonVatPercentageTaxRate = 0.04D,
+                    .BusinessName = beforeCfg.BusinessName,
+                    .BusinessAddress = "National Highway, Bukidnon",
+                    .ExpectedRowVersion = beforeCfg.RowVersion
+                }))
+
+                Dim years = Await glStore.GetAvailableFiscalYearsAsync()
+                Assert.Contains(ManilaBusinessClock.TodayManila().Year, years)
+                Assert.DoesNotContain(2030, years)
+
+                ' 2. Pure-MySqlConnector consistent backup (allowExternalDumpTool:=False) + SuperAdmin RBAC + ActivityLog check
+                SignIn(UserRole.SuperAdmin, 3, "superadmin")
+                Dim pureSqlPath As String = Path.Combine(tempDir, "pure_snapshot.sql")
+                Dim pureRes = Await backupSvc.ExecuteBackupAsync(pureSqlPath, allowExternalDumpTool:=False)
+                Assert.Equal("MySqlConnector", pureRes.EngineUsed)
+                Assert.True(pureRes.FileSizeBytes > 1024L)
+                Assert.Equal(48, pureRes.TableCount)
+                Assert.True(File.Exists(pureSqlPath))
+
+                ' Also exercise external tool / automatic fallback path
+                Dim autoSqlPath As String = Path.Combine(tempDir, "auto_snapshot.sql")
+                Dim autoRes = Await backupSvc.ExecuteBackupAsync(autoSqlPath, allowExternalDumpTool:=True)
+                Assert.True(autoRes.FileSizeBytes > 1024L)
+                Assert.True(File.Exists(autoSqlPath))
+
+                Dim logs = Await activitySvc.GetLogsAsync(New ActivityLogFilter() With {.SourceApp = "VISTA.Accounting", .Limit = 50})
+                Assert.Contains(logs, Function(l) l.ActionType = ActivityActionTypes.VAT_CONFIG_UPDATED)
+                Assert.Contains(logs, Function(l) l.ActionType = ActivityActionTypes.DB_BACKUP)
+
+                ' 3. Round-trip bare-DB restore into isolated scratch schema + provision_db.ps1 -PostRestore -ViewsAndTriggersOnly
+                Dim adminCsb As New MySqlConnectionStringBuilder(adminConn)
+                Dim mysqlExe As String = FindMySqlClientExe()
+                Assert.False(String.IsNullOrWhiteSpace(mysqlExe), "mysql.exe / mariadb.exe client is required for restore CUJ.")
+
+                Using conn As New MySqlConnection(adminConn)
+                    Await conn.OpenAsync()
+                    Using cmd As MySqlCommand = conn.CreateCommand()
+                        cmd.CommandText = $"DROP DATABASE IF EXISTS `{scratchDb}`; CREATE DATABASE `{scratchDb}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+                        Await cmd.ExecuteNonQueryAsync()
+                    End Using
+                End Using
+
+                Dim sqlContent As String = File.ReadAllText(pureSqlPath, Encoding.UTF8)
+                RunProcessWithStdin(mysqlExe, BuildMySqlArgs(adminCsb, scratchDb), sqlContent)
+
+                Dim repoRoot As String = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".."))
+                Dim provisionScript As String = Path.Combine(repoRoot, "scripts", "provision_db.ps1")
+                Assert.True(File.Exists(provisionScript), $"Missing script: {provisionScript}")
+
+                Dim psArgs As New List(Of String) From {
+                    "-ExecutionPolicy", "Bypass",
+                    "-File", provisionScript,
+                    "-PostRestore",
+                    "-Database", scratchDb,
+                    "-ViewsAndTriggersOnly",
+                    "-DbHost", adminCsb.Server,
+                    "-Port", adminCsb.Port.ToString(CultureInfo.InvariantCulture),
+                    "-AdminUser", adminCsb.UserID
+                }
+                If Not String.IsNullOrEmpty(adminCsb.Password) Then
+                    psArgs.Add("-AdminPwd")
+                    psArgs.Add(adminCsb.Password)
+                End If
+                RunProcessWithStdin("powershell", psArgs, Nothing)
+
+                ' Verify restored scratch DB has 3 views, 14 triggers, and passes ReceiptChainAuditService
+                Dim restoreCsb As New MySqlConnectionStringBuilder(adminConn) With {.Database = scratchDb}
+                Dim restoreFactory As New DbConnectionFactory(restoreCsb.ConnectionString)
+                Using rConn As MySqlConnection = Await restoreFactory.OpenConnectionAsync()
+                    Assert.Equal(3L, Convert.ToInt64(Await ExecuteScalarAsync(rConn, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = DATABASE();")))
+                    Assert.Equal(14L, Convert.ToInt64(Await ExecuteScalarAsync(rConn, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE();")))
+                End Using
+
+                Dim liveAuditSvc As New ReceiptChainAuditService(New TamperAuditStore(factory))
+                Dim liveAuditSummary = Await liveAuditSvc.VerifyChainAndPersistTamperAsync()
+
+                Dim restoreAuditSvc As New ReceiptChainAuditService(New TamperAuditStore(restoreFactory))
+                Dim auditSummary = Await restoreAuditSvc.VerifyChainAndPersistTamperAsync()
+                Assert.Equal(liveAuditSummary.TotalReceiptsScanned, auditSummary.TotalReceiptsScanned)
+                Assert.Equal(liveAuditSummary.ValidCount, auditSummary.ValidCount)
+                Assert.Equal(liveAuditSummary.MissingIntegrityCount, auditSummary.MissingIntegrityCount)
+                Assert.Equal(liveAuditSummary.ChainBreakCount, auditSummary.ChainBreakCount)
+                Assert.Equal(liveAuditSummary.HashMismatchCount, auditSummary.HashMismatchCount)
+                Assert.Equal(liveAuditSummary.PayloadMismatchCount, auditSummary.PayloadMismatchCount)
+            Finally
+                Try
+                    Using conn As New MySqlConnection(adminConn)
+                        conn.Open()
+                        Using cmd As MySqlCommand = conn.CreateCommand()
+                            cmd.CommandText = $"DROP DATABASE IF EXISTS `{scratchDb}`;"
+                            cmd.ExecuteNonQuery()
+                        End Using
+                    End Using
+                Catch
+                End Try
+
+                Try
+                    If Directory.Exists(tempDir) Then Directory.Delete(tempDir, recursive:=True)
+                Catch
+                End Try
+
+                RestoreNonReceiptBaseline(adminConn)
+            End Try
+        End Function
+
+        Private Shared Function FindMySqlClientExe() As String
+            For Each candidate As String In {"C:\xampp\mysql\bin\mysql.exe", "mariadb.exe", "mysql.exe"}
+                If Path.IsPathRooted(candidate) Then
+                    If File.Exists(candidate) Then Return candidate
+                Else
+                    Dim pathEnv As String = Environment.GetEnvironmentVariable("PATH")
+                    If Not String.IsNullOrWhiteSpace(pathEnv) Then
+                        For Each dirEntry As String In pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+                            Dim full = Path.Combine(dirEntry.Trim(), candidate)
+                            If File.Exists(full) Then Return full
+                        Next
+                    End If
+                End If
+            Next
+            Return Nothing
+        End Function
+
+        Private Shared Function BuildMySqlArgs(csb As MySqlConnectionStringBuilder, database As String) As List(Of String)
+            Dim args As New List(Of String) From {
+                $"--host={csb.Server}",
+                $"--port={csb.Port.ToString(CultureInfo.InvariantCulture)}",
+                $"--user={csb.UserID}",
+                "--default-character-set=utf8mb4",
+                $"--database={database}"
+            }
+            If Not String.IsNullOrEmpty(csb.Password) Then
+                args.Add($"--password={csb.Password}")
+            End If
+            Return args
+        End Function
+
+        Private Shared Sub RunProcessWithStdin(exePath As String, args As IEnumerable(Of String), stdinContent As String)
+            Dim psi As New ProcessStartInfo() With {
+                .FileName = exePath,
+                .UseShellExecute = False,
+                .RedirectStandardInput = (stdinContent IsNot Nothing),
+                .RedirectStandardOutput = True,
+                .RedirectStandardError = True,
+                .CreateNoWindow = True
+            }
+            For Each a As String In args
+                psi.ArgumentList.Add(a)
+            Next
+
+            Using proc As Process = Process.Start(psi)
+                Dim stdoutTask = proc.StandardOutput.ReadToEndAsync()
+                Dim stderrTask = proc.StandardError.ReadToEndAsync()
+                If stdinContent IsNot Nothing Then
+                    Try
+                        Using writer As New StreamWriter(proc.StandardInput.BaseStream, New UTF8Encoding(False))
+                            writer.Write(stdinContent)
+                            writer.Flush()
+                        End Using
+                    Catch ex As IOException
+                    End Try
+                End If
+                Assert.True(proc.WaitForExit(120000), $"Process timed out: {exePath}")
+                Dim stdout = stdoutTask.GetAwaiter().GetResult()
+                Dim stderr = stderrTask.GetAwaiter().GetResult()
+                Assert.True(proc.ExitCode = 0, $"Process failed ({exePath}, exit {proc.ExitCode}): {stderr}{Environment.NewLine}{stdout}")
+            End Using
+        End Sub
+
+        Private Shared Async Function ExecuteScalarAsync(conn As MySqlConnection, sql As String) As Task(Of Object)
+            Using cmd As MySqlCommand = conn.CreateCommand()
+                cmd.CommandText = sql
+                Return Await cmd.ExecuteScalarAsync()
+            End Using
         End Function
     End Class
 End Namespace

@@ -46,8 +46,8 @@ Namespace Services
                 items.Add(New NotificationItemDto() With {
                     .Severity = NotificationSeverity.Warning,
                     .Title = $"Unacknowledged Cost Alerts ({priceAlerts.Count})",
-                    .Detail = "Supplier unit cost changes detected during goods receiving.",
-                    .TargetTabKey = "Goods Receiving",
+                    .Detail = "Supplier unit cost changes detected during receiving.",
+                    .TargetTabKey = "Receiving",
                     .TargetSubTabKey = String.Empty
                 })
             End If

@@ -162,7 +162,7 @@ Partial Class ShrinkageControl
         Me.lblReason.Name = "lblReason"
         Me.lblReason.AutoSize = True
         Me.lblReason.Margin = New System.Windows.Forms.Padding(0, 6, 4, 0)
-        Me.lblReason.Text = "Reason:"
+        Me.lblReason.Text = "Stock Out / Shrinkage (Reason):"
 
         Me.cboReason.Name = "cboReason"
         Me.cboReason.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
@@ -177,7 +177,7 @@ Partial Class ShrinkageControl
         Me.txtNotes.Name = "txtNotes"
         Me.txtNotes.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
         Me.txtNotes.PlaceholderText = "Required explanation for loss write-off..."
-        Me.txtNotes.Size = New System.Drawing.Size(420, 24)
+        Me.txtNotes.Size = New System.Drawing.Size(300, 24)
 
         Me.btnRecord.Name = "btnRecord"
         Me.btnRecord.AutoSize = True

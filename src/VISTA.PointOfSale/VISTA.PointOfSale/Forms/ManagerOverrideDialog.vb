@@ -52,7 +52,7 @@ Public Class ManagerOverrideDialog
 
         btnAuthorize.Enabled = False
         Try
-            Dim res As OverrideAuthResult = Await _authService.VerifyManagerOverrideAsync(txtUsername.Text, txtPassword.Text)
+            Dim res As OverrideAuthResult = Await _authService.VerifyManagerOverrideAsync(txtUsername.Text, txtPassword.Text, sourceApp:="VISTA.PointOfSale")
             If Not res.Authorized Then
                 lblError.Text = res.ErrorMessage
                 lblError.Visible = True

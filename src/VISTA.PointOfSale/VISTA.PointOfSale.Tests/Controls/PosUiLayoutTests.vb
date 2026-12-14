@@ -83,7 +83,9 @@ Namespace Controls
 
             For Each dlg As Form In New Form() {
                 New ShiftCloseDialog(Nothing, Nothing, shift, xRead),
-                New EWalletPaymentDialog(Nothing, intent)
+                New EWalletPaymentDialog(Nothing, intent),
+                New CartQuantityPromptDialog("Complete Fertilizer", 2, 10),
+                New CartDiscountDialog(1000D, 50D)
             }
                 Using dlg
                     Assert.Equal(AutoScaleMode.Dpi, dlg.AutoScaleMode)
@@ -92,6 +94,45 @@ Namespace Controls
                     Assert.True(dlg.ClientSize.Height <= 640)
                 End Using
             Next
+        End Sub
+
+        <Fact>
+        Public Sub CartDiscountDialog_SupportsCategoryAndPercentCalculator()
+            Using dlg As New CartDiscountDialog(1000D, 0D, "Seasonal Promo")
+                Assert.Equal("Seasonal Promo", dlg.DiscountCategory)
+                Dim rdoPct As RadioButton = DirectCast(dlg.Controls.Find("rdoPercent", True)(0), RadioButton)
+                Dim nud As NumericUpDown = DirectCast(dlg.Controls.Find("nudDiscount", True)(0), NumericUpDown)
+                rdoPct.Checked = True
+                nud.Value = 12.5D
+                Assert.Equal(125.00D, dlg.DiscountAmount)
+            End Using
+            Using dlgBlank As New CartDiscountDialog(500D, 25D, "")
+                Assert.Equal("Manual", dlgBlank.DiscountCategory)
+                Assert.Equal(25.00D, dlgBlank.DiscountAmount)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub CartQuantityPromptDialog_HandlesZeroAvailableStockDefensively()
+            Using dlg As New CartQuantityPromptDialog("Test Item", 1, 0)
+                Dim nud As NumericUpDown = DirectCast(dlg.Controls.Find("nudQuantity", True)(0), NumericUpDown)
+                Assert.Equal(1D, nud.Maximum)
+                Assert.Equal(1, dlg.SelectedQuantity)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub DailySummaryControl_ExposesTwoTabsAndFormatsEmptyGatewayRefAsEmDash()
+            Using ctrl As New DailySummaryControl(Nothing)
+                ctrl.LoadPreviewSampleData()
+                Dim tabs As TabControl = DirectCast(ctrl.Controls.Find("tabSummary", True)(0), TabControl)
+                Assert.Equal(2, tabs.TabPages.Count)
+                ctrl.SelectReferencesTab()
+                Assert.Equal("tpReferences", tabs.SelectedTab.Name)
+                Dim dgv As DataGridView = DirectCast(ctrl.Controls.Find("dgvReferences", True)(0), DataGridView)
+                Assert.True(dgv.Rows.Count >= 2)
+                Assert.Contains(dgv.Rows.Cast(Of DataGridViewRow)(), Function(r) Equals(r.Cells("colRefGateway").Value, "—"))
+            End Using
         End Sub
 
         <Fact>

@@ -52,14 +52,13 @@ Public Class AccountsPayableControl
         lblTotalOutstanding.Font = UiThemePalette.SectionHeaderFont
         lblTotalOutstanding.ForeColor = UiThemePalette.Primary
         VistaControlStyling.StylePrimaryButton(btnRecordPayment, UiDensityProfile.ErpOperational)
-        VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnExportTools, UiDensityProfile.ErpOperational)
         dgvPayables.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
     End Sub
 
     Private Sub ConfigureGrid()
         dgvPayables.Columns.Clear()
-        Dim colVendor = dgvPayables.AddNotSortableColumn("colVendor", "Vendor", 190, VistaColumnKind.EllipsizableText)
+        Dim colVendor = dgvPayables.AddNotSortableColumn("colVendor", "Supplier", 190, VistaColumnKind.EllipsizableText)
         colVendor.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colVendor.MinimumWidth = VistaDpiHelper.ScalePx(190, Me)
 
@@ -91,7 +90,7 @@ Public Class AccountsPayableControl
         Try
             If Not _vendorsLoaded AndAlso _vendorService IsNot Nothing Then
                 Dim vendors = Await _vendorService.GetAllAsync(False)
-                Dim list As New List(Of VendorFilterItem) From {New VendorFilterItem() With {.Id = Nothing, .Name = "All Vendors"}}
+                Dim list As New List(Of VendorFilterItem) From {New VendorFilterItem() With {.Id = Nothing, .Name = "All Suppliers"}}
                 For Each v As Vendor In vendors
                     list.Add(New VendorFilterItem() With {.Id = v.Id, .Name = v.Name})
                 Next
@@ -132,7 +131,7 @@ Public Class AccountsPayableControl
         ApplyRolePermissions(role)
         cboVendor.DisplayMember = "Name"
         cboVendor.ValueMember = "Id"
-        cboVendor.DataSource = New List(Of VendorFilterItem) From {New VendorFilterItem() With {.Id = Nothing, .Name = "All Vendors"}}
+        cboVendor.DataSource = New List(Of VendorFilterItem) From {New VendorFilterItem() With {.Id = Nothing, .Name = "All Suppliers"}}
 
         Dim nowUtc As DateTime = ManilaBusinessClock.UtcNow()
         _entries = New List(Of AccountsPayableEntry) From {
@@ -232,10 +231,6 @@ Public Class AccountsPayableControl
                 Await RefreshDataAsync()
             End If
         End Using
-    End Sub
-
-    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
-        Await RefreshDataAsync()
     End Sub
 
     Private Sub btnExportTools_Click(sender As Object, e As EventArgs) Handles btnExportTools.Click

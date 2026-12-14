@@ -20,7 +20,6 @@ Partial Class ReorderSuggestionsControl
     Friend WithEvents lblHeading As System.Windows.Forms.Label
     Friend WithEvents flpActions As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents btnGenerate As System.Windows.Forms.Button
-    Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents tabMain As System.Windows.Forms.TabControl
     Friend WithEvents tabSuggestions As System.Windows.Forms.TabPage
     Friend WithEvents dgvSuggestions As System.Windows.Forms.DataGridView
@@ -35,7 +34,6 @@ Partial Class ReorderSuggestionsControl
         Me.lblHeading = New System.Windows.Forms.Label()
         Me.flpActions = New System.Windows.Forms.FlowLayoutPanel()
         Me.btnGenerate = New System.Windows.Forms.Button()
-        Me.btnRefresh = New System.Windows.Forms.Button()
         Me.tabMain = New System.Windows.Forms.TabControl()
         Me.tabSuggestions = New System.Windows.Forms.TabPage()
         Me.dgvSuggestions = New System.Windows.Forms.DataGridView()
@@ -94,17 +92,11 @@ Partial Class ReorderSuggestionsControl
         Me.flpActions.Name = "flpActions"
         Me.flpActions.WrapContents = False
         Me.flpActions.Controls.Add(Me.btnGenerate)
-        Me.flpActions.Controls.Add(Me.btnRefresh)
 
         Me.btnGenerate.AutoSize = True
-        Me.btnGenerate.Margin = New System.Windows.Forms.Padding(0, 0, 8, 0)
+        Me.btnGenerate.Margin = New System.Windows.Forms.Padding(0)
         Me.btnGenerate.Name = "btnGenerate"
         Me.btnGenerate.Text = "Generate Suggestions"
-
-        Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0)
-        Me.btnRefresh.Name = "btnRefresh"
-        Me.btnRefresh.Text = "Refresh"
 
         Me.tabMain.Dock = System.Windows.Forms.DockStyle.Fill
         Me.tabMain.Margin = New System.Windows.Forms.Padding(0)

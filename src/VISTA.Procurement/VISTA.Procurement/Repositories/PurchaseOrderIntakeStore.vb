@@ -9,6 +9,7 @@ Imports VISTA.Procurement.Domain
 Imports VISTA.Shared.Data
 Imports VISTA.Shared.Enums
 Imports VISTA.Shared.Finance
+Imports VISTA.Shared.Security
 
 Namespace Repositories
     Public NotInheritable Class PurchaseOrderIntakeStore
@@ -1294,6 +1295,16 @@ Namespace Repositories
                 .ModifiedAt = reader.GetNullableUtcDateTime("ModifiedAt"),
                 .RowVersion = reader.GetUInt64Safe("RowVersion")
             }
+        End Function
+
+        Public Async Function InsertActivityLogAsync(
+            tx As IPurchasingTransaction,
+            entry As ActivityLogEntry,
+            Optional ct As CancellationToken = Nothing) As Task Implements IPurchaseOrderIntakeStore.InsertActivityLogAsync
+
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            If mysqlTx Is Nothing Then Throw New ArgumentNullException(NameOf(tx))
+            Await ActivityLogWriter.InsertInTransactionAsync(mysqlTx.Connection, mysqlTx.Transaction, entry, ct).ConfigureAwait(False)
         End Function
     End Class
 End Namespace

@@ -143,9 +143,11 @@ Namespace Domain
     Public NotInheritable Class StockDashboardDto
         Public Property TotalActiveProducts As Integer
         Public Property TotalStockValue As Decimal
+        Public Property CriticalStockCount As Integer
         Public Property LowStockCount As Integer
         Public Property NearExpiryBatchCount As Integer
         Public Property ExpiredBatchCount As Integer
+        Public Property MonthlyShrinkageValue As Decimal
         Public Property Products As IReadOnlyList(Of ProductDashboardRowDto) = Array.Empty(Of ProductDashboardRowDto)()
     End Class
 

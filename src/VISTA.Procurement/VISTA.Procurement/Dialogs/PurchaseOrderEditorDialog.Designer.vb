@@ -131,7 +131,7 @@ Partial Class PurchaseOrderEditorDialog
         Me.lblVendor.AutoSize = True
         Me.lblVendor.Margin = New System.Windows.Forms.Padding(0, 4, 8, 8)
         Me.lblVendor.Name = "lblVendor"
-        Me.lblVendor.Text = "Vendor *"
+        Me.lblVendor.Text = "Supplier *"
 
         Me.cboVendor.Dock = System.Windows.Forms.DockStyle.Top
         Me.cboVendor.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList

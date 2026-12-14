@@ -268,6 +268,31 @@ Namespace Services
                 Dim list As IReadOnlyList(Of VatReliefTrendRowDto) = Array.Empty(Of VatReliefTrendRowDto)()
                 Return Task.FromResult(list)
             End Function
+
+            Public Property VatUpdateAffectedRows As Integer = 1
+            Public ReadOnly Property VatActivityLogs As New List(Of ActivityLogEntry)()
+
+            Public Function UpdateVatConfigurationAsync(tx As IAccountingTransaction, isVatRegistered As Boolean, vatRate As Decimal, nonVatPercentageTaxRate As Decimal, effectiveFromUtc As DateTime, businessTin As String, businessName As String, businessAddress As String, modifiedBy As String, modifiedAtUtc As DateTime, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVatReportingStore.UpdateVatConfigurationAsync
+                If VatUpdateAffectedRows = 1 Then
+                    Config = New VatConfigurationSnapshot() With {
+                        .Id = 1,
+                        .IsVatRegistered = isVatRegistered,
+                        .VatRate = vatRate,
+                        .NonVatPercentageTaxRate = nonVatPercentageTaxRate,
+                        .EffectiveFrom = effectiveFromUtc,
+                        .BusinessTIN = businessTin,
+                        .BusinessName = businessName,
+                        .BusinessAddress = businessAddress,
+                        .RowVersion = expectedRowVersion + 1UL
+                    }
+                End If
+                Return Task.FromResult(VatUpdateAffectedRows)
+            End Function
+
+            Public Function InsertActivityLogAsync(tx As IAccountingTransaction, entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IVatReportingStore.InsertActivityLogAsync
+                VatActivityLogs.Add(entry)
+                Return Task.CompletedTask
+            End Function
         End Class
 
         Private NotInheritable Class FakeTamperStore
@@ -325,19 +350,19 @@ Namespace Services
                 Return Task.FromResult(list)
             End Function
 
-            Public Function CreateUserAsync(request As SaveUserAccountRequest, passwordHash As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.CreateUserAsync
+            Public Function CreateUserAsync(request As SaveUserAccountRequest, passwordHash As String, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.CreateUserAsync
                 Return Task.FromResult(10)
             End Function
 
-            Public Function UpdateUserAsync(request As SaveUserAccountRequest, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UpdateUserAsync
+            Public Function UpdateUserAsync(request As SaveUserAccountRequest, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UpdateUserAsync
                 Return Task.FromResult(AffectedRows)
             End Function
 
-            Public Function ResetUserPasswordAsync(userId As Integer, expectedRowVersion As ULong, newPasswordHash As String, forcePasswordChange As Boolean, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.ResetUserPasswordAsync
+            Public Function ResetUserPasswordAsync(userId As Integer, expectedRowVersion As ULong, newPasswordHash As String, forcePasswordChange As Boolean, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.ResetUserPasswordAsync
                 Return Task.FromResult(AffectedRows)
             End Function
 
-            Public Function UnlockUserAsync(userId As Integer, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UnlockUserAsync
+            Public Function UnlockUserAsync(userId As Integer, expectedRowVersion As ULong, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UnlockUserAsync
                 Return Task.FromResult(AffectedRows)
             End Function
 
@@ -345,7 +370,7 @@ Namespace Services
                 Return Task.FromResult(Matrix)
             End Function
 
-            Public Function UpsertRolePermissionsAsync(role As UserRole, grants As IReadOnlyDictionary(Of Integer, Boolean), modifiedBy As String, Optional ct As CancellationToken = Nothing) As Task Implements IUserAdministrationStore.UpsertRolePermissionsAsync
+            Public Function UpsertRolePermissionsAsync(role As UserRole, grants As IReadOnlyDictionary(Of Integer, Boolean), modifiedBy As String, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task Implements IUserAdministrationStore.UpsertRolePermissionsAsync
                 Return Task.CompletedTask
             End Function
         End Class
@@ -476,6 +501,8 @@ Namespace Services
             Dim svc As New VatReportingService(New FakeTxRunner(), vatStore, glStore)
 
             SignInAs(UserRole.Accountant)
+            Dim availableYears = Await svc.GetAvailableFiscalYearsAsync()
+            Assert.NotEmpty(availableYears)
             Dim preview = Await svc.PreviewReturnAsync(New GenerateVatReturnRequest() With {.Year = 2026, .Period = 11, .FormType = BirFormType.Form2550M}, includeLines:=False)
             Assert.Empty(preview.Lines)
             Assert.Equal(60D, preview.VatPayable)
@@ -746,5 +773,119 @@ Namespace Services
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.SaveRolePermissionsAsync(UserRole.SuperAdmin, New Dictionary(Of Integer, Boolean) From {{27, False}}))
             Await svc.SaveRolePermissionsAsync(UserRole.Owner, New Dictionary(Of Integer, Boolean) From {{21, True}})
         End Function
+
+        Private NotInheritable Class FakeActivityLogStore
+            Implements IActivityLogStore
+
+            Public ReadOnly Logs As New List(Of ActivityLogRecord)()
+            Public ReadOnly WrittenEntries As New List(Of ActivityLogEntry)()
+
+            Public Function GetLogsAsync(filter As ActivityLogFilter, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ActivityLogRecord)) Implements IActivityLogStore.GetLogsAsync
+                Dim list As IReadOnlyList(Of ActivityLogRecord) = Logs
+                Return Task.FromResult(list)
+            End Function
+
+            Public Function InsertActivityLogAutocommitAsync(entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IActivityLogStore.InsertActivityLogAutocommitAsync
+                WrittenEntries.Add(entry)
+                Return Task.CompletedTask
+            End Function
+        End Class
+
+        Private NotInheritable Class FakeBackupExecutor
+            Implements IDatabaseBackupExecutor
+
+            Public Property LastAllowExternal As Boolean
+
+            Public Function ExecuteBackupAsync(outputPath As String, Optional allowExternalDumpTool As Boolean = True, Optional ct As CancellationToken = Nothing) As Task(Of DatabaseBackupResult) Implements IDatabaseBackupExecutor.ExecuteBackupAsync
+                LastAllowExternal = allowExternalDumpTool
+                Return Task.FromResult(New DatabaseBackupResult() With {
+                    .OutputPath = outputPath,
+                    .FileSizeBytes = 2048L,
+                    .EngineUsed = If(allowExternalDumpTool, "mysqldump.exe", "MySqlConnector"),
+                    .TableCount = 48,
+                    .CompletedAtUtc = ManilaBusinessClock.UtcNow()
+                })
+            End Function
+        End Class
+
+        <Fact>
+        Public Async Function AccountingVatSettingsService_ValidatesEnforcesOpenPeriodAndLogsAudit() As Task
+            Dim ledgerStore As New FakeLedgerStore()
+            Dim vatStore As New FakeVatStore()
+            Dim svc As New AccountingVatSettingsService(New FakeTxRunner(), ledgerStore, vatStore)
+
+            SignInAs(UserRole.Owner, 2, "owner")
+            Dim current = Await svc.GetCurrentAsync()
+            Assert.NotNull(current)
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest()))
+
+            SignInAs(UserRole.Accountant, 7, "accountant")
+            Assert.True(AccountingVatSettingsService.IsValidBirTinFormat("123-456-789-000"))
+            Assert.False(AccountingVatSettingsService.IsValidBirTinFormat("bad-tin"))
+
+            Await Assert.ThrowsAsync(Of ArgumentNullException)(Function() svc.UpdateAsync(Nothing))
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {.BusinessName = "", .BusinessAddress = "Addr", .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.03D}))
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {.BusinessName = "Name", .BusinessAddress = "", .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.03D}))
+            Await Assert.ThrowsAsync(Of ArgumentOutOfRangeException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {.BusinessName = "Name", .BusinessAddress = "Addr", .VatRate = 0D, .NonVatPercentageTaxRate = 0.03D}))
+            Await Assert.ThrowsAsync(Of ArgumentOutOfRangeException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {.BusinessName = "Name", .BusinessAddress = "Addr", .VatRate = 0.12D, .NonVatPercentageTaxRate = 1D}))
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {.IsVatRegistered = True, .BusinessTIN = "bad", .BusinessName = "Name", .BusinessAddress = "Addr", .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.03D}))
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {.IsVatRegistered = False, .BusinessTIN = "bad", .BusinessName = "Name", .BusinessAddress = "Addr", .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.03D}))
+
+            ledgerStore.PeriodOpen = False
+            Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {.IsVatRegistered = False, .BusinessTIN = "", .BusinessName = "Villon Farm Supply", .BusinessAddress = "Bukidnon", .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.035D, .ExpectedRowVersion = 1UL}))
+
+            ledgerStore.PeriodOpen = True
+            vatStore.VatUpdateAffectedRows = 0
+            Await Assert.ThrowsAsync(Of ConcurrencyConflictException)(Function() svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {.IsVatRegistered = True, .BusinessTIN = "123-456-789-000", .BusinessName = "Villon Farm Supply", .BusinessAddress = "Bukidnon", .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.03D, .ExpectedRowVersion = 1UL}))
+
+            vatStore.VatUpdateAffectedRows = 1
+            Dim saved = Await svc.UpdateAsync(New UpdateAccountingVatSettingsRequest() With {
+                .IsVatRegistered = False,
+                .BusinessTIN = "",
+                .BusinessName = "Villon Farm Supply",
+                .BusinessAddress = "Bukidnon",
+                .VatRate = 0.12D,
+                .NonVatPercentageTaxRate = 0.035D,
+                .ExpectedRowVersion = 1UL
+            })
+            Assert.False(saved.IsVatRegistered)
+            Assert.Equal(0.035D, saved.NonVatPercentageTaxRate)
+            Assert.Single(vatStore.VatActivityLogs)
+            Assert.Equal(ActivityActionTypes.VAT_CONFIG_UPDATED, vatStore.VatActivityLogs(0).ActionType)
+        End Function
+
+        <Fact>
+        Public Async Function ActivityLogQueryAndDatabaseBackupServices_EnforceGuardsAndValidatePaths() As Task
+            Dim logStore As New FakeActivityLogStore()
+            logStore.Logs.Add(New ActivityLogRecord() With {.Id = 1, .SourceApp = "VISTA.Accounting", .Username = "superadmin", .ActionType = ActivityActionTypes.DB_BACKUP})
+            Dim querySvc As New ActivityLogQueryService(logStore)
+            Dim backupExec As New FakeBackupExecutor()
+            Dim backupSvc As New DatabaseBackupService(backupExec, logStore)
+
+            SignInAs(UserRole.Accountant, 7, "accountant")
+            Assert.Single(Await querySvc.GetLogsAsync(New ActivityLogFilter()))
+            Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() backupSvc.ExecuteBackupAsync("C:\Temp\vista.sql"))
+
+            SignInAs(UserRole.SuperAdmin, 3, "superadmin")
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() backupSvc.ExecuteBackupAsync(""))
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() backupSvc.ExecuteBackupAsync("relative_backup.sql"))
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() backupSvc.ExecuteBackupAsync("C:\Temp\backup.txt"))
+
+            Dim res = Await backupSvc.ExecuteBackupAsync("C:\Temp\vista_backup.sql", allowExternalDumpTool:=False)
+            Assert.False(backupExec.LastAllowExternal)
+            Assert.Equal("MySqlConnector", res.EngineUsed)
+            Assert.Single(logStore.WrittenEntries)
+            Assert.Equal(ActivityActionTypes.DB_BACKUP, logStore.WrittenEntries(0).ActionType)
+        End Function
+
+        <Fact>
+        Public Sub ActivityLogEntry_DefaultsAndClamp_EnforceColumnLimits()
+            Dim entry As New ActivityLogEntry()
+            Assert.Equal("VISTA", entry.SourceApp)
+            Assert.True(entry.IsSuccess)
+            Assert.Equal(String.Empty, ActivityLogWriter.Clamp(Nothing, 32))
+            Assert.Null(ActivityLogWriter.Clamp("   ", 32, allowNull:=True))
+            Assert.Equal("abc", ActivityLogWriter.Clamp("abcdef", 3))
+        End Sub
     End Class
 End Namespace

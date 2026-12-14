@@ -12,7 +12,7 @@ Public Class SuppliersAndReorderCompositeControl
     Private ReadOnly _isPreview As Boolean
 
     Private _segButtons As Dictionary(Of String, Button)
-    Private _activeSubTab As String = "Vendor Directory"
+    Private _activeSubTab As String = "Supplier Directory"
     Private _activeControl As UserControl
 
     Public Sub New(services As ProcurementServices, role As UserRole, Optional isPreview As Boolean = False)
@@ -27,13 +27,13 @@ Public Class SuppliersAndReorderCompositeControl
         _segButtons = ProcurementShellHelper.BuildSegmentedBar(
             flpSegmented,
             {
-                ("Vendor Directory", "btnSegVendors"),
-                ("Vendor Catalog", "btnSegVendorCatalog"),
+                ("Supplier Directory", "btnSegVendors"),
+                ("Supplier Catalog", "btnSegVendorCatalog"),
                 ("Reorder Suggestions", "btnSegReorder")
             },
             AddressOf SelectSubTabAsync)
 
-        BuildSubTabControl("Vendor Directory")
+        BuildSubTabControl("Supplier Directory")
     End Sub
 
     Public Async Function SelectSubTabAsync(subTabKey As String) As Task
@@ -62,15 +62,16 @@ Public Class SuppliersAndReorderCompositeControl
 
     Private Shared Function ResolveSubTabKey(subTabKey As String) As String
         Dim normalized As String = If(subTabKey, String.Empty).Trim()
-        If String.Equals(normalized, "Vendor Catalog", StringComparison.OrdinalIgnoreCase) OrElse
+        If String.Equals(normalized, "Supplier Catalog", StringComparison.OrdinalIgnoreCase) OrElse
+           String.Equals(normalized, "Vendor Catalog", StringComparison.OrdinalIgnoreCase) OrElse
            String.Equals(normalized, "Catalog", StringComparison.OrdinalIgnoreCase) Then
-            Return "Vendor Catalog"
+            Return "Supplier Catalog"
         End If
         If String.Equals(normalized, "Reorder Suggestions", StringComparison.OrdinalIgnoreCase) OrElse
            String.Equals(normalized, "Reorder", StringComparison.OrdinalIgnoreCase) Then
             Return "Reorder Suggestions"
         End If
-        Return "Vendor Directory"
+        Return "Supplier Directory"
     End Function
 
     Private Sub BuildSubTabControl(subTabKey As String)
@@ -79,7 +80,7 @@ Public Class SuppliersAndReorderCompositeControl
 
         Dim ctrl As UserControl
         Select Case subTabKey
-            Case "Vendor Catalog"
+            Case "Supplier Catalog"
                 Dim vc As New VendorCatalogControl(_services?.Vendors, _services?.VendorProducts)
                 vc.ApplyRolePermissions(_role)
                 If _isPreview Then vc.LoadPreviewSampleData(_role)

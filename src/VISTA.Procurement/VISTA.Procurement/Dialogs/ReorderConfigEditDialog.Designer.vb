@@ -138,7 +138,7 @@ Partial Class ReorderConfigEditDialog
         Me.lblVendor.AutoSize = True
         Me.lblVendor.Margin = New System.Windows.Forms.Padding(0, 4, 12, 8)
         Me.lblVendor.Name = "lblVendor"
-        Me.lblVendor.Text = "Preferred Vendor"
+        Me.lblVendor.Text = "Preferred Supplier"
 
         Me.cboVendor.Dock = System.Windows.Forms.DockStyle.Top
         Me.cboVendor.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList

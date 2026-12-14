@@ -67,6 +67,7 @@ Namespace Domain
     Public Class FinancialOverviewDto
         Public Property PeriodLabel As String = String.Empty
         Public Property IsVatRegistered As Boolean
+        Public Property ActiveTaxRate As Decimal
         Public Property CurrentPeriodIsClosed As Boolean
         Public Property TodayGrossSales As Decimal
         Public Property YtdGrossSales As Decimal
@@ -92,6 +93,7 @@ Namespace Domain
 
     Public Class TaxPreviewScalarResult
         Public Property IsVatRegistered As Boolean
+        Public Property ActiveTaxRate As Decimal
         Public Property FormLabel As String = String.Empty
         Public Property TaxPayable As Decimal
     End Class
@@ -598,5 +600,47 @@ Namespace Domain
         Public Property JournalNumber As String = String.Empty
         Public Property NetIncomeClosed As Decimal
         Public Property PeriodsClosedCount As Integer
+    End Class
+
+    Public Class ActivityLogFilter
+        Public Property SourceApp As String = String.Empty
+        Public Property ActionType As String = String.Empty
+        Public Property UsernameSearch As String = String.Empty
+        Public Property FromManilaDate As Date?
+        Public Property ToManilaDate As Date?
+        Public Property Limit As Integer = 500
+    End Class
+
+    Public Class ActivityLogRecord
+        Public Property Id As Long
+        Public Property OccurredAtUtc As DateTime
+        Public Property SourceApp As String = String.Empty
+        Public Property UserId As Integer?
+        Public Property Username As String = String.Empty
+        Public Property UserRole As Integer?
+        Public Property ActionType As String = String.Empty
+        Public Property EntityType As String
+        Public Property EntityId As String
+        Public Property Summary As String = String.Empty
+        Public Property MachineName As String = String.Empty
+        Public Property IsSuccess As Boolean
+    End Class
+
+    Public Class UpdateAccountingVatSettingsRequest
+        Public Property IsVatRegistered As Boolean
+        Public Property BusinessTIN As String = String.Empty
+        Public Property VatRate As Decimal
+        Public Property NonVatPercentageTaxRate As Decimal
+        Public Property BusinessName As String = String.Empty
+        Public Property BusinessAddress As String = String.Empty
+        Public Property ExpectedRowVersion As ULong
+    End Class
+
+    Public Class DatabaseBackupResult
+        Public Property OutputPath As String = String.Empty
+        Public Property FileSizeBytes As Long
+        Public Property EngineUsed As String = String.Empty
+        Public Property TableCount As Integer
+        Public Property CompletedAtUtc As DateTime
     End Class
 End Namespace

@@ -13,6 +13,9 @@ Public NotInheritable Class AccountingServices
     Public ReadOnly Property GeneralLedger As GeneralLedgerService
     Public ReadOnly Property FinancialStatements As FinancialStatementsService
     Public ReadOnly Property Notifications As AccountingNotificationQueryService
+    Public ReadOnly Property VatSettings As AccountingVatSettingsService
+    Public ReadOnly Property ActivityLogQuery As ActivityLogQueryService
+    Public ReadOnly Property DatabaseBackup As DatabaseBackupService
 
     Public Sub New(
         dashboard As FinancialDashboardService,
@@ -22,7 +25,10 @@ Public NotInheritable Class AccountingServices
         userAdmin As UserAdministrationService,
         Optional generalLedger As GeneralLedgerService = Nothing,
         Optional financialStatements As FinancialStatementsService = Nothing,
-        Optional notifications As AccountingNotificationQueryService = Nothing)
+        Optional notifications As AccountingNotificationQueryService = Nothing,
+        Optional vatSettings As AccountingVatSettingsService = Nothing,
+        Optional activityLogQuery As ActivityLogQueryService = Nothing,
+        Optional databaseBackup As DatabaseBackupService = Nothing)
 
         Me.Dashboard = dashboard
         Me.IncomeStatement = incomeStatement
@@ -32,5 +38,8 @@ Public NotInheritable Class AccountingServices
         Me.GeneralLedger = generalLedger
         Me.FinancialStatements = financialStatements
         Me.Notifications = notifications
+        Me.VatSettings = vatSettings
+        Me.ActivityLogQuery = activityLogQuery
+        Me.DatabaseBackup = databaseBackup
     End Sub
 End Class

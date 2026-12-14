@@ -3,23 +3,33 @@ Option Explicit On
 Option Compare Binary
 
 Imports System.Drawing
+Imports System.Globalization
 Imports System.Threading
 Imports System.Windows.Forms
 Imports VISTA.Accounting.Domain
 Imports VISTA.Accounting.Services
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class FinancialOverviewControl
     Implements IAccountingModuleControl
 
     Private ReadOnly _dashboardService As FinancialDashboardService
+    Private ReadOnly _isOnlineProvider As Func(Of Boolean)
     Private _loadCts As CancellationTokenSource
+    Private _autoRefreshTimer As System.Windows.Forms.Timer
+    Private _isRefreshing As Boolean
 
-    Public Sub New(dashboardService As FinancialDashboardService)
+    Public Sub New(
+        dashboardService As FinancialDashboardService,
+        Optional isOnlineProvider As Func(Of Boolean) = Nothing)
+
         InitializeComponent()
         _dashboardService = dashboardService
+        _isOnlineProvider = If(isOnlineProvider, Function() True)
         ApplyTheme()
         ConfigureTopProductsGrid()
+        InitializeAutoRefreshTimer()
     End Sub
 
     Private Sub ApplyTheme()
@@ -29,7 +39,7 @@ Public Class FinancialOverviewControl
         lblPeriodBanner.Font = UiThemePalette.HeaderFont
         lblPeriodBanner.BackColor = UiThemePalette.SuccessBg
         lblPeriodBanner.ForeColor = UiThemePalette.SuccessText
-        VistaControlStyling.StylePrimaryButton(btnRefresh, UiDensityProfile.ErpOperational)
+        lblPeriodBanner.Margin = New Padding(0)
 
         For Each card As VistaCardPanel In {pnlCard1, pnlCard2, pnlCard3, pnlCard4, pnlCard5, pnlCard6}
             card.CardPaddingLogical = 8
@@ -94,6 +104,7 @@ Public Class FinancialOverviewControl
         CancelPendingRefresh()
         _loadCts = CancellationTokenSource.CreateLinkedTokenSource(ct)
         Dim token As CancellationToken = _loadCts.Token
+        _isRefreshing = True
 
         Try
             Dim dto As FinancialOverviewDto = Await _dashboardService.GetFinancialOverviewAsync(token)
@@ -101,8 +112,38 @@ Public Class FinancialOverviewControl
             BindDto(dto)
         Catch ex As OperationCanceledException
         Catch ex As ObjectDisposedException
+        Finally
+            _isRefreshing = False
         End Try
     End Function
+
+    Private Sub InitializeAutoRefreshTimer()
+        If UiPreviewContext.IsPreviewMode OrElse _dashboardService Is Nothing Then Return
+        _autoRefreshTimer = New System.Windows.Forms.Timer() With {.Interval = 60000}
+        AddHandler _autoRefreshTimer.Tick, AddressOf OnAutoRefreshTick
+        _autoRefreshTimer.Start()
+    End Sub
+
+    Private Sub StopAutoRefreshTimer()
+        If _autoRefreshTimer IsNot Nothing Then
+            RemoveHandler _autoRefreshTimer.Tick, AddressOf OnAutoRefreshTick
+            _autoRefreshTimer.Stop()
+            _autoRefreshTimer.Dispose()
+            _autoRefreshTimer = Nothing
+        End If
+    End Sub
+
+    Protected Overrides Sub OnHandleDestroyed(e As EventArgs)
+        StopAutoRefreshTimer()
+        CancelPendingRefresh()
+        MyBase.OnHandleDestroyed(e)
+    End Sub
+
+    Private Async Sub OnAutoRefreshTick(sender As Object, e As EventArgs)
+        If IsDisposed OrElse Not Visible OrElse _isRefreshing Then Return
+        If Not SessionContext.IsAuthenticated OrElse Not _isOnlineProvider() Then Return
+        Await ReloadAsync(CancellationToken.None)
+    End Sub
 
     Public Sub CancelPendingRefresh() Implements IAccountingModuleControl.CancelPendingRefresh
         If _loadCts IsNot Nothing Then
@@ -114,10 +155,13 @@ Public Class FinancialOverviewControl
 
     Private Sub BindDto(dto As FinancialOverviewDto)
         lblTitle.Text = $"Financial Overview — {dto.PeriodLabel}"
+        Dim effectiveRate As Decimal = If(dto.ActiveTaxRate > 0D, dto.ActiveTaxRate, If(dto.IsVatRegistered, 0.12D, 0.03D))
+        Dim rateLabel As String = (effectiveRate * 100D).ToString("0.##", CultureInfo.InvariantCulture)
+        Dim taxLabel As String = If(dto.IsVatRegistered, $"VAT ({rateLabel}%)", $"Non-VAT ({rateLabel}%)")
         lblPeriodBanner.Text = If(
             dto.CurrentPeriodIsClosed,
-            $"Period: CLOSED | {If(dto.IsVatRegistered, "VAT (12%)", "Non-VAT (3%)")}",
-            $"Period: OPEN | {If(dto.IsVatRegistered, "VAT (12%)", "Non-VAT (3%)")}")
+            $"Period: CLOSED | {taxLabel}",
+            $"Period: OPEN | {taxLabel}")
         lblPeriodBanner.BackColor = If(dto.CurrentPeriodIsClosed, UiThemePalette.WarningBg, UiThemePalette.SuccessBg)
         lblPeriodBanner.ForeColor = If(dto.CurrentPeriodIsClosed, UiThemePalette.WarningText, UiThemePalette.SuccessText)
 
@@ -212,8 +256,4 @@ Public Class FinancialOverviewControl
             Return DisplayText
         End Function
     End Class
-
-    Private Async Sub btnRefresh_Click(sender As Object, e As EventArgs) Handles btnRefresh.Click
-        Await ReloadAsync(CancellationToken.None)
-    End Sub
 End Class

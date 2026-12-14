@@ -26,7 +26,6 @@ Partial Class VendorCatalogControl
     Friend WithEvents flpRightActions As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents chkShowArchived As System.Windows.Forms.CheckBox
     Friend WithEvents btnAddProduct As System.Windows.Forms.Button
-    Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents dgvCatalog As System.Windows.Forms.DataGridView
 
     <System.Diagnostics.DebuggerStepThrough()>
@@ -43,7 +42,6 @@ Partial Class VendorCatalogControl
         Me.flpRightActions = New System.Windows.Forms.FlowLayoutPanel()
         Me.chkShowArchived = New System.Windows.Forms.CheckBox()
         Me.btnAddProduct = New System.Windows.Forms.Button()
-        Me.btnRefresh = New System.Windows.Forms.Button()
         Me.dgvCatalog = New System.Windows.Forms.DataGridView()
         CType(Me.splitMain, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.splitMain.Panel1.SuspendLayout()
@@ -82,7 +80,7 @@ Partial Class VendorCatalogControl
         Me.lblVendorsHeading.AutoSize = True
         Me.lblVendorsHeading.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
         Me.lblVendorsHeading.Name = "lblVendorsHeading"
-        Me.lblVendorsHeading.Text = "Active Vendors"
+        Me.lblVendorsHeading.Text = "Active Suppliers"
 
         Me.lstVendors.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.lstVendors.Dock = System.Windows.Forms.DockStyle.Fill
@@ -121,7 +119,7 @@ Partial Class VendorCatalogControl
         Me.lblCatalogHeading.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblCatalogHeading.AutoSize = True
         Me.lblCatalogHeading.Name = "lblCatalogHeading"
-        Me.lblCatalogHeading.Text = "Vendor Catalog"
+        Me.lblCatalogHeading.Text = "Supplier Catalog"
 
         Me.flpRightActions.AutoSize = True
         Me.flpRightActions.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
@@ -132,7 +130,6 @@ Partial Class VendorCatalogControl
         Me.flpRightActions.WrapContents = False
         Me.flpRightActions.Controls.Add(Me.chkShowArchived)
         Me.flpRightActions.Controls.Add(Me.btnAddProduct)
-        Me.flpRightActions.Controls.Add(Me.btnRefresh)
 
         Me.chkShowArchived.AutoSize = True
         Me.chkShowArchived.Margin = New System.Windows.Forms.Padding(0, 5, 8, 5)
@@ -141,14 +138,9 @@ Partial Class VendorCatalogControl
         Me.chkShowArchived.Text = "Show Archived"
 
         Me.btnAddProduct.AutoSize = True
-        Me.btnAddProduct.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnAddProduct.Margin = New System.Windows.Forms.Padding(0)
         Me.btnAddProduct.Name = "btnAddProduct"
         Me.btnAddProduct.Text = "+ Add Product"
-
-        Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0)
-        Me.btnRefresh.Name = "btnRefresh"
-        Me.btnRefresh.Text = "Refresh"
 
         Me.dgvCatalog.Dock = System.Windows.Forms.DockStyle.Fill
         Me.dgvCatalog.Margin = New System.Windows.Forms.Padding(0)

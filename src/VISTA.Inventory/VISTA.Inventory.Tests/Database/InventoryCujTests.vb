@@ -463,6 +463,18 @@ Namespace Database
                         Assert.Equal(3, verifiedCount)
                     End Using
                 End Using
+
+                Using adm As New MySqlConnection(adminConn)
+                    Await adm.OpenAsync()
+                    Using actCmd As MySqlCommand = adm.CreateCommand()
+                        actCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.Inventory' AND ActionType = 'SHRINKAGE_RECORDED';"
+                        Assert.True(Convert.ToInt64(Await actCmd.ExecuteScalarAsync()) >= 3L)
+                    End Using
+                    Using audActCmd As MySqlCommand = adm.CreateCommand()
+                        audActCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.Inventory' AND ActionType = 'INVENTORY_AUDIT_POSTED';"
+                        Assert.True(Convert.ToInt64(Await audActCmd.ExecuteScalarAsync()) >= 1L)
+                    End Using
+                End Using
             Finally
                 CleanupBaseline(adminConn)
             End Try
