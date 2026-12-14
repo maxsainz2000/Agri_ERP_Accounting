@@ -202,7 +202,7 @@ $checklist = @'
 - Network: HOST creates a Windows Mobile Hotspot; CLIENT joins it. Host IP is usually 192.168.137.1.
 
 ## Before leaving home
-1. Copy every VISTA.* folder from this kit to local disk on the target laptop (do not run from the external drive).
+1. Copy every VISTA.* folder from this kit to a user-writable local folder (for example C:\VISTA_Demo) on the target laptop. Do not run from the external drive.
 2. On HOST: open XAMPP Control Panel -> Start MySQL.
 3. On HOST: run PowerShell as Administrator:
    powershell -ExecutionPolicy Bypass -File .\setup_host.ps1
@@ -211,6 +211,7 @@ $checklist = @'
 5. On HOST: run ipconfig and note the hotspot IPv4 address.
 6. On CLIENT: join the hotspot, then run:
    powershell -ExecutionPolicy Bypass -File .\setup_client.ps1 -Server <host-ip> -App VISTA.Inventory -Launch
+   If PowerShell is blocked on the CLIENT, open VISTA.Inventory\appsettings.json in Notepad and change Server=127.0.0.1 to Server=<host-ip>.
 7. Log in on both sides. Run one throwaway cross-machine transaction before the professor arrives.
 
 ## Demo order
