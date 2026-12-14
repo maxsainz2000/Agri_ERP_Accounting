@@ -1,6 +1,6 @@
 param(
     [string]$StageRoot = 'C:\VISTA_Demo_Kit_Stage',
-    [string]$OutputRoot = 'E:\VISTA_Demo_Kit',
+    [string]$OutputRoot = 'D:\VISTA_Demo_Kit',
     [string]$Database = 'vista_central',
     [string]$DbHost = '127.0.0.1',
     [int]$Port = 3306,

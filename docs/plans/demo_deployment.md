@@ -20,7 +20,7 @@ The host must be the laptop the developer controls: if the group's laptop hosts,
 
 ZCode Remote devices manages servers, WSL distributions, and Docker containers. It does not install XAMPP or the .NET runtime, cannot click through installers, and would need setup on the Inventory group's laptop. The kit below replaces manual configuration with two scripts and a checklist.
 
-## 3. Kit contents (`E:\VISTA_Demo_Kit`)
+## 3. Kit contents (`D:\VISTA_Demo_Kit`)
 
 | Item | Purpose |
 | :--- | :--- |
@@ -31,7 +31,7 @@ ZCode Remote devices manages servers, WSL distributions, and Docker containers. 
 | `setup_client.ps1` | Rewrites only the `Server=` token in the app's `appsettings.json`, probes TCP 3306, optionally launches the exe |
 | `CHECKLIST.md` | One-page runbook for the Inventory group's laptop |
 
-Build the kit on the room laptop with `scripts/demo/prepare_demo_kit.ps1` (defaults: stage `C:\VISTA_Demo_Kit_Stage`, output `E:\VISTA_Demo_Kit`). The script publishes all four solutions, dumps the database, and copies to the external drive without deleting anything already on it.
+Build the kit on the room laptop with `scripts/demo/prepare_demo_kit.ps1` (defaults: stage `C:\VISTA_Demo_Kit_Stage`, output `D:\VISTA_Demo_Kit`). The script publishes all four solutions, dumps the database, and copies to the external drive without deleting anything already on it.
 
 ## 4. Deployment notes
 
@@ -76,5 +76,5 @@ Accounting (open) -> Procurement (PO) -> Inventory (receipt on the client laptop
 
 ## 9. Post-defense cleanup
 
-- Delete `E:\VISTA_Demo_Kit` and `C:\VISTA_Demo_Kit_Stage`; the kit contains plaintext database passwords.
+- Delete `D:\VISTA_Demo_Kit` and `C:\VISTA_Demo_Kit_Stage`; the kit contains plaintext database passwords.
 - Archive this plan per `GEMINI.md` plan-archival rules.
