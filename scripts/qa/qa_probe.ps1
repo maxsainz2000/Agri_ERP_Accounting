@@ -973,8 +973,8 @@ SELECT ROW_COUNT() AS Affected;
 
             'hold-lock' {
                 $target = Get-AllowlistedWhereClause -TargetTable $Table
-                if ($Seconds -lt 1 -or $Seconds -gt 35) {
-                    Write-Error "-Seconds must be between 1 and 35."
+                if ($Seconds -lt 1 -or $Seconds -gt 40) {
+                    Write-Error "-Seconds must be between 1 and 40."
                     exit 1
                 }
                 $guardSql = @'

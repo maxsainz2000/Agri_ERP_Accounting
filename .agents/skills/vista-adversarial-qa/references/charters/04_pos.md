@@ -39,9 +39,9 @@
    - Add `FERT-001` to cart, enter valid `nudTendered`.
    - Signal parent: `READY_FOR_CONFLICT bump-product-price -Id 1 -Delta 50` -> wait for `INJECTED` -> click `btnPay`.
    - **Expected:** `SalesCartControl` does **not** crash; displays inline red `lblNoticeBanner` with refreshed cart/totals; clicking `btnPay` again commits cleanly.
-3. **Pessimistic `SELECT ... FOR UPDATE` Lock Contention (`2s` vs `28s`):**
+3. **Pessimistic `SELECT ... FOR UPDATE` Lock Contention (`2s` vs `34s`):**
    - Add `SEED-001` to cart, enter valid `nudTendered`.
    - Signal parent: `READY_FOR_CONFLICT hold-lock -Table Inv_StockBatches -Id 4 -Seconds 2` -> wait `LOCK_ACQUIRED` -> click `btnPay` -> verify checkout succeeds transparently via `DeadlockRetryHelper`.
-   - Repeat with `-Seconds 28` (`> 5 × 5s + 0.75s = 25.75s` `DeadlockRetryHelper` + `innodb_lock_wait_timeout = 5` exhaustion window) -> click `btnPay` -> verify clean `1205` error banner/message (`"The database is temporarily busy due to concurrent activity. Please retry."`) with zero partial MariaDB commits.
+   - Repeat with `-Seconds 34` (`> 5 × ~5.2s + 0.75s` `DeadlockRetryHelper` + `innodb_lock_wait_timeout = 5` exhaustion window) -> click `btnPay` -> verify clean `1205` error banner/message (`"The database is temporarily busy due to concurrent activity. Please retry."`) with zero partial MariaDB commits.
 4. **Post-Charter Audit:**
    - Exit app cleanly; parent runs `qa_probe.ps1 -Mode audit -Scope pos -Label vat` + `qa_probe.ps1 -Mode teardown -Label vat`.
