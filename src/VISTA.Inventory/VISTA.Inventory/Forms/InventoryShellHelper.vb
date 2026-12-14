@@ -313,11 +313,50 @@ Friend Module InventoryShellHelper
         Return bell
     End Function
 
+    Private ReadOnly ToolsMenus As New System.Runtime.CompilerServices.ConditionalWeakTable(Of Control, ContextMenuStrip)()
+
+    Friend Function TryGetToolsMenu(anchor As Control) As ContextMenuStrip
+        If anchor Is Nothing Then Return Nothing
+        Dim cms As ContextMenuStrip = Nothing
+        If ToolsMenus.TryGetValue(anchor, cms) Then Return cms
+        Return Nothing
+    End Function
+
     Public Sub ShowToolsMenu(anchor As Control, items As IEnumerable(Of (Text As String, Enabled As Boolean, OnClick As Action)))
-        If anchor Is Nothing OrElse items Is Nothing Then Return
-        Dim cms As New ContextMenuStrip()
-        cms.Name = "cmsExportTools"
-        AddHandler cms.Closed, Sub(s, e) cms.Dispose()
+        If anchor Is Nothing OrElse anchor.IsDisposed OrElse anchor.Disposing OrElse items Is Nothing Then Return
+
+        Dim cms As ContextMenuStrip = Nothing
+        If ToolsMenus.TryGetValue(anchor, cms) AndAlso (cms Is Nothing OrElse cms.IsDisposed) Then
+            ToolsMenus.Remove(anchor)
+            cms = Nothing
+        End If
+
+        If cms Is Nothing Then
+            cms = New ContextMenuStrip()
+            cms.Name = "cmsExportTools"
+            ToolsMenus.Add(anchor, cms)
+            AddHandler anchor.Disposed,
+                Sub(s, e)
+                    Dim owned As ContextMenuStrip = Nothing
+                    If ToolsMenus.TryGetValue(anchor, owned) Then
+                        ToolsMenus.Remove(anchor)
+                        If owned IsNot Nothing AndAlso Not owned.IsDisposed Then
+                            owned.Close()
+                            owned.Dispose()
+                        End If
+                    End If
+                End Sub
+        End If
+
+        If cms.Visible Then
+            cms.Close()
+        End If
+
+        For Each oldItem As ToolStripItem In cms.Items.Cast(Of ToolStripItem)().ToArray()
+            cms.Items.Remove(oldItem)
+            oldItem.Dispose()
+        Next
+
         For Each entry In items
             Dim mi As New ToolStripMenuItem(entry.Text) With {.Enabled = entry.Enabled}
             Dim act As Action = entry.OnClick

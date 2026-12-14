@@ -12,6 +12,10 @@ Namespace Printing
     ''' </summary>
     Public NotInheritable Class WinFormsReceiptPrinter
         Public Sub Print(model As ReceiptPrintModel, Optional printerName As String = Nothing)
+            PrintWithController(model, Nothing, printerName)
+        End Sub
+
+        Friend Sub PrintWithController(model As ReceiptPrintModel, controller As PrintController, Optional printerName As String = Nothing)
             If model Is Nothing Then Throw New ArgumentNullException(NameOf(model))
 
             Dim allLines As New List(Of String)()
@@ -22,15 +26,33 @@ Namespace Printing
             allLines.AddRange(model.FooterLines)
 
             Dim lineIndex As Integer = 0
+            Dim pagesRendered As Integer = 0
+            Dim printCancelled As Boolean = False
+
             Using doc As New PrintDocument()
                 doc.DocumentName = $"VISTA Receipt {model.ReceiptNumber}"
                 doc.DefaultPageSettings.Margins = New Margins(25, 25, 25, 25)
+                If controller IsNot Nothing Then
+                    doc.PrintController = controller
+                End If
                 If Not String.IsNullOrWhiteSpace(printerName) Then
                     doc.PrinterSettings.PrinterName = printerName.Trim()
                 End If
 
+                AddHandler doc.EndPrint,
+                    Sub(sender As Object, e As PrintEventArgs)
+                        If e.Cancel Then
+                            printCancelled = True
+                        End If
+                    End Sub
+
                 AddHandler doc.PrintPage,
                     Sub(sender As Object, e As PrintPageEventArgs)
+                        pagesRendered += 1
+                        If e.Cancel Then
+                            printCancelled = True
+                            Return
+                        End If
                         Using font As Font = CreateReceiptFont()
                             Dim lineHeight As Single = font.GetHeight(e.Graphics) + 2.0F
                             Dim y As Single = CSng(e.MarginBounds.Top)
@@ -48,6 +70,10 @@ Namespace Printing
 
                 doc.Print()
             End Using
+
+            If printCancelled OrElse (allLines.Count > 0 AndAlso (pagesRendered = 0 OrElse lineIndex < allLines.Count)) Then
+                Throw New OperationCanceledException($"Receipt printing for {model.ReceiptNumber} was cancelled or did not complete.")
+            End If
         End Sub
 
         Private Shared Function CreateReceiptFont() As Font

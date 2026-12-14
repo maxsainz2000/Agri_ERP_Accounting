@@ -114,16 +114,45 @@ $freeRamMb = [int][math]::Round($osInfo.FreePhysicalMemory / 1024.0)
 $totalRamMb = [int][math]::Round($osInfo.TotalVisibleMemorySize / 1024.0)
 
 $appliedDpi = 96
+$physW = 1280
+$physH = 720
 try {
-    $regDpi = (Get-ItemProperty -Path 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name 'AppliedDPI' -ErrorAction SilentlyContinue).AppliedDPI
-    if ($null -ne $regDpi -and [int]$regDpi -gt 0) {
-        $appliedDpi = [int]$regDpi
+    if (-not ('VistaStageDpiHelper' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class VistaStageDpiHelper {
+    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
+}
+"@
+    }
+    [void][VistaStageDpiHelper]::SetProcessDpiAwarenessContext([IntPtr](-4))
+    $sysDpi = [int][VistaStageDpiHelper]::GetDpiForSystem()
+    if ($sysDpi -gt 0) {
+        $appliedDpi = $sysDpi
+    }
+    $w = [int][VistaStageDpiHelper]::GetSystemMetrics(0)
+    $h = [int][VistaStageDpiHelper]::GetSystemMetrics(1)
+    if ($w -gt 0 -and $h -gt 0) {
+        $physW = $w
+        $physH = $h
     }
 } catch {
-    $appliedDpi = 96
+    try {
+        $regDpi = (Get-ItemProperty -Path 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name 'AppliedDPI' -ErrorAction SilentlyContinue).AppliedDPI
+        if ($null -ne $regDpi -and [int]$regDpi -gt 0) {
+            $appliedDpi = [int]$regDpi
+        }
+    } catch {
+        $appliedDpi = 96
+    }
 }
 $dpiPercent = [int][math]::Round(($appliedDpi / 96.0) * 100.0)
-Write-Output "Host Telemetry: FreeRAM=${freeRamMb}MB / ${totalRamMb}MB, DisplayScaling=${dpiPercent}% (${appliedDpi} DPI)"
+$logW = [int][math]::Round($physW * 96.0 / $appliedDpi)
+$logH = [int][math]::Round($physH * 96.0 / $appliedDpi)
+Write-Output "Host Telemetry: FreeRAM=${freeRamMb}MB / ${totalRamMb}MB, DisplayScaling=${dpiPercent}% (${appliedDpi} DPI, ${physW}x${physH} physical / ${logW}x${logH} logical)"
 if ($freeRamMb -lt 450) {
     Write-Warning "Host free RAM (${freeRamMb} MB) is below 450 MB; close unnecessary apps before launching GUI charters."
 }
@@ -291,9 +320,11 @@ $manifest = [ordered]@{
     skipPasswordRotation = [bool]$SkipPasswordRotation
     hostRamFreeMb        = $freeRamMb
     hostRamTotalMb       = $totalRamMb
-    hostDpiPercent       = $dpiPercent
-    hostAppliedDpi       = $appliedDpi
-    modules              = $stagedModulesMap
+    hostDpiPercent         = $dpiPercent
+    hostAppliedDpi         = $appliedDpi
+    hostPhysicalResolution = "${physW}x${physH}"
+    hostLogicalResolution  = "${logW}x${logH}"
+    modules                = $stagedModulesMap
 }
 $manifestPath = Join-Path $stageRoot 'stage-manifest.json'
 [System.IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 5), $utf8NoBom)

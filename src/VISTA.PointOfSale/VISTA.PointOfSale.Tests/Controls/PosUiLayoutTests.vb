@@ -3,8 +3,10 @@ Option Explicit On
 Option Compare Binary
 
 Imports System.Drawing
+Imports System.Drawing.Printing
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Domain
+Imports VISTA.PointOfSale.Printing
 Imports VISTA.Shared.Data
 Imports VISTA.Shared.Enums
 Imports VISTA.Shared.Security
@@ -102,6 +104,170 @@ Namespace Controls
                 PosShellHelper.CancelActiveControlRefresh(host)
             End Using
         End Sub
+
+        <Fact>
+        Public Sub PosShellHelper_ShowToolsMenu_SurvivesKeyboardCloseAndDisposesWithAnchor()
+            Dim cms As ContextMenuStrip = Nothing
+            Using host As New Form()
+                host.FormBorderStyle = FormBorderStyle.None
+                host.ShowInTaskbar = False
+                host.StartPosition = FormStartPosition.Manual
+                host.Location = New Point(-10000, -10000)
+                host.ClientSize = New Size(240, 120)
+
+                Dim btn As New Button() With {.Name = "btnCartTools", .Text = "Cart Tools"}
+                host.Controls.Add(btn)
+                host.Show()
+                Application.DoEvents()
+
+                PosShellHelper.ShowToolsMenu(btn, {
+                    ("Discount (F4)...", True, Sub()
+                                               End Sub),
+                    ("Hold Cart (F8)", True, Sub()
+                                             End Sub)
+                })
+                Application.DoEvents()
+
+                cms = PosShellHelper.TryGetToolsMenu(btn)
+                Assert.NotNull(cms)
+                Assert.False(cms.IsDisposed)
+
+                cms.Close(ToolStripDropDownCloseReason.Keyboard)
+                Application.DoEvents()
+                Assert.False(cms.IsDisposed)
+
+                PosShellHelper.ShowToolsMenu(btn, {
+                    ("Recall Held Cart (1)", True, Sub()
+                                                   End Sub)
+                })
+                Application.DoEvents()
+
+                Assert.Same(cms, PosShellHelper.TryGetToolsMenu(btn))
+                Assert.Equal(1, cms.Items.Count)
+                Assert.Equal("Recall Held Cart (1)", cms.Items(0).Text)
+            End Using
+
+            Assert.True(cms.IsDisposed)
+        End Sub
+
+        <Fact>
+        Public Sub WinFormsReceiptPrinter_WhenStartPrintCancels_ThrowsOperationCanceledException()
+            Dim printer As New WinFormsReceiptPrinter()
+            Dim model As New ReceiptPrintModel() With {
+                .ReceiptNumber = "OR-2026-0099",
+                .HeaderLines = {"Villon Farm Supply", "OR-2026-0099"},
+                .ItemLines = {"1 x FERT-001 1,250.00"},
+                .TotalsBlock = {"TOTAL: 1,250.00"},
+                .VatDisclosureBlock = {"Non-VAT"},
+                .FooterLines = {"Thank you!"}
+            }
+            Dim controller As New FakeReceiptPrintController(cancelOnStart:=True)
+
+            Dim ex = Assert.Throws(Of OperationCanceledException)(
+                Sub() printer.PrintWithController(model, controller))
+            Assert.Contains("OR-2026-0099", ex.Message, StringComparison.Ordinal)
+        End Sub
+
+        <Fact>
+        Public Sub WinFormsReceiptPrinter_WhenAllLinesRender_CompletesWithoutException()
+            Dim printer As New WinFormsReceiptPrinter()
+            Dim model As New ReceiptPrintModel() With {
+                .ReceiptNumber = "OR-2026-0100",
+                .HeaderLines = {"Villon Farm Supply", "OR-2026-0100"},
+                .ItemLines = {"1 x FERT-001 1,250.00"},
+                .TotalsBlock = {"TOTAL: 1,250.00"},
+                .VatDisclosureBlock = {"Non-VAT"},
+                .FooterLines = {"Thank you!"}
+            }
+            Using controller As New FakeReceiptPrintController(cancelOnStart:=False)
+                printer.PrintWithController(model, controller)
+                Assert.True(controller.PagesStarted >= 1)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub CartDiscountDialog_RejectsNegativeAndOverSubtotalWithInlineError()
+            Using dlg As New CartDiscountDialog(3200D, 0D)
+                dlg.ShowInTaskbar = False
+                dlg.StartPosition = FormStartPosition.Manual
+                dlg.Location = New Point(-10000, -10000)
+                Assert.Equal(AutoScaleMode.Dpi, dlg.AutoScaleMode)
+                Assert.Equal(New SizeF(96.0F, 96.0F), dlg.AutoScaleDimensions)
+                Assert.True(dlg.ClientSize.Width <= 960)
+                Assert.True(dlg.ClientSize.Height <= 640)
+                dlg.Show()
+                Application.DoEvents()
+
+                Dim nud = DirectCast(dlg.Controls.Find("nudDiscount", True)(0), NumericUpDown)
+                Dim btnApply = DirectCast(dlg.Controls.Find("btnApply", True)(0), Button)
+                Dim lblErr = DirectCast(dlg.Controls.Find("lblValidationError", True)(0), Label)
+
+                nud.Text = "-100"
+                btnApply.PerformClick()
+                Assert.Equal(DialogResult.None, dlg.DialogResult)
+                Assert.True(lblErr.Visible)
+                Assert.Contains("negative", lblErr.Text, StringComparison.OrdinalIgnoreCase)
+
+                nud.Text = "5000"
+                btnApply.PerformClick()
+                Assert.Equal(DialogResult.None, dlg.DialogResult)
+                Assert.True(lblErr.Visible)
+                Assert.Contains("exceed subtotal", lblErr.Text, StringComparison.OrdinalIgnoreCase)
+
+                nud.Text = "100.50"
+                Assert.False(lblErr.Visible)
+                btnApply.PerformClick()
+                Assert.Equal(DialogResult.OK, dlg.DialogResult)
+                Assert.Equal(100.50D, dlg.DiscountAmount)
+            End Using
+        End Sub
+
+        Private NotInheritable Class FakeReceiptPrintController
+            Inherits PrintController
+            Implements IDisposable
+
+            Private ReadOnly _cancelOnStart As Boolean
+            Private _bitmap As Bitmap
+            Private _graphics As Graphics
+
+            Public Property PagesStarted As Integer
+
+            Public Sub New(cancelOnStart As Boolean)
+                _cancelOnStart = cancelOnStart
+            End Sub
+
+            Public Overrides Sub OnStartPrint(document As PrintDocument, e As PrintEventArgs)
+                If _cancelOnStart Then
+                    e.Cancel = True
+                End If
+            End Sub
+
+            Public Overrides Function OnStartPage(document As PrintDocument, e As PrintPageEventArgs) As Graphics
+                PagesStarted += 1
+                _bitmap = New Bitmap(400, 1200)
+                _graphics = Graphics.FromImage(_bitmap)
+                Return _graphics
+            End Function
+
+            Public Overrides Sub OnEndPage(document As PrintDocument, e As PrintPageEventArgs)
+                DisposeSurface()
+            End Sub
+
+            Private Sub DisposeSurface()
+                If _graphics IsNot Nothing Then
+                    _graphics.Dispose()
+                    _graphics = Nothing
+                End If
+                If _bitmap IsNot Nothing Then
+                    _bitmap.Dispose()
+                    _bitmap = Nothing
+                End If
+            End Sub
+
+            Public Sub Dispose() Implements IDisposable.Dispose
+                DisposeSurface()
+            End Sub
+        End Class
 
         Private Shared Iterator Function GetAllControls(root As Control) As IEnumerable(Of Control)
             For Each c As Control In root.Controls
