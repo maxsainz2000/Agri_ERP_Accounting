@@ -1,6 +1,6 @@
 # Charter 02: `VISTA.Procurement` Adversarial Audit
 
-- **Purpose:** Probe vendor CRUD, catalog linking, PO `Draft -> Submitted -> Received -> Verified/Closed` (`PUR_PO_APPROVE`) + goods receiving (20% ex-VAT intake retail markup), Net-30 AP settlement, reorder thresholds, invalid-input fuzzing, and optimistic `RowVersion` conflict handling.
+- **Purpose:** Probe supplier CRUD, catalog linking, PO `Draft -> Submitted -> Received -> Verified/Closed` (`PUR_PO_APPROVE`) + receiving (`20%` ex-VAT intake retail markup), Net-30 AP settlement, reorder thresholds, `cboStatus`/`cboSupplier`/typed sorting/single-PO PDF, zero manual `Refresh` buttons (`F5`), invalid-input fuzzing, and optimistic `RowVersion` conflict handling.
 - **Target Binary:** `artifacts/qa-stage/VISTA.Procurement/VISTA.Procurement.exe`
 - **Pre-Condition:** `stage_qa.ps1 -Fixture clean -SkipPasswordRotation`
 - **Authoritative Spec:** [`vista_procurement.md`](../../../../../docs/designs/vista_procurement.md)
@@ -12,13 +12,14 @@
 1. **Clerk Login & Role Boundary:**
    - Sign in as `p_clerk` / `Vista2026!` -> verify `ProcurementMainForm` opens (`btnNavDashboard` active).
    - Attempt to verify/close a PO or pay AP as `p_clerk` -> verify UI restricts `PUR_PO_APPROVE` / `PUR_AP_PAY`. Click `btnSignOut`.
-2. **Manager Session — Vendor & Catalog Setup:**
+2. **Manager Session — Supplier & Catalog Setup:**
    - Sign in as `manager` / `Vista2026!` (`ProcurementManagerShellForm`).
-   - Open `btnNavSuppliersReorder` (`Vendor Directory` sub-tab): probe empty/invalid vendor save -> cancel/reopen `VendorEditorDialog` -> create or edit a test vendor cleanly.
-   - Switch to `Vendor Catalog` sub-tab (`btnSegVendorCatalog`): link `AgriChem Supplies` to `FERT-001` (`Complete Fertilizer 14-14-14`) with unit cost `1000.00`.
-3. **PO Lifecycle & Goods Receiving (`20%` Ex-VAT Markup):**
-   - Open `btnNavPurchaseOrders`: create draft PO for `AgriChem Supplies` (`10` units `FERT-001` @ `1000.00`), probe `0` / `-5` quantity rejection, save draft, and submit (`Status = Submitted`).
-   - Open `btnNavGoodsReceiving`: receive `10` units of `FERT-001` directly from `Submitted` (VAT-registered intake vs ex-VAT markup check, transitioning PO to `Received`) -> verify `Inv_StockBatches` and `Pur_AccountsPayable` created (optionally verify/close PO via `btnVerify`/`btnClosePo` under `PUR_PO_APPROVE`).
+   - Verify zero manual `Refresh` buttons (`btnRefresh` absent) across screens; confirm `F5` refreshes cleanly.
+   - Open `btnNavSuppliersReorder` (`Supplier Directory` sub-tab): probe empty/invalid supplier save -> cancel/reopen `VendorEditorDialog` -> create or edit a test supplier cleanly.
+   - Switch to `Supplier Catalog` sub-tab (`btnSegVendorCatalog`): link `AgriChem Supplies` to `FERT-001` (`Complete Fertilizer 14-14-14`) with unit cost `1000.00`.
+3. **PO Lifecycle, Filtering, Sorting & Receiving (`20%` Ex-VAT Markup):**
+   - Open `btnNavPurchaseOrders`: verify `cboStatus` defaults to `"All"`, `cboSupplier` filters rows, column headers sort by typed values, and `btnExportTools` includes `"Print Selected PO..."`. Create draft PO for `AgriChem Supplies` (`10` units `FERT-001` @ `1000.00`), probe `0` / `-5` quantity rejection, save draft, and submit (`Status = Submitted`).
+   - Open `btnNavGoodsReceiving` (`Receiving`): receive `10` units of `FERT-001` directly from `Submitted` (VAT-registered intake vs ex-VAT markup check, transitioning PO to `Received`) -> verify `Inv_StockBatches` and `Pur_AccountsPayable` created (optionally verify/close PO via `btnVerify`/`btnClosePo` under `PUR_PO_APPROVE`).
 4. **Partial AP Payment & Reorder Config:**
    - Open `btnNavAccountsPayable`: record partial payment (`5000.00`) -> probe overpayment `> Balance` rejection -> verify remaining balance updates.
    - Open `btnNavSuppliersReorder` -> switch to `Reorder Suggestions` sub-tab (`btnSegReorderSuggestions`): inspect reorder config/suggestions without crashing.

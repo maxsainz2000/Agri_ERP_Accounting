@@ -11,7 +11,7 @@
 
 1. **Inventory Clerk Login & Dashboard Velocity:**
    - Sign in as `inv_clerk` / `Vista2026!` (`InventoryMainForm`).
-   - Inspect `btnNavDashboard` (`StockDashboardControl`): verify `FERT-001` (`35` units), `PEST-001` (excludes expired batch from sellable stock), and `SEED-001` (`3` units, low-stock alert) match `inv_ready.sql`.
+   - Inspect `btnNavDashboard` (`StockDashboardControl`): verify `Critical Stockout`, `Low-Stock Items`, and `Monthly Shrinkage (PHT)` KPIs, `cboFilterMode` (`Low Stock` / `Critical`), `FERT-001` (`35` units), `PEST-001` (excludes expired batch from sellable stock), and `SEED-001` (`3` units, low-stock alert) match `inv_ready.sql`.
 2. **Product Catalog, Invalid Inputs & Search Race Probe:**
    - Open `btnNavProducts` (`ProductManagementControl`).
    - Rapidly type `FERT` -> backspace -> `PEST` -> clear in the search box (`txtSearch_TextChanged` debounced `150ms` rapid-typing race check) and verify no `ObjectDisposedException`, stale row bleed, or crash.
@@ -21,7 +21,7 @@
 4. **Expiry Monitor Write-Off (`ManagerOverrideDialog`) & Shrinkage Exclusion:**
    - Open `btnNavExpiryShrinkage` (`Expiry Monitor` sub-tab, `ExpiryMonitorControl`): verify the expired `PEST-001` batch (`4` units, `-5 days`) is flagged, then click `btnWriteOff` as `inv_clerk` to write off the `4` expired units.
    - Expect `ManagerOverrideDialog` -> enter `manager` / `Vista2026!` -> `btnAuthorize`.
-   - Verify `Inv_ShrinkageRecords` and `Acc_ExpenseRecords` (`Category = 'Shrinkage'`) post cleanly (optionally switch to the `Shrinkage Log` sub-tab [`ShrinkageControl`] to verify it excludes expired batches).
+   - Verify `Inv_ShrinkageRecords` and `Acc_ExpenseRecords` (`Category = 'Shrinkage'`) post cleanly (optionally switch to the `Stock Out / Shrinkage` sub-tab [`ShrinkageControl`] to verify it excludes expired batches).
 5. **Mid-Dialog Optimistic `RowVersion` Conflict (`ConcurrencyConflictForm`):**
    - Open `ProductEditorDialog` on `FERT-001` (`Inv_Products.Id = 1`).
    - Send: `READY_FOR_CONFLICT bump-rowversion -Table Inv_Products -Id 1`.

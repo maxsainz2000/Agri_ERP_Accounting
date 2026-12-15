@@ -13,7 +13,7 @@
 
 ### Hop 1: `VISTA.Procurement.exe` (`manager`)
 1. Sign in as `manager` / `Vista2026!`.
-2. Open `Suppliers & Reorder` -> `Vendor Catalog` sub-tab and link `AgriChem Supplies` (`Id=1`) to `FERT-001` (`Complete Fertilizer 14-14-14`).
+2. Open `Suppliers & Reorder` -> `Supplier Catalog` sub-tab and link `AgriChem Supplies` (`Id=1`) to `FERT-001` (`Complete Fertilizer 14-14-14`).
 3. Create, submit, and receive a PO for `10` units of `FERT-001` (`UnitCost = 1000.00`) (optionally verify/close PO).
 4. Record a partial AP payment (`₱5,000.00`) in `Payables & Aging`.
 5. Close `VISTA.Procurement.exe`. Parent runs `qa_probe.ps1 -Mode audit -Scope procurement -Label hop1`.
@@ -21,7 +21,7 @@
 ### Hop 2: `VISTA.Inventory.exe` (`inv_clerk` + `manager`)
 1. Launch `VISTA.Inventory.exe`, sign in as `inv_clerk` / `Vista2026!`.
 2. Verify `Stock Dashboard` shows `10` units of `FERT-001` from Hop 1.
-3. Open `Expiry & Shrinkage` -> `Shrinkage` sub-tab (or `Stock Audit`) and record `1` unit write-off/variance (`manager` override) leaving `9` sellable units.
+3. Open `Expiry & Shrinkage` -> `Stock Out / Shrinkage` sub-tab (or `Stock Audit`) and record `1` unit write-off/variance (`manager` override) leaving `9` sellable units.
 4. Close `VISTA.Inventory.exe`. Parent runs `qa_probe.ps1 -Mode audit -Scope inventory -Label hop2`.
 
 ### Hop 3: `VISTA.PointOfSale.exe` (`cashier` + `manager`)
