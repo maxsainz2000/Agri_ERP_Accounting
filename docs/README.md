@@ -54,6 +54,7 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 | Document | Primary Scope | Audience / Usage |
 | :--- | :--- | :--- |
 | [**`demo_deployment.md`**](plans/demo_deployment.md) | **Two-Laptop Defense Demo Deployment**<br>Host/client topology, `scripts/demo/prepare_demo_kit.ps1` kit build, self-contained publishes, `vista_central` dump/restore, `Host='%'` grants, Mobile Hotspot networking, TCP 3306 firewall rule, cross-machine smoke test, and contingency ladder. | Professor's 2026-12-15 system check; archive after the defense. |
+| [**`wave2_cross_module_hardening.md`**](plans/wave2_cross_module_hardening.md) | **Wave 2: Cross-Module Hardening (`VISTA.Accounting`, `VISTA.Inventory`, `VISTA.PointOfSale`)**<br>`db/09_cross_module_hardening.sql`, pre-close readiness checks, `ReverseJournalEntryAsync`, BIR `ExternalFilingReference`, custom-expense reconciliation fix, smart cycle-count queue, bell expiry parity, `SupplierLotNumber` + Disposal PDF, POS Customer SOA return fix + Return/Payment PDFs, FIFO overdue unification, and `> 20%` discount override. | Fresh implementation session (next phase). |
 
 ---
 
