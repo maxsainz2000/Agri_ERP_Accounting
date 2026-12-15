@@ -95,7 +95,7 @@ Namespace Repositories
                         outputVat = Math.Round(Convert.ToDecimal(Await outCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture), 2, MidpointRounding.ToEven)
                     End Using
 
-                    Dim inputVat As Decimal = 0D
+                    Dim receiptInputVat As Decimal = 0D
                     Using inCmd As MySqlCommand = conn.CreateCommand()
                         inCmd.CommandText =
                             "SELECT COALESCE(SUM(grl.VatAmount), 0.0000) " &
@@ -105,8 +105,23 @@ Namespace Repositories
                             "AND grl.VatClassification = 0 AND grl.QuantityReceived > 0;"
                         AddUtcDateTimeParam(inCmd, "@startUtc", monthStartUtc)
                         AddUtcDateTimeParam(inCmd, "@endUtc", monthEndUtcExclusive)
-                        inputVat = Math.Round(Convert.ToDecimal(Await inCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture), 2, MidpointRounding.ToEven)
+                        receiptInputVat = Convert.ToDecimal(Await inCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
                     End Using
+
+                    Dim rtvInputVatReversal As Decimal = 0D
+                    Using rtvCmd As MySqlCommand = conn.CreateCommand()
+                        rtvCmd.CommandText =
+                            "SELECT COALESCE(SUM(vrl.VatAmountReversal), 0.0000) " &
+                            "FROM Pur_VendorReturnLines vrl " &
+                            "INNER JOIN Pur_VendorReturns vr ON vr.Id = vrl.VendorReturnId " &
+                            "WHERE vr.ReturnDate >= @startUtc AND vr.ReturnDate < @endUtc " &
+                            "AND vrl.VatClassification = 0 AND vrl.QuantityReturned > 0;"
+                        AddUtcDateTimeParam(rtvCmd, "@startUtc", monthStartUtc)
+                        AddUtcDateTimeParam(rtvCmd, "@endUtc", monthEndUtcExclusive)
+                        rtvInputVatReversal = Convert.ToDecimal(Await rtvCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+                    End Using
+
+                    Dim inputVat As Decimal = Math.Round(receiptInputVat - rtvInputVatReversal, 2, MidpointRounding.ToEven)
 
                     Return New TaxPreviewScalarResult() With {
                         .IsVatRegistered = True,
@@ -268,30 +283,29 @@ Namespace Repositories
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatSourcePurchaseLine)) Implements IVatReportingStore.GetSourcePurchasesForVatPeriodAsync
 
             Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
-            Dim sql As String =
-                "SELECT grl.Id, gr.ReceivedDate, grl.VatClassification, grl.QuantityReceived, grl.UnitCost, grl.VatableSales, grl.VatAmount " &
+            Dim lockClauseText As String = LockClause(lockMode)
+            Dim receiptSql As String =
+                "SELECT grl.Id, gr.ReceivedDate, grl.VatClassification, grl.QuantityReceived, grl.UnitCost, grl.VatableSales, grl.VatAmount, " &
+                "'Pur_GoodsReceiptLines' AS SourceTable " &
                 "FROM Pur_GoodsReceiptLines grl " &
                 "INNER JOIN Pur_GoodsReceipts gr ON gr.Id = grl.GoodsReceiptId " &
                 "WHERE gr.ReceivedDate >= @startUtc AND gr.ReceivedDate < @endUtc AND grl.QuantityReceived > 0 " &
-                $"ORDER BY gr.ReceivedDate ASC, grl.Id ASC{LockClause(lockMode)};"
+                $"ORDER BY gr.ReceivedDate ASC, grl.Id ASC{lockClauseText};"
+            Dim rtvSql As String =
+                "SELECT vrl.Id, vr.ReturnDate AS ReceivedDate, vrl.VatClassification, -vrl.QuantityReturned AS QuantityReceived, " &
+                "vrl.GrossUnitCost AS UnitCost, -vrl.VatableSalesReversal AS VatableSales, -vrl.VatAmountReversal AS VatAmount, " &
+                "'Pur_VendorReturnLines' AS SourceTable " &
+                "FROM Pur_VendorReturnLines vrl " &
+                "INNER JOIN Pur_VendorReturns vr ON vr.Id = vrl.VendorReturnId " &
+                "WHERE vr.ReturnDate >= @startUtc AND vr.ReturnDate < @endUtc AND vrl.QuantityReturned > 0 " &
+                $"ORDER BY vr.ReturnDate ASC, vrl.Id ASC{lockClauseText};"
 
             Dim list As New List(Of VatSourcePurchaseLine)()
             If mysqlTx IsNot Nothing Then
-                Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
-                    cmd.Transaction = mysqlTx.Transaction
-                    cmd.CommandText = sql
-                    AddUtcDateTimeParam(cmd, "@startUtc", startUtc)
-                    AddUtcDateTimeParam(cmd, "@endUtc", endUtcExclusive)
-                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
-                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
-                            list.Add(MapVatSourcePurchase(reader))
-                        End While
-                    End Using
-                End Using
-            Else
-                Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
-                    Using cmd As MySqlCommand = conn.CreateCommand()
-                        cmd.CommandText = sql
+                For Each sqlText As String In {receiptSql, rtvSql}
+                    Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                        cmd.Transaction = mysqlTx.Transaction
+                        cmd.CommandText = sqlText
                         AddUtcDateTimeParam(cmd, "@startUtc", startUtc)
                         AddUtcDateTimeParam(cmd, "@endUtc", endUtcExclusive)
                         Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
@@ -300,9 +314,31 @@ Namespace Repositories
                             End While
                         End Using
                     End Using
+                Next
+            Else
+                Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                    For Each sqlText As String In {receiptSql, rtvSql}
+                        Using cmd As MySqlCommand = conn.CreateCommand()
+                            cmd.CommandText = sqlText
+                            AddUtcDateTimeParam(cmd, "@startUtc", startUtc)
+                            AddUtcDateTimeParam(cmd, "@endUtc", endUtcExclusive)
+                            Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                                While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                                    list.Add(MapVatSourcePurchase(reader))
+                                End While
+                            End Using
+                        End Using
+                    Next
                 End Using
             End If
 
+            list.Sort(Function(a, b)
+                          Dim cmpDate As Integer = a.TransactionDate.CompareTo(b.TransactionDate)
+                          If cmpDate <> 0 Then Return cmpDate
+                          Dim cmpTable As Integer = String.CompareOrdinal(a.SourceTable, b.SourceTable)
+                          If cmpTable <> 0 Then Return cmpTable
+                          Return a.SourceRowId.CompareTo(b.SourceRowId)
+                      End Function)
             Return list
         End Function
 
@@ -798,22 +834,42 @@ Namespace Repositories
 
             Dim rows As New List(Of VatReliefRowDto)()
             Dim sql As New StringBuilder(
-                "SELECT DATE(gr.ReceivedDate + INTERVAL 8 HOUR) AS ManilaDate, " &
-                "gr.ReceiptNumber AS ReferenceNumber, " &
-                "v.Name AS PartyName, " &
-                "CASE WHEN grl.VatClassification = 0 THEN COALESCE(SUM(grl.VatableSales), 0.0000) ELSE 0.0000 END AS VatableAmount, " &
-                "CASE WHEN grl.VatClassification = 1 THEN COALESCE(SUM(grl.QuantityReceived * grl.UnitCost), 0.0000) ELSE 0.0000 END AS VatExemptAmount, " &
-                "CASE WHEN grl.VatClassification = 2 THEN COALESCE(SUM(grl.QuantityReceived * grl.UnitCost), 0.0000) ELSE 0.0000 END AS ZeroRatedAmount, " &
-                "CASE WHEN grl.VatClassification = 0 THEN COALESCE(SUM(grl.VatAmount), 0.0000) ELSE 0.0000 END AS VatAmount, " &
-                "grl.VatClassification AS Treatment " &
-                "FROM Pur_GoodsReceipts gr " &
-                "INNER JOIN Pur_GoodsReceiptLines grl ON grl.GoodsReceiptId = gr.Id " &
-                "INNER JOIN Pur_PurchaseOrders po ON po.Id = gr.PurchaseOrderId " &
-                "INNER JOIN Pur_Vendors v ON v.Id = po.VendorId " &
-                "WHERE gr.ReceivedDate >= @startUtc AND gr.ReceivedDate < @endUtc AND grl.QuantityReceived > 0 " &
-                "GROUP BY gr.Id, gr.ReceiptNumber, DATE(gr.ReceivedDate + INTERVAL 8 HOUR), v.Name, grl.VatClassification " &
-                "HAVING SUM(grl.QuantityReceived * grl.UnitCost) <> 0 OR SUM(grl.VatAmount) <> 0 " &
-                "ORDER BY gr.ReceivedDate DESC, gr.Id DESC, grl.VatClassification ASC")
+                "SELECT p.ManilaDate, p.ReferenceNumber, p.PartyName, p.VatableAmount, p.VatExemptAmount, p.ZeroRatedAmount, p.VatAmount, p.Treatment " &
+                "FROM (" &
+                "    SELECT gr.ReceivedDate AS SortDateUtc, 1 AS SourceKind, gr.Id AS SourceId, " &
+                "           DATE(gr.ReceivedDate + INTERVAL 8 HOUR) AS ManilaDate, " &
+                "           gr.ReceiptNumber AS ReferenceNumber, " &
+                "           v.Name AS PartyName, " &
+                "           CASE WHEN grl.VatClassification = 0 THEN COALESCE(SUM(grl.VatableSales), 0.0000) ELSE 0.0000 END AS VatableAmount, " &
+                "           CASE WHEN grl.VatClassification = 1 THEN COALESCE(SUM(grl.QuantityReceived * grl.UnitCost), 0.0000) ELSE 0.0000 END AS VatExemptAmount, " &
+                "           CASE WHEN grl.VatClassification = 2 THEN COALESCE(SUM(grl.QuantityReceived * grl.UnitCost), 0.0000) ELSE 0.0000 END AS ZeroRatedAmount, " &
+                "           CASE WHEN grl.VatClassification = 0 THEN COALESCE(SUM(grl.VatAmount), 0.0000) ELSE 0.0000 END AS VatAmount, " &
+                "           grl.VatClassification AS Treatment " &
+                "    FROM Pur_GoodsReceipts gr " &
+                "    INNER JOIN Pur_GoodsReceiptLines grl ON grl.GoodsReceiptId = gr.Id " &
+                "    INNER JOIN Pur_PurchaseOrders po ON po.Id = gr.PurchaseOrderId " &
+                "    INNER JOIN Pur_Vendors v ON v.Id = po.VendorId " &
+                "    WHERE gr.ReceivedDate >= @startUtc AND gr.ReceivedDate < @endUtc AND grl.QuantityReceived > 0 " &
+                "    GROUP BY gr.Id, gr.ReceiptNumber, DATE(gr.ReceivedDate + INTERVAL 8 HOUR), v.Name, grl.VatClassification " &
+                "    HAVING SUM(grl.QuantityReceived * grl.UnitCost) <> 0 OR SUM(grl.VatAmount) <> 0 " &
+                "    UNION ALL " &
+                "    SELECT vr.ReturnDate AS SortDateUtc, 2 AS SourceKind, vr.Id AS SourceId, " &
+                "           DATE(vr.ReturnDate + INTERVAL 8 HOUR) AS ManilaDate, " &
+                "           vr.ReturnNumber AS ReferenceNumber, " &
+                "           v.Name AS PartyName, " &
+                "           CASE WHEN vrl.VatClassification = 0 THEN -COALESCE(SUM(vrl.VatableSalesReversal), 0.0000) ELSE 0.0000 END AS VatableAmount, " &
+                "           CASE WHEN vrl.VatClassification = 1 THEN -COALESCE(SUM(vrl.GrossLineTotal), 0.0000) ELSE 0.0000 END AS VatExemptAmount, " &
+                "           CASE WHEN vrl.VatClassification = 2 THEN -COALESCE(SUM(vrl.GrossLineTotal), 0.0000) ELSE 0.0000 END AS ZeroRatedAmount, " &
+                "           CASE WHEN vrl.VatClassification = 0 THEN -COALESCE(SUM(vrl.VatAmountReversal), 0.0000) ELSE 0.0000 END AS VatAmount, " &
+                "           vrl.VatClassification AS Treatment " &
+                "    FROM Pur_VendorReturns vr " &
+                "    INNER JOIN Pur_VendorReturnLines vrl ON vrl.VendorReturnId = vr.Id " &
+                "    INNER JOIN Pur_Vendors v ON v.Id = vr.VendorId " &
+                "    WHERE vr.ReturnDate >= @startUtc AND vr.ReturnDate < @endUtc AND vrl.QuantityReturned > 0 " &
+                "    GROUP BY vr.Id, vr.ReturnNumber, DATE(vr.ReturnDate + INTERVAL 8 HOUR), v.Name, vrl.VatClassification " &
+                "    HAVING SUM(vrl.GrossLineTotal) <> 0 OR SUM(vrl.VatAmountReversal) <> 0" &
+                ") AS p " &
+                "ORDER BY p.SortDateUtc DESC, p.SourceKind ASC, p.SourceId DESC, p.Treatment ASC")
             If limit.HasValue Then
                 sql.Append(" LIMIT @limit")
             End If
@@ -877,7 +933,19 @@ Namespace Repositories
                     "INNER JOIN Pur_Vendors v ON v.Id = po.VendorId " &
                     "WHERE gr.ReceivedDate >= @startUtc AND gr.ReceivedDate < @endUtc AND grl.QuantityReceived > 0 " &
                     "GROUP BY gr.Id, gr.ReceiptNumber, DATE(gr.ReceivedDate + INTERVAL 8 HOUR), v.Name, grl.VatClassification " &
-                    "HAVING SUM(grl.QuantityReceived * grl.UnitCost) <> 0 OR SUM(grl.VatAmount) <> 0"
+                    "HAVING SUM(grl.QuantityReceived * grl.UnitCost) <> 0 OR SUM(grl.VatAmount) <> 0 " &
+                    "UNION ALL " &
+                    "SELECT " &
+                    "CASE WHEN vrl.VatClassification = 0 THEN -COALESCE(SUM(vrl.VatableSalesReversal), 0.0000) ELSE 0.0000 END AS VatableAmount, " &
+                    "CASE WHEN vrl.VatClassification = 1 THEN -COALESCE(SUM(vrl.GrossLineTotal), 0.0000) ELSE 0.0000 END AS VatExemptAmount, " &
+                    "CASE WHEN vrl.VatClassification = 2 THEN -COALESCE(SUM(vrl.GrossLineTotal), 0.0000) ELSE 0.0000 END AS ZeroRatedAmount, " &
+                    "CASE WHEN vrl.VatClassification = 0 THEN -COALESCE(SUM(vrl.VatAmountReversal), 0.0000) ELSE 0.0000 END AS VatAmount " &
+                    "FROM Pur_VendorReturns vr " &
+                    "INNER JOIN Pur_VendorReturnLines vrl ON vrl.VendorReturnId = vr.Id " &
+                    "INNER JOIN Pur_Vendors v ON v.Id = vr.VendorId " &
+                    "WHERE vr.ReturnDate >= @startUtc AND vr.ReturnDate < @endUtc AND vrl.QuantityReturned > 0 " &
+                    "GROUP BY vr.Id, vr.ReturnNumber, DATE(vr.ReturnDate + INTERVAL 8 HOUR), v.Name, vrl.VatClassification " &
+                    "HAVING SUM(vrl.GrossLineTotal) <> 0 OR SUM(vrl.VatAmountReversal) <> 0"
             End If
 
             Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
@@ -943,7 +1011,18 @@ Namespace Repositories
                     "WHERE gr.ReceivedDate >= @startUtc AND gr.ReceivedDate < @endUtc AND grl.QuantityReceived > 0 " &
                     "GROUP BY gr.Id, DATE(gr.ReceivedDate + INTERVAL 8 HOUR), grl.VatClassification, " &
                     "YEAR(gr.ReceivedDate + INTERVAL 8 HOUR), MONTH(gr.ReceivedDate + INTERVAL 8 HOUR) " &
-                    "HAVING SUM(grl.QuantityReceived * grl.UnitCost) <> 0 OR SUM(grl.VatAmount) <> 0"
+                    "HAVING SUM(grl.QuantityReceived * grl.UnitCost) <> 0 OR SUM(grl.VatAmount) <> 0 " &
+                    "UNION ALL " &
+                    "SELECT YEAR(vr.ReturnDate + INTERVAL 8 HOUR) AS ManilaYear, " &
+                    "MONTH(vr.ReturnDate + INTERVAL 8 HOUR) AS ManilaMonth, " &
+                    "CASE WHEN vrl.VatClassification = 0 THEN -COALESCE(SUM(vrl.VatableSalesReversal), 0.0000) ELSE 0.0000 END AS VatableAmount, " &
+                    "CASE WHEN vrl.VatClassification = 0 THEN -COALESCE(SUM(vrl.VatAmountReversal), 0.0000) ELSE 0.0000 END AS VatAmount " &
+                    "FROM Pur_VendorReturns vr " &
+                    "INNER JOIN Pur_VendorReturnLines vrl ON vrl.VendorReturnId = vr.Id " &
+                    "WHERE vr.ReturnDate >= @startUtc AND vr.ReturnDate < @endUtc AND vrl.QuantityReturned > 0 " &
+                    "GROUP BY vr.Id, DATE(vr.ReturnDate + INTERVAL 8 HOUR), vrl.VatClassification, " &
+                    "YEAR(vr.ReturnDate + INTERVAL 8 HOUR), MONTH(vr.ReturnDate + INTERVAL 8 HOUR) " &
+                    "HAVING SUM(vrl.GrossLineTotal) <> 0 OR SUM(vrl.VatAmountReversal) <> 0"
             End If
 
             Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
@@ -1018,6 +1097,7 @@ Namespace Repositories
 
         Private Shared Function MapVatSourcePurchase(reader As MySqlDataReader) As VatSourcePurchaseLine
             Return New VatSourcePurchaseLine() With {
+                .SourceTable = reader.GetString("SourceTable"),
                 .SourceRowId = reader.GetInt64Safe("Id"),
                 .TransactionDate = reader.GetUtcDateTime("ReceivedDate"),
                 .VatClassification = CType(reader.GetInt32Safe("VatClassification"), VatTreatment),

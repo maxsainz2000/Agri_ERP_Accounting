@@ -20,6 +20,8 @@ Imports VISTA.Shared.UI
 Public Class IncomeStatementControl
     Implements IAccountingModuleControl
 
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _incomeService As IncomeStatementService
     Private ReadOnly _vatService As VatReportingService
     Private _loadCts As CancellationTokenSource
@@ -378,6 +380,7 @@ Public Class IncomeStatementControl
         Using dlg As New OperatingExpenseDialog(_incomeService, expenseAccounts)
             If dlg.ShowDialog(FindForm()) = DialogResult.OK Then
                 Await ReloadAsync(CancellationToken.None)
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -387,6 +390,7 @@ Public Class IncomeStatementControl
             dlg.ShowDialog(FindForm())
         End Using
         Await ReloadAsync(CancellationToken.None)
+        RaiseEvent DataMutated(Me, EventArgs.Empty)
     End Sub
 
     Private Sub btnExportTools_Click(sender As Object, e As EventArgs) Handles btnExportTools.Click

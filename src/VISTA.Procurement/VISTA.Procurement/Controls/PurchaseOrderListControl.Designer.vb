@@ -28,6 +28,8 @@ Partial Class PurchaseOrderListControl
     Friend WithEvents btnSubmit As System.Windows.Forms.Button
     Friend WithEvents btnVerify As System.Windows.Forms.Button
     Friend WithEvents btnClosePo As System.Windows.Forms.Button
+    Friend WithEvents btnCancelPo As System.Windows.Forms.Button
+    Friend WithEvents btnReturnToSupplier As System.Windows.Forms.Button
     Friend WithEvents btnDelete As System.Windows.Forms.Button
     Friend WithEvents btnExportTools As System.Windows.Forms.Button
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
@@ -47,6 +49,8 @@ Partial Class PurchaseOrderListControl
         Me.btnSubmit = New System.Windows.Forms.Button()
         Me.btnVerify = New System.Windows.Forms.Button()
         Me.btnClosePo = New System.Windows.Forms.Button()
+        Me.btnCancelPo = New System.Windows.Forms.Button()
+        Me.btnReturnToSupplier = New System.Windows.Forms.Button()
         Me.btnDelete = New System.Windows.Forms.Button()
         Me.btnExportTools = New System.Windows.Forms.Button()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
@@ -81,50 +85,60 @@ Partial Class PurchaseOrderListControl
         Me.flpToolbar.Dock = System.Windows.Forms.DockStyle.Fill
         Me.flpToolbar.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
         Me.flpToolbar.Name = "flpToolbar"
-        Me.flpToolbar.WrapContents = True
+        Me.flpToolbar.WrapContents = False
 
         Me.cboStatus.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.cboStatus.Margin = New System.Windows.Forms.Padding(0, 3, 4, 3)
+        Me.cboStatus.Margin = New System.Windows.Forms.Padding(0, 3, 3, 3)
         Me.cboStatus.Name = "cboStatus"
-        Me.cboStatus.Width = 90
+        Me.cboStatus.Width = 74
 
         Me.cboSupplier.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.cboSupplier.Margin = New System.Windows.Forms.Padding(0, 3, 4, 3)
+        Me.cboSupplier.Margin = New System.Windows.Forms.Padding(0, 3, 3, 3)
         Me.cboSupplier.Name = "cboSupplier"
-        Me.cboSupplier.Width = 118
+        Me.cboSupplier.Width = 120
 
-        Me.txtSearch.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
+        Me.txtSearch.Margin = New System.Windows.Forms.Padding(0, 3, 4, 3)
         Me.txtSearch.Name = "txtSearch"
-        Me.txtSearch.PlaceholderText = "Search PO or supplier..."
-        Me.txtSearch.Width = 110
+        Me.txtSearch.PlaceholderText = "Search PO..."
+        Me.txtSearch.Width = 78
 
         Me.btnNew.AutoSize = True
-        Me.btnNew.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
+        Me.btnNew.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
         Me.btnNew.Name = "btnNew"
         Me.btnNew.Text = "New PO"
 
         Me.btnEdit.AutoSize = True
-        Me.btnEdit.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
+        Me.btnEdit.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
         Me.btnEdit.Name = "btnEdit"
         Me.btnEdit.Text = "Edit"
 
         Me.btnSubmit.AutoSize = True
-        Me.btnSubmit.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
+        Me.btnSubmit.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
         Me.btnSubmit.Name = "btnSubmit"
         Me.btnSubmit.Text = "Submit"
 
         Me.btnVerify.AutoSize = True
-        Me.btnVerify.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
+        Me.btnVerify.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
         Me.btnVerify.Name = "btnVerify"
         Me.btnVerify.Text = "Verify"
 
         Me.btnClosePo.AutoSize = True
-        Me.btnClosePo.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
+        Me.btnClosePo.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
         Me.btnClosePo.Name = "btnClosePo"
         Me.btnClosePo.Text = "Close"
 
+        Me.btnCancelPo.AutoSize = True
+        Me.btnCancelPo.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
+        Me.btnCancelPo.Name = "btnCancelPo"
+        Me.btnCancelPo.Text = "Cancel"
+
+        Me.btnReturnToSupplier.AutoSize = True
+        Me.btnReturnToSupplier.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
+        Me.btnReturnToSupplier.Name = "btnReturnToSupplier"
+        Me.btnReturnToSupplier.Text = "Return"
+
         Me.btnDelete.AutoSize = True
-        Me.btnDelete.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
+        Me.btnDelete.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
         Me.btnDelete.Name = "btnDelete"
         Me.btnDelete.Text = "Delete"
 
@@ -135,7 +149,7 @@ Partial Class PurchaseOrderListControl
 
         Me.flpToolbar.Controls.AddRange(New System.Windows.Forms.Control() {
             Me.cboStatus, Me.cboSupplier, Me.txtSearch, Me.btnNew, Me.btnEdit, Me.btnSubmit,
-            Me.btnVerify, Me.btnClosePo, Me.btnDelete, Me.btnExportTools
+            Me.btnVerify, Me.btnClosePo, Me.btnCancelPo, Me.btnReturnToSupplier, Me.btnDelete, Me.btnExportTools
         })
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill

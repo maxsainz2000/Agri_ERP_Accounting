@@ -20,9 +20,12 @@ Partial Class ReorderSuggestionsControl
     Friend WithEvents lblHeading As System.Windows.Forms.Label
     Friend WithEvents flpActions As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents btnGenerate As System.Windows.Forms.Button
+    Friend WithEvents btnBuildPo As System.Windows.Forms.Button
     Friend WithEvents tabMain As System.Windows.Forms.TabControl
     Friend WithEvents tabSuggestions As System.Windows.Forms.TabPage
     Friend WithEvents dgvSuggestions As System.Windows.Forms.DataGridView
+    Friend WithEvents tabRestockRequests As System.Windows.Forms.TabPage
+    Friend WithEvents dgvRestockRequests As System.Windows.Forms.DataGridView
     Friend WithEvents tabConfigs As System.Windows.Forms.TabPage
     Friend WithEvents dgvConfigs As System.Windows.Forms.DataGridView
 
@@ -34,12 +37,16 @@ Partial Class ReorderSuggestionsControl
         Me.lblHeading = New System.Windows.Forms.Label()
         Me.flpActions = New System.Windows.Forms.FlowLayoutPanel()
         Me.btnGenerate = New System.Windows.Forms.Button()
+        Me.btnBuildPo = New System.Windows.Forms.Button()
         Me.tabMain = New System.Windows.Forms.TabControl()
         Me.tabSuggestions = New System.Windows.Forms.TabPage()
         Me.dgvSuggestions = New System.Windows.Forms.DataGridView()
+        Me.tabRestockRequests = New System.Windows.Forms.TabPage()
+        Me.dgvRestockRequests = New System.Windows.Forms.DataGridView()
         Me.tabConfigs = New System.Windows.Forms.TabPage()
         Me.dgvConfigs = New System.Windows.Forms.DataGridView()
         CType(Me.dgvSuggestions, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.dgvRestockRequests, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.dgvConfigs, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tlpRoot.SuspendLayout()
         Me.pnlHeaderCard.SuspendLayout()
@@ -47,6 +54,7 @@ Partial Class ReorderSuggestionsControl
         Me.flpActions.SuspendLayout()
         Me.tabMain.SuspendLayout()
         Me.tabSuggestions.SuspendLayout()
+        Me.tabRestockRequests.SuspendLayout()
         Me.tabConfigs.SuspendLayout()
         Me.SuspendLayout()
 
@@ -91,7 +99,13 @@ Partial Class ReorderSuggestionsControl
         Me.flpActions.Margin = New System.Windows.Forms.Padding(0)
         Me.flpActions.Name = "flpActions"
         Me.flpActions.WrapContents = False
+        Me.flpActions.Controls.Add(Me.btnBuildPo)
         Me.flpActions.Controls.Add(Me.btnGenerate)
+
+        Me.btnBuildPo.AutoSize = True
+        Me.btnBuildPo.Margin = New System.Windows.Forms.Padding(0, 0, 8, 0)
+        Me.btnBuildPo.Name = "btnBuildPo"
+        Me.btnBuildPo.Text = "Build Draft PO..."
 
         Me.btnGenerate.AutoSize = True
         Me.btnGenerate.Margin = New System.Windows.Forms.Padding(0)
@@ -111,6 +125,14 @@ Partial Class ReorderSuggestionsControl
         Me.dgvSuggestions.Dock = System.Windows.Forms.DockStyle.Fill
         Me.dgvSuggestions.Name = "dgvSuggestions"
 
+        Me.tabRestockRequests.Name = "tabRestockRequests"
+        Me.tabRestockRequests.Padding = New System.Windows.Forms.Padding(4)
+        Me.tabRestockRequests.Text = "Inventory Requests"
+        Me.tabRestockRequests.Controls.Add(Me.dgvRestockRequests)
+
+        Me.dgvRestockRequests.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.dgvRestockRequests.Name = "dgvRestockRequests"
+
         Me.tabConfigs.Name = "tabConfigs"
         Me.tabConfigs.Padding = New System.Windows.Forms.Padding(4)
         Me.tabConfigs.Text = "Configuration"
@@ -120,6 +142,7 @@ Partial Class ReorderSuggestionsControl
         Me.dgvConfigs.Name = "dgvConfigs"
 
         Me.tabMain.Controls.Add(Me.tabSuggestions)
+        Me.tabMain.Controls.Add(Me.tabRestockRequests)
         Me.tabMain.Controls.Add(Me.tabConfigs)
 
         Me.AutoScaleDimensions = New System.Drawing.SizeF(96.0!, 96.0!)
@@ -128,6 +151,7 @@ Partial Class ReorderSuggestionsControl
         Me.Name = "ReorderSuggestionsControl"
         Me.Size = New System.Drawing.Size(990, 560)
         CType(Me.dgvSuggestions, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.dgvRestockRequests, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.dgvConfigs, System.ComponentModel.ISupportInitialize).EndInit()
         Me.tlpRoot.ResumeLayout(False)
         Me.tlpRoot.PerformLayout()
@@ -139,6 +163,7 @@ Partial Class ReorderSuggestionsControl
         Me.flpActions.PerformLayout()
         Me.tabMain.ResumeLayout(False)
         Me.tabSuggestions.ResumeLayout(False)
+        Me.tabRestockRequests.ResumeLayout(False)
         Me.tabConfigs.ResumeLayout(False)
         Me.ResumeLayout(False)
     End Sub

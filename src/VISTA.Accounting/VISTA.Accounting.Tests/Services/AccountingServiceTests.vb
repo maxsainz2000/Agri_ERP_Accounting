@@ -150,6 +150,8 @@ Namespace Services
             Public Property HistoricalSnapshot As Boolean?
             Public Property UpdateAffectedRows As Integer = 1
             Public Property ThrowDuplicateOnInsertReturn As Boolean
+            Public Property SourceSalesOverride As IReadOnlyList(Of VatSourceSaleLine)
+            Public Property SourcePurchasesOverride As IReadOnlyList(Of VatSourcePurchaseLine)
             Public Property InsertedLines As New List(Of VatReturnLine)()
 
             Public Function GetVatConfigurationAsync(Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of VatConfigurationSnapshot) Implements IVatReportingStore.GetVatConfigurationAsync
@@ -180,6 +182,7 @@ Namespace Services
             End Function
 
             Public Function GetSourceSalesForVatPeriodAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatSourceSaleLine)) Implements IVatReportingStore.GetSourceSalesForVatPeriodAsync
+                If SourceSalesOverride IsNot Nothing Then Return Task.FromResult(SourceSalesOverride)
                 Dim list As IReadOnlyList(Of VatSourceSaleLine) = New VatSourceSaleLine() {
                     New VatSourceSaleLine() With {.SourceRowId = 1, .TransactionDate = New DateTime(2026, 11, 2, 2, 0, 0, DateTimeKind.Utc), .Treatment = If(Config IsNot Nothing AndAlso Config.IsVatRegistered, VatTreatment.Vatable, VatTreatment.Exempt), .VatableAmount = 1000D, .OutputVat = If(Config IsNot Nothing AndAlso Config.IsVatRegistered, 120D, 0D), .NetAmount = 1120D}
                 }
@@ -187,6 +190,7 @@ Namespace Services
             End Function
 
             Public Function GetSourcePurchasesForVatPeriodAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatSourcePurchaseLine)) Implements IVatReportingStore.GetSourcePurchasesForVatPeriodAsync
+                If SourcePurchasesOverride IsNot Nothing Then Return Task.FromResult(SourcePurchasesOverride)
                 Dim list As IReadOnlyList(Of VatSourcePurchaseLine) = New VatSourcePurchaseLine() {
                     New VatSourcePurchaseLine() With {.SourceRowId = 2, .TransactionDate = New DateTime(2026, 11, 2, 2, 0, 0, DateTimeKind.Utc), .VatClassification = VatTreatment.Vatable, .QuantityReceived = 1, .UnitCost = 500D, .VatableSales = 500D, .VatAmount = 60D}
                 }
@@ -578,6 +582,25 @@ Namespace Services
             Assert.Equal(120D, filed.TotalOutputVat)
             Assert.NotNull(filed.FiledAt)
             Assert.Equal("accountant", filed.FiledBy)
+
+            ' Negative net TotalInputVat (RTV-heavy period) posts balanced clearing entry with DR 1150 InputVat
+            vatStore.SourceSalesOverride = New VatSourceSaleLine() {
+                New VatSourceSaleLine() With {.SourceRowId = 2, .TransactionDate = New DateTime(2026, 12, 5, 4, 0, 0, DateTimeKind.Utc), .Treatment = VatTreatment.Vatable, .VatableAmount = 500D, .OutputVat = 60D, .NetAmount = 560D}
+            }
+            vatStore.SourcePurchasesOverride = New VatSourcePurchaseLine() {
+                New VatSourcePurchaseLine() With {.SourceTable = "Pur_VendorReturnLines", .SourceRowId = 77, .TransactionDate = New DateTime(2026, 12, 6, 4, 0, 0, DateTimeKind.Utc), .VatClassification = VatTreatment.Vatable, .QuantityReceived = -2, .UnitCost = 112D, .VatableSales = -200D, .VatAmount = -24D}
+            }
+            vatStore.ExistingReturn = Nothing
+            Dim rtvPeriodGen = Await svc.GenerateReturnAsync(New GenerateVatReturnRequest() With {.Year = 2026, .Period = 12, .FormType = BirFormType.Form2550M})
+            vatStore.ReturnById = rtvPeriodGen
+            Dim rtvPeriodFiled = Await svc.FileReturnAsync(New FileVatReturnRequest() With {.VatReturnId = rtvPeriodGen.Id, .ExpectedRowVersion = rtvPeriodGen.RowVersion})
+            Assert.Equal(-24D, rtvPeriodFiled.TotalInputVat)
+            Assert.Equal(84D, rtvPeriodFiled.VatPayable)
+            Dim lastJe = glStore.PostedDrafts.Last()
+            Assert.Equal(lastJe.Lines.Sum(Function(l) l.Debit), lastJe.Lines.Sum(Function(l) l.Credit))
+            Assert.Contains(lastJe.Lines, Function(l) l.AccountCode = GlAccountCodes.InputVat AndAlso l.Debit = 24D)
+            vatStore.SourceSalesOverride = Nothing
+            vatStore.SourcePurchasesOverride = Nothing
 
             ' FilingStatus >= 2 rejects GenerateReturnAsync and FileReturnAsync
             vatStore.ExistingReturn = filed

@@ -306,6 +306,16 @@ Friend Module AccountingShellHelper
         Return bell
     End Function
 
+    Public Function HasOpenModalDialog(owner As Form) As Boolean
+        If owner Is Nothing OrElse owner.IsDisposed Then Return False
+        For Each f As Form In Application.OpenForms
+            If f IsNot Nothing AndAlso Not f.IsDisposed AndAlso f IsNot owner AndAlso f.Visible AndAlso f.Modal Then
+                Return True
+            End If
+        Next
+        Return False
+    End Function
+
     Public ReadOnly CompositeNavItems As (Key As String, ButtonName As String)() = {
         ("Overview", "btnNavOverview"),
         ("General Ledger", "btnNavGeneralLedger"),
@@ -319,7 +329,8 @@ Friend Module AccountingShellHelper
         screenKey As String,
         isOwner As Boolean,
         services As AccountingServices,
-        Optional isOnlineProvider As Func(Of Boolean) = Nothing) As UserControl
+        Optional isOnlineProvider As Func(Of Boolean) = Nothing,
+        Optional onDataMutated As Func(Of Task) = Nothing) As UserControl
 
         Select Case screenKey
             Case "Overview"
@@ -332,17 +343,27 @@ Friend Module AccountingShellHelper
             Case "Financial Overview"
                 Return New FinancialOverviewControl(services?.Dashboard, isOnlineProvider)
             Case "General Ledger"
-                Return New GeneralLedgerControl(services?.GeneralLedger, services?.FinancialStatements, services?.VatReporting)
+                Dim ctrl As New GeneralLedgerControl(services?.GeneralLedger, services?.FinancialStatements, services?.VatReporting)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
+                Return ctrl
             Case "Financial Statements"
-                Return New FinancialStatementsControl(services?.IncomeStatement, services?.VatReporting, services?.FinancialStatements)
+                Dim ctrl As New FinancialStatementsControl(services?.IncomeStatement, services?.VatReporting, services?.FinancialStatements)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
+                Return ctrl
             Case "Income Statement"
-                Return New IncomeStatementControl(services?.IncomeStatement, services?.VatReporting)
+                Dim ctrl As New IncomeStatementControl(services?.IncomeStatement, services?.VatReporting)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
+                Return ctrl
             Case "Sales Summary"
                 Return New SalesSummaryControl(services?.IncomeStatement)
             Case "BIR Tax & RELIEF"
-                Return New BirTaxAndReliefCompositeControl(services?.VatReporting, services?.VatSettings)
+                Dim ctrl As New BirTaxAndReliefCompositeControl(services?.VatReporting, services?.VatSettings)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
+                Return ctrl
             Case "BIR VAT Returns"
-                Return New VatReturnControl(services?.VatReporting)
+                Dim ctrl As New VatReturnControl(services?.VatReporting)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
+                Return ctrl
             Case "VAT RELIEF"
                 Return New VatReliefControl(services?.VatReporting)
             Case "Tax Settings"

@@ -91,6 +91,8 @@ Namespace Database
                 End Using
                 Try
                     Dim truncates As String() = {
+                        "TRUNCATE TABLE Pur_VendorReturnLines;",
+                        "TRUNCATE TABLE Pur_VendorReturns;",
                         "TRUNCATE TABLE Acc_JournalEntryLines;",
                         "TRUNCATE TABLE Acc_JournalEntries;"
                     }
@@ -113,6 +115,7 @@ Namespace Database
                     "DELETE FROM Acc_VatReturns;",
                     "DELETE FROM Acc_ExpenseRecords;",
                     "DELETE FROM Acc_RevenueRecords;",
+                    "DELETE FROM Pur_RestockRequests;",
                     "DELETE FROM Pur_GoodsReceiptLines;",
                     "DELETE FROM Pur_GoodsReceipts;",
                     "DELETE FROM Pur_AccountsPayablePayments;",
@@ -962,7 +965,7 @@ Namespace Database
                 Dim pureRes = Await backupSvc.ExecuteBackupAsync(pureSqlPath, allowExternalDumpTool:=False)
                 Assert.Equal("MySqlConnector", pureRes.EngineUsed)
                 Assert.True(pureRes.FileSizeBytes > 1024L)
-                Assert.Equal(48, pureRes.TableCount)
+                Assert.Equal(51, pureRes.TableCount)
                 Assert.True(File.Exists(pureSqlPath))
 
                 ' Also exercise external tool / automatic fallback path
@@ -1016,7 +1019,7 @@ Namespace Database
                 Dim restoreFactory As New DbConnectionFactory(restoreCsb.ConnectionString)
                 Using rConn As MySqlConnection = Await restoreFactory.OpenConnectionAsync()
                     Assert.Equal(3L, Convert.ToInt64(Await ExecuteScalarAsync(rConn, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = DATABASE();")))
-                    Assert.Equal(14L, Convert.ToInt64(Await ExecuteScalarAsync(rConn, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE();")))
+                    Assert.Equal(17L, Convert.ToInt64(Await ExecuteScalarAsync(rConn, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE();")))
                 End Using
 
                 Dim liveAuditSvc As New ReceiptChainAuditService(New TamperAuditStore(factory))
@@ -1064,6 +1067,106 @@ Namespace Database
                 Catch
                 End Try
 
+                RestoreNonReceiptBaseline(adminConn)
+            End Try
+        End Function
+
+        <Fact>
+        Public Async Function Cuj_RtvCrossAppReconciliation_Bir2550M_ReliefSlp_AndApAging() As Task
+            Dim adminConn As String = RequireConn("VISTA_TEST_CONN_ADMIN")
+            Dim accConn As String = RequireConn("VISTA_TEST_CONN_ACC")
+            Dim svcs = CreateServices(accConn)
+
+            Try
+                RestoreNonReceiptBaseline(adminConn)
+
+                Dim novReceiptUtc As New DateTime(2026, 11, 5, 4, 0, 0, DateTimeKind.Utc)
+                Dim novRtvUtc As New DateTime(2026, 11, 8, 4, 0, 0, DateTimeKind.Utc)
+                Dim dueUtc As DateTime = novReceiptUtc.AddDays(30)
+
+                Using conn As New MySqlConnection(adminConn)
+                    Await conn.OpenAsync()
+                    Await ExecNonQueryAsync(conn, "UPDATE Pos_VatConfiguration SET IsVatRegistered = 1, VatRate = 0.1200, RowVersion = RowVersion + 1 WHERE Id = 1;")
+                    Dim poId As Long = Await ExecScalarAsync(conn,
+                        "INSERT INTO Pur_PurchaseOrders (OrderNumber, VendorId, Status, OrderDate, TotalAmount, CreatedBy, CreatedAt, RowVersion) " &
+                        "VALUES ('PO-ACC-CUJ1', 1, 4, @recDt, 1120.0000, 'manager', @recDt, 1); SELECT LAST_INSERT_ID();",
+                        ("@recDt", novReceiptUtc))
+                    Await ExecNonQueryAsync(conn,
+                        "INSERT INTO Pur_PurchaseOrderLines (PurchaseOrderId, ProductId, ProductName, QuantityOrdered, UnitCost, LineTotal, CreatedBy, CreatedAt) " &
+                        "VALUES (@poId, 1, 'Complete Fertilizer', 10, 112.0000, 1120.0000, 'manager', @recDt);",
+                        ("@poId", poId), ("@recDt", novReceiptUtc))
+                    Dim grId As Long = Await ExecScalarAsync(conn,
+                        "INSERT INTO Pur_GoodsReceipts (ReceiptNumber, PurchaseOrderId, ReceivedDate, ReceivedBy, CreatedBy, CreatedAt) " &
+                        "VALUES ('GR-ACC-CUJ1', @poId, @recDt, 'manager', 'manager', @recDt); SELECT LAST_INSERT_ID();",
+                        ("@poId", poId), ("@recDt", novReceiptUtc))
+                    Dim grlId As Long = Await ExecScalarAsync(conn,
+                        "INSERT INTO Pur_GoodsReceiptLines (GoodsReceiptId, ProductId, ProductName, QuantityOrdered, QuantityReceived, UnitCost, VatClassification, VatableSales, VatAmount, CreatedBy, CreatedAt) " &
+                        "VALUES (@grId, 1, 'Complete Fertilizer', 10, 10, 112.0000, 0, 1000.0000, 120.0000, 'manager', @recDt); SELECT LAST_INSERT_ID();",
+                        ("@grId", grId), ("@recDt", novReceiptUtc))
+                    Dim batchId As Long = Await ExecScalarAsync(conn,
+                        "INSERT INTO Inv_StockBatches (ProductId, QuantityReceived, QuantityRemaining, UnitCost, InitialGlCost, RemainingGlCost, ReceiptDate, SourcePurchaseOrderId, SourceApp, CreatedBy, CreatedAt, RowVersion) " &
+                        "VALUES (1, 10, 8, 100.0000, 1000.0000, 800.0000, @recDt, @poId, 'VISTA.Procurement', 'manager', @recDt, 1); SELECT LAST_INSERT_ID();",
+                        ("@recDt", novReceiptUtc), ("@poId", poId))
+                    Await ExecNonQueryAsync(conn,
+                        "INSERT INTO Pur_AccountsPayable (VendorId, PurchaseOrderId, InvoiceNumber, InvoiceDate, DueDate, TotalAmount, AmountPaid, CreditApplied, Balance, IsPaid, CreatedBy, CreatedAt, RowVersion) " &
+                        "VALUES (1, @poId, 'SI-ACC-01', @recDt, @dueDt, 1120.0000, 0.0000, 224.0000, 896.0000, 0, 'manager', @recDt, 2);",
+                        ("@poId", poId), ("@recDt", novReceiptUtc), ("@dueDt", dueUtc))
+                    Dim rtvId As Long = Await ExecScalarAsync(conn,
+                        "INSERT INTO Pur_VendorReturns (ReturnNumber, GoodsReceiptId, PurchaseOrderId, VendorId, ReturnDate, Reason, SettlementMode, TotalGrossAmount, TotalExVatAmount, TotalVatAmount, AuthorizedBy, CreatedBy, CreatedAt, RowVersion) " &
+                        "VALUES ('RTV-ACC-CUJ1', @grId, @poId, 1, @rtvDt, 'Damaged', 'ApCredit', 224.0000, 200.0000, 24.0000, 'manager', 'manager', @rtvDt, 1); SELECT LAST_INSERT_ID();",
+                        ("@grId", grId), ("@poId", poId), ("@rtvDt", novRtvUtc))
+                    Await ExecNonQueryAsync(conn,
+                        "INSERT INTO Pur_VendorReturnLines (VendorReturnId, GoodsReceiptLineId, StockBatchId, ProductId, ProductName, QuantityReturned, GrossUnitCost, ExVatUnitCost, VatClassification, GrossLineTotal, VatableSalesReversal, VatAmountReversal, GlInventoryCostReversal, CreatedBy, CreatedAt) " &
+                        "VALUES (@rtvId, @grlId, @batchId, 1, 'Complete Fertilizer', 2, 112.0000, 100.0000, 0, 224.0000, 200.0000, 24.0000, 200.0000, 'manager', @rtvDt);",
+                        ("@rtvId", rtvId), ("@grlId", grlId), ("@batchId", batchId), ("@rtvDt", novRtvUtc))
+                    Dim pid As Long = Await ExecScalarAsync(conn,
+                        "SELECT Id FROM Acc_FinancialPeriods WHERE PeriodType = 'Monthly' AND StartDate <= @recDt AND EndDate > @recDt LIMIT 1;",
+                        ("@recDt", novReceiptUtc))
+                    Dim je1 As Long = Await ExecScalarAsync(conn,
+                        "INSERT INTO Acc_JournalEntries (JournalNumber, EntryType, SourceApp, SourceReference, PeriodId, EntryDateUtc, Description, CreatedBy, CreatedAt) " &
+                        "VALUES ('JV-CUJ-R1', 2, 'VISTA.Procurement', 'GR-ACC-CUJ1', @pid, @recDt, 'CUJ Receipt', 'manager', @recDt); SELECT LAST_INSERT_ID();",
+                        ("@pid", pid), ("@recDt", novReceiptUtc))
+                    Await ExecNonQueryAsync(conn,
+                        "INSERT INTO Acc_JournalEntryLines (JournalEntryId, AccountCode, Debit, Credit, LineMemo) VALUES " &
+                        "(@je1, '1200', 1000.00, 0.00, 'Inv'), (@je1, '1150', 120.00, 0.00, 'VAT'), (@je1, '2010', 0.00, 1120.00, 'AP');",
+                        ("@je1", je1))
+                    Dim je2 As Long = Await ExecScalarAsync(conn,
+                        "INSERT INTO Acc_JournalEntries (JournalNumber, EntryType, SourceApp, SourceReference, PeriodId, EntryDateUtc, Description, CreatedBy, CreatedAt) " &
+                        "VALUES ('JV-CUJ-R2', 2, 'VISTA.Procurement', 'RTV-ACC-CUJ1', @pid, @rtvDt, 'CUJ RTV', 'manager', @rtvDt); SELECT LAST_INSERT_ID();",
+                        ("@pid", pid), ("@rtvDt", novRtvUtc))
+                    Await ExecNonQueryAsync(conn,
+                        "INSERT INTO Acc_JournalEntryLines (JournalEntryId, AccountCode, Debit, Credit, LineMemo) VALUES " &
+                        "(@je2, '2010', 224.00, 0.00, 'AP Credit'), (@je2, '1200', 0.00, 200.00, 'Inv Rev'), (@je2, '1150', 0.00, 24.00, 'VAT Rev');",
+                        ("@je2", je2))
+                End Using
+
+                SignIn(UserRole.Accountant, 7, "accountant")
+
+                Dim recon = Await svcs.Statements.GetSubLedgerReconciliationAsync(ReportPeriodScope.Monthly, 2026, 11)
+                Assert.True(recon.IsReconciled)
+                Assert.All(recon.Items, Sub(it) Assert.Equal(0.00D, it.Variance))
+                Assert.Contains(recon.Items, Function(it) it.GlBalance = 800.00D AndAlso it.SubLedgerBalance = 800.00D)
+                Assert.Contains(recon.Items, Function(it) it.GlBalance = 896.00D AndAlso it.SubLedgerBalance = 896.00D)
+                Assert.Contains(recon.Items, Function(it) it.GlBalance = -96.00D AndAlso it.SubLedgerBalance = -96.00D)
+
+                Dim vatDraft = Await svcs.Vat.GenerateReturnAsync(New GenerateVatReturnRequest() With {
+                    .Year = 2026,
+                    .Period = 11,
+                    .FormType = BirFormType.Form2550M
+                })
+                Assert.Equal(800.00D, vatDraft.TotalVatablePurchases)
+                Assert.Equal(96.00D, vatDraft.TotalInputVat)
+                Assert.Contains(vatDraft.Lines, Function(ln) ln.SourceTable = "Pur_VendorReturnLines" AndAlso ln.InputVat = -24.00D)
+
+                Dim slp = Await svcs.Vat.GetVatReliefAsync(VatReliefType.PurchasesSlp, 2026, 11)
+                Assert.Equal(800.00D, slp.TotalVatableAmount)
+                Assert.Equal(96.00D, slp.TotalVatAmount)
+                Assert.Contains(slp.Lines, Function(r) r.ReferenceNumber = "RTV-ACC-CUJ1" AndAlso r.VatAmount = -24.00D)
+
+                Dim aging = Await svcs.Statements.GetCombinedAgingAsync(New Date(2026, 11, 30))
+                Assert.Single(aging.ApRows)
+                Assert.Equal(896.00D, aging.ApTotal)
+            Finally
                 RestoreNonReceiptBaseline(adminConn)
             End Try
         End Function
@@ -1135,6 +1238,26 @@ Namespace Database
             Using cmd As MySqlCommand = conn.CreateCommand()
                 cmd.CommandText = sql
                 Return Await cmd.ExecuteScalarAsync()
+            End Using
+        End Function
+
+        Private Shared Async Function ExecScalarAsync(conn As MySqlConnection, sqlText As String, ParamArray p As (Name As String, Val As Object)()) As Task(Of Long)
+            Using c As MySqlCommand = conn.CreateCommand()
+                c.CommandText = sqlText
+                For Each kv In p
+                    c.Parameters.AddWithValue(kv.Name, kv.Val)
+                Next
+                Return Convert.ToInt64(Await c.ExecuteScalarAsync())
+            End Using
+        End Function
+
+        Private Shared Async Function ExecNonQueryAsync(conn As MySqlConnection, sqlText As String, ParamArray p As (Name As String, Val As Object)()) As Task
+            Using c As MySqlCommand = conn.CreateCommand()
+                c.CommandText = sqlText
+                For Each kv In p
+                    c.Parameters.AddWithValue(kv.Name, kv.Val)
+                Next
+                Await c.ExecuteNonQueryAsync()
             End Using
         End Function
     End Class

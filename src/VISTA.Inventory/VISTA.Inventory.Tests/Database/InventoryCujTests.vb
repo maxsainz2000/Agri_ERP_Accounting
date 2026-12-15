@@ -62,6 +62,7 @@ Namespace Database
                     "DELETE FROM Acc_ExpenseRecords;",
                     "DELETE FROM Inv_ProductPriceHistory;",
                     "DELETE FROM Inv_StockAlertConfigs;",
+                    "DELETE FROM Pur_RestockRequests;",
                     "DELETE FROM Inv_StockMovements;",
                     "DELETE FROM Inv_StockBatches;",
                     "DELETE FROM Inv_Products WHERE Id > 20;",

@@ -213,6 +213,7 @@ Namespace Domain
     End Class
 
     Public Class VatSourcePurchaseLine
+        Public Property SourceTable As String = "Pur_GoodsReceiptLines"
         Public Property SourceRowId As Long
         Public Property TransactionDate As DateTime
         Public Property VatClassification As VatTreatment

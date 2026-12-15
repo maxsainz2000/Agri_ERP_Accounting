@@ -38,7 +38,7 @@ Namespace Repositories
 
                     Dim whereSql As String = If(whereClauses.Count > 0, " WHERE " & String.Join(" AND ", whereClauses), String.Empty)
                     cmd.CommandText =
-                        "SELECT Id, Name, ContactPerson, Phone, Email, Address, DefaultLeadTimeDays, Notes, " &
+                        "SELECT Id, Name, ContactPerson, Phone, Email, Address, DefaultLeadTimeDays, TaxIdNumber, PaymentTermsDays, Notes, " &
                         "IsDeleted, DeletedBy, DeletedAt, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                         $"FROM Pur_Vendors{whereSql} ORDER BY IsDeleted ASC, Name ASC;"
 
@@ -60,7 +60,7 @@ Namespace Repositories
             Optional ct As CancellationToken = Nothing) As Task(Of Vendor) Implements IVendorCatalogStore.GetVendorByIdAsync
 
             Dim sql As String =
-                "SELECT Id, Name, ContactPerson, Phone, Email, Address, DefaultLeadTimeDays, Notes, " &
+                "SELECT Id, Name, ContactPerson, Phone, Email, Address, DefaultLeadTimeDays, TaxIdNumber, PaymentTermsDays, Notes, " &
                 "IsDeleted, DeletedBy, DeletedAt, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                 $"FROM Pur_Vendors WHERE Id = @id LIMIT 1{LockClause(lockMode)};"
 
@@ -103,7 +103,7 @@ Namespace Repositories
             Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
                 cmd.Transaction = mysqlTx.Transaction
                 cmd.CommandText =
-                    "SELECT 1 FROM Pur_PurchaseOrders WHERE VendorId = @vendorId AND IsDeleted = 0 AND Status < 5 LIMIT 1;"
+                    "SELECT 1 FROM Pur_PurchaseOrders WHERE VendorId = @vendorId AND IsDeleted = 0 AND Status IN (1, 2, 3, 4) LIMIT 1;"
                 cmd.Parameters.AddWithValue("@vendorId", vendorId)
                 Dim scalar As Object = Await cmd.ExecuteScalarAsync(ct).ConfigureAwait(False)
                 Return scalar IsNot Nothing AndAlso scalar IsNot DBNull.Value
@@ -137,8 +137,8 @@ Namespace Repositories
                     cmd.Transaction = mysqlTx.Transaction
                     cmd.CommandText =
                         "INSERT INTO Pur_Vendors " &
-                        "(Name, ContactPerson, Phone, Email, Address, DefaultLeadTimeDays, Notes, IsDeleted, CreatedBy, CreatedAt, RowVersion) " &
-                        "VALUES (@name, @contact, @phone, @email, @address, @leadDays, @notes, 0, @createdBy, @createdAt, 1); " &
+                        "(Name, ContactPerson, Phone, Email, Address, DefaultLeadTimeDays, TaxIdNumber, PaymentTermsDays, Notes, IsDeleted, CreatedBy, CreatedAt, RowVersion) " &
+                        "VALUES (@name, @contact, @phone, @email, @address, @leadDays, @tin, @termsDays, @notes, 0, @createdBy, @createdAt, 1); " &
                         "SELECT LAST_INSERT_ID();"
                     cmd.Parameters.AddWithValue("@name", vendor.Name)
                     cmd.Parameters.AddWithValue("@contact", vendor.ContactPerson)
@@ -146,6 +146,8 @@ Namespace Repositories
                     cmd.Parameters.AddWithValue("@email", ToDbValue(vendor.Email))
                     cmd.Parameters.AddWithValue("@address", vendor.Address)
                     cmd.Parameters.AddWithValue("@leadDays", vendor.DefaultLeadTimeDays)
+                    cmd.Parameters.AddWithValue("@tin", ToDbValue(vendor.TaxIdNumber))
+                    cmd.Parameters.AddWithValue("@termsDays", vendor.PaymentTermsDays)
                     cmd.Parameters.AddWithValue("@notes", ToDbValue(vendor.Notes))
                     cmd.Parameters.AddWithValue("@createdBy", vendor.CreatedBy)
                     cmd.Parameters.AddWithValue("@createdAt", vendor.CreatedAt)
@@ -169,7 +171,7 @@ Namespace Repositories
                     cmd.CommandText =
                         "UPDATE Pur_Vendors " &
                         "SET Name = @name, ContactPerson = @contact, Phone = @phone, Email = @email, " &
-                        "Address = @address, DefaultLeadTimeDays = @leadDays, Notes = @notes, " &
+                        "Address = @address, DefaultLeadTimeDays = @leadDays, TaxIdNumber = @tin, PaymentTermsDays = @termsDays, Notes = @notes, " &
                         "ModifiedBy = @modBy, ModifiedAt = @modAt, RowVersion = RowVersion + 1 " &
                         "WHERE Id = @id AND RowVersion = @expectedRowVersion AND IsDeleted = 0;"
                     cmd.Parameters.AddWithValue("@name", vendor.Name)
@@ -178,6 +180,8 @@ Namespace Repositories
                     cmd.Parameters.AddWithValue("@email", ToDbValue(vendor.Email))
                     cmd.Parameters.AddWithValue("@address", vendor.Address)
                     cmd.Parameters.AddWithValue("@leadDays", vendor.DefaultLeadTimeDays)
+                    cmd.Parameters.AddWithValue("@tin", ToDbValue(vendor.TaxIdNumber))
+                    cmd.Parameters.AddWithValue("@termsDays", vendor.PaymentTermsDays)
                     cmd.Parameters.AddWithValue("@notes", ToDbValue(vendor.Notes))
                     cmd.Parameters.AddWithValue("@modBy", ToDbValue(vendor.ModifiedBy))
                     cmd.Parameters.AddWithValue("@modAt", ToDbValue(vendor.ModifiedAt))
@@ -575,6 +579,8 @@ Namespace Repositories
                 .Email = reader.GetNullableString("Email"),
                 .Address = If(reader.GetNullableString("Address"), String.Empty),
                 .DefaultLeadTimeDays = reader.GetInt32Safe("DefaultLeadTimeDays"),
+                .TaxIdNumber = reader.GetNullableString("TaxIdNumber"),
+                .PaymentTermsDays = reader.GetInt32Safe("PaymentTermsDays"),
                 .Notes = reader.GetNullableString("Notes"),
                 .IsDeleted = reader.GetBooleanSafe("IsDeleted"),
                 .DeletedBy = reader.GetNullableString("DeletedBy"),

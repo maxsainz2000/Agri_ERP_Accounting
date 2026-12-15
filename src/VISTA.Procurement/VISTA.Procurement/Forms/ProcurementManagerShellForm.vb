@@ -5,6 +5,7 @@ Option Compare Binary
 Imports System.Drawing
 Imports System.Windows.Forms
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class ProcurementManagerShellForm
@@ -62,7 +63,10 @@ Public Class ProcurementManagerShellForm
         AddHandler Shown, Async Sub(s, e)
                                 If _services IsNot Nothing Then
                                     Await NavigateToAsync("Dashboard")
-                                    If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+                                    If _bell IsNot Nothing Then
+                                        Await _bell.RefreshAsync()
+                                        _bell.StartAutoRefresh(60000, Function() Not IsDisposed AndAlso Visible AndAlso SessionContext.IsAuthenticated AndAlso Form.ActiveForm IsNot Nothing AndAlso Not ProcurementShellHelper.HasOpenModalDialog(Me))
+                                    End If
                                 Else
                                     ShowPreviewScreen("Dashboard")
                                 End If
@@ -120,7 +124,15 @@ Public Class ProcurementManagerShellForm
         ProcurementShellHelper.HighlightActiveNavButton(_navButtons, normalized)
 
         Dim isPreview As Boolean = (_services Is Nothing)
-        Dim created = ProcurementShellHelper.CreateScreenControl(normalized, _role, _services, isPreview)
+        Dim created = ProcurementShellHelper.CreateScreenControl(
+            normalized,
+            _role,
+            _services,
+            isPreview,
+            Nothing,
+            Async Function()
+                If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+            End Function)
         _activeRefreshAction = created.RefreshAction
         Dim comp As SuppliersAndReorderCompositeControl = TryCast(created.Control, SuppliersAndReorderCompositeControl)
         Dim subTabSelected As Boolean = False
@@ -153,6 +165,7 @@ Public Class ProcurementManagerShellForm
         If _activeRefreshAction Is Nothing Then Return
         Try
             Await _activeRefreshAction()
+            If _bell IsNot Nothing Then Await _bell.RefreshAsync()
             stsFreshness.Text = ProcurementShellHelper.FormatFreshnessStatus()
         Catch ex As Exception
             ProcurementShellHelper.ShowWarning(Me, ex.Message)

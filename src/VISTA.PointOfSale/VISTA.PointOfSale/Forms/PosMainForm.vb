@@ -6,6 +6,7 @@ Imports System.Drawing
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Services
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class PosMainForm
@@ -103,7 +104,10 @@ Public Class PosMainForm
             Catch
             End Try
             Await NavigateToAsync("Counter Checkout")
-            If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+            If _bell IsNot Nothing Then
+                Await _bell.RefreshAsync()
+                _bell.StartAutoRefresh(60000, Function() Not IsDisposed AndAlso Visible AndAlso SessionContext.IsAuthenticated AndAlso Form.ActiveForm IsNot Nothing AndAlso Not PosShellHelper.HasOpenModalDialog(Me))
+            End If
         Else
             ShowPreviewScreen(If(String.IsNullOrWhiteSpace(_initialPreviewScreen), "Counter Checkout", _initialPreviewScreen))
         End If
@@ -161,6 +165,7 @@ Public Class PosMainForm
                         termId,
                         _services?.CashierShift,
                         _services?.PaymentIntent)
+                    AddHandler _cachedSalesCart.DataMutated, Async Sub(s, ev) If _bell IsNot Nothing Then Await _bell.RefreshAsync()
                 End If
                 If isPreview Then _cachedSalesCart.SeedPreviewCart()
                 Return (_cachedSalesCart, Function() _cachedSalesCart.RefreshDataAsync())
@@ -173,6 +178,7 @@ Public Class PosMainForm
                     termId,
                     False,
                     _services?.PaymentIntent)
+                AddHandler ctrl.ShiftStateChanged, Async Sub(s, ev) If _bell IsNot Nothing Then Await _bell.RefreshAsync()
                 If isPreview Then ctrl.LoadPreviewSampleData()
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Transactions", "Transaction History"
@@ -188,10 +194,12 @@ Public Class PosMainForm
                     _services?.PaymentIntent,
                     _services?.CashierShift,
                     termId)
+                AddHandler ctrl.DataMutated, Async Sub(s, ev) If _bell IsNot Nothing Then Await _bell.RefreshAsync()
                 If isPreview Then ctrl.LoadPreviewSampleData()
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Utang (Credit)", "Customer Utang"
                 Dim ctrl As New CreditManagementControl(_services?.Credit, False, _services?.CashierShift, _services?.VatSettings, termId)
+                AddHandler ctrl.DataMutated, Async Sub(s, ev) If _bell IsNot Nothing Then Await _bell.RefreshAsync()
                 If isPreview Then ctrl.LoadPreviewSampleData()
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case Else
@@ -227,6 +235,22 @@ Public Class PosMainForm
             End Try
         End If
     End Function
+
+    Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        If keyData = Keys.F5 AndAlso _services IsNot Nothing AndAlso Not PosShellHelper.HasOpenModalDialog(Me) Then
+            RunF5RefreshAsync()
+            Return True
+        End If
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
+
+    Private Async Sub RunF5RefreshAsync()
+        Try
+            If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+        Catch ex As Exception
+            UiPreviewContext.ShowWarning(Me, ex.Message, "VISTA Point of Sale")
+        End Try
+    End Sub
 
     Private Sub btnSignOut_Click(sender As Object, e As EventArgs) Handles btnSignOut.Click
         PosShellHelper.CancelActiveControlRefresh(pnlContentHost)

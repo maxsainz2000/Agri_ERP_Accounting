@@ -13,16 +13,25 @@ Imports VISTA.Shared.Exporting
 Imports VISTA.Shared.UI
 
 Public Class StockDashboardControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _dashboardService As StockDashboardService
     Private ReadOnly _catalogService As ProductCatalogService
+    Private ReadOnly _restockService As RestockRequestService
     Private ReadOnly _role As UserRole
     Private _refreshCts As CancellationTokenSource
     Private _lastData As StockDashboardDto
 
-    Public Sub New(dashboardService As StockDashboardService, catalogService As ProductCatalogService, role As UserRole)
+    Public Sub New(
+        dashboardService As StockDashboardService,
+        catalogService As ProductCatalogService,
+        role As UserRole,
+        Optional restockService As RestockRequestService = Nothing)
+
         InitializeComponent()
         _dashboardService = dashboardService
         _catalogService = catalogService
+        _restockService = restockService
         _role = role
 
         ApplyTheme()
@@ -31,7 +40,10 @@ Public Class StockDashboardControl
 
         If role = UserRole.Owner Then
             btnAlertSettings.Visible = False
+            btnRequestRestock.Visible = False
         End If
+        AddHandler dgvStock.SelectionChanged, Sub(s, e) UpdateToolbarSelectionState()
+        UpdateToolbarSelectionState()
     End Sub
 
     Private Sub ApplyTheme()
@@ -77,8 +89,14 @@ Public Class StockDashboardControl
 
         VistaControlStyling.StyleSecondaryButton(btnViewDetail, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnAlertSettings, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnRequestRestock, UiDensityProfile.ErpOperational)
         VistaControlStyling.StylePrimaryButton(btnRefresh, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnExportTools, UiDensityProfile.ErpOperational)
+        For Each btn As Button In {btnViewDetail, btnAlertSettings, btnRequestRestock, btnRefresh, btnExportTools}
+            btn.AutoSizeMode = AutoSizeMode.GrowAndShrink
+            btn.MinimumSize = New System.Drawing.Size(0, VistaDpiHelper.ScalePx(30, Me))
+            btn.Padding = New Padding(VistaDpiHelper.ScalePx(8, Me), 0, VistaDpiHelper.ScalePx(8, Me), 0)
+        Next
 
         dgvStock.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
     End Sub
@@ -413,6 +431,7 @@ Public Class StockDashboardControl
             Using dlg As New AlertConfigDialog(_catalogService, cfg)
                 If dlg.ShowDialog(Me) = DialogResult.OK Then
                     Await RefreshDataAsync()
+                    RaiseEvent DataMutated(Me, EventArgs.Empty)
                 End If
             End Using
         Catch ex As Exception
@@ -420,10 +439,41 @@ Public Class StockDashboardControl
         End Try
     End Sub
 
+    Private Sub UpdateToolbarSelectionState()
+        Dim hasSel As Boolean = (dgvStock.SelectedRows.Count > 0) AndAlso (TryCast(dgvStock.SelectedRows(0).Tag, ProductDashboardRowDto) IsNot Nothing)
+        btnViewDetail.Enabled = hasSel
+        btnAlertSettings.Enabled = hasSel AndAlso (_role <> UserRole.Owner)
+        btnRequestRestock.Enabled = hasSel AndAlso (_role <> UserRole.Owner)
+    End Sub
+
+    Private Async Sub btnRequestRestock_Click(sender As Object, e As EventArgs) Handles btnRequestRestock.Click
+        If _role = UserRole.Owner OrElse dgvStock.SelectedRows.Count = 0 Then Return
+        Dim row = TryCast(dgvStock.SelectedRows(0).Tag, ProductDashboardRowDto)
+        If row Is Nothing Then Return
+        Using dlg As New RequestRestockDialog(_restockService, row, _role, openHistoryTab:=False)
+            dlg.ShowDialog(Me)
+            If dlg.WasMutated Then
+                Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
+            End If
+        End Using
+    End Sub
+
     Private Sub btnExportTools_Click(sender As Object, e As EventArgs) Handles btnExportTools.Click
         InventoryShellHelper.ShowToolsMenu(btnExportTools, {
+            ("Restock Requests...", _restockService IsNot Nothing, Sub() OpenRestockRequestsHistory()),
             ("Stock Valuation PDF...", _lastData IsNot Nothing, Sub() ExportValuationPdf())
         })
+    End Sub
+
+    Private Async Sub OpenRestockRequestsHistory()
+        Using dlg As New RequestRestockDialog(_restockService, Nothing, _role, openHistoryTab:=True)
+            dlg.ShowDialog(Me)
+            If dlg.WasMutated Then
+                Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
+            End If
+        End Using
     End Sub
 
     Private Sub ExportValuationPdf()

@@ -13,6 +13,8 @@ Imports VISTA.Shared.Finance
 Imports VISTA.Shared.UI
 
 Public Class GoodsReceivingControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _poService As PurchaseOrderService
     Private ReadOnly _receivingService As GoodsReceivingService
     Private _submittedOrders As List(Of PurchaseOrder) = New List(Of PurchaseOrder)()
@@ -247,10 +249,20 @@ Public Class GoodsReceivingControl
                 })
             Next
 
-            Dim receipt As GoodsReceipt = Await _receivingService.ReceiveGoodsAsync(_activePo.Id, _activePo.RowVersion, dtos, txtNotes.Text)
+            Dim receipt As GoodsReceipt = Await _receivingService.ReceiveGoodsAsync(
+                _activePo.Id,
+                _activePo.RowVersion,
+                dtos,
+                txtNotes.Text,
+                Nothing,
+                txtSupplierInvoice.Text,
+                txtSupplierDr.Text)
             MessageBox.Show($"Goods receipt '{receipt.ReceiptNumber}' posted.", "VISTA.Procurement", MessageBoxButtons.OK, MessageBoxIcon.Information)
             txtNotes.Clear()
+            txtSupplierInvoice.Clear()
+            txtSupplierDr.Clear()
             Await RefreshDataAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
             Return
         Catch ex As ConcurrencyConflictException
             Using conflict As New ConcurrencyConflictForm(ex.Message)
@@ -270,6 +282,7 @@ Public Class GoodsReceivingControl
                                                                             Using dlg As New PriceChangeAlertsDialog(_receivingService)
                                                                                 dlg.ShowDialog(FindForm())
                                                                             End Using
+                                                                            RaiseEvent DataMutated(Me, EventArgs.Empty)
                                                                         End Sub)
         })
     End Sub

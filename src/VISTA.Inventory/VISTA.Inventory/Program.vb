@@ -61,9 +61,11 @@ Module Program
         Dim catalogStore As New InventoryCatalogStore(factory)
         Dim operationsStore As New StockOperationsStore(factory)
         Dim analyticsStore As New InventoryAnalyticsStore(factory)
+        Dim restockStore As New RestockRequestStore(factory)
 
         Dim expirySvc As New ExpiryTrackingService(txRunner, catalogStore, operationsStore)
         Dim dashSvc As New StockDashboardService(analyticsStore)
+        Dim restockSvc As New RestockRequestService(txRunner, catalogStore, operationsStore, analyticsStore, restockStore)
         Dim services As New InventoryServices(
             New ProductCatalogService(txRunner, catalogStore, operationsStore),
             expirySvc,
@@ -71,7 +73,8 @@ Module Program
             New InventoryAuditService(txRunner, catalogStore, operationsStore),
             dashSvc,
             authService,
-            New InventoryNotificationQueryService(dashSvc, expirySvc))
+            New InventoryNotificationQueryService(dashSvc, expirySvc),
+            restockSvc)
 
         RunSessionLoop(factory, authService, services, config.AppName)
     End Sub

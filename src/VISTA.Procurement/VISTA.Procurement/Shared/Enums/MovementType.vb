@@ -11,6 +11,7 @@ Namespace Global.VISTA.Shared.Enums
         Public Const Receipt As String = "Receipt"
         Public Const Shrinkage As String = "Shrinkage"
         Public Const [Return] As String = "Return"
+        Public Const VendorReturn As String = "VendorReturn"
         Public Const Adjustment As String = "Adjustment"
 
         Private Sub New()

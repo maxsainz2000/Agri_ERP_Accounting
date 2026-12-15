@@ -265,6 +265,14 @@ Namespace Preview
             Public Function InsertActivityLogAsync(tx As IPurchasingTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IPurchaseOrderIntakeStore.InsertActivityLogAsync
                 Return Task.CompletedTask
             End Function
+
+            Public Function CancelSubmittedPurchaseOrderAsync(tx As IPurchasingTransaction, poId As Integer, expectedRowVersion As ULong, cancelledBy As String, cancelledAtUtc As DateTime, reason As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.CancelSubmittedPurchaseOrderAsync
+                Return Task.FromResult(1)
+            End Function
+
+            Public Function HasGoodsReceiptsForPoAsync(tx As IPurchasingTransaction, poId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of Boolean) Implements IPurchaseOrderIntakeStore.HasGoodsReceiptsForPoAsync
+                Return Task.FromResult(False)
+            End Function
         End Class
 
         Private NotInheritable Class PreviewReorderStore
@@ -327,6 +335,52 @@ Namespace Preview
 
             Public Function UpsertReorderConfigAsync(tx As IPurchasingTransaction, config As ReorderConfig, expectedRowVersion As ULong?, user As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.UpsertReorderConfigAsync
                 Return Task.FromResult(1)
+            End Function
+
+            Public Function SyncProductMinimumThresholdAsync(tx As IPurchasingTransaction, productId As Integer, minimumThreshold As Integer, modifiedBy As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task Implements IReorderStore.SyncProductMinimumThresholdAsync
+                Return Task.CompletedTask
+            End Function
+
+            Public Function GetNetPosSales30DaysAsync(windowStartUtc As DateTime, windowEndUtcExclusive As DateTime, Optional tx As IPurchasingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyDictionary(Of Integer, Integer)) Implements IReorderStore.GetNetPosSales30DaysAsync
+                Dim d As IReadOnlyDictionary(Of Integer, Integer) = New Dictionary(Of Integer, Integer)()
+                Return Task.FromResult(d)
+            End Function
+
+            Public Function GetOnOrderQuantitiesByProductAsync(Optional tx As IPurchasingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyDictionary(Of Integer, Integer)) Implements IReorderStore.GetOnOrderQuantitiesByProductAsync
+                Dim d As IReadOnlyDictionary(Of Integer, Integer) = New Dictionary(Of Integer, Integer)()
+                Return Task.FromResult(d)
+            End Function
+
+            Public Function GetExpiringStockByProductAsync(manilaTodayStartUtc As DateTime, Optional tx As IPurchasingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of (ProductId As Integer, QuantityRemaining As Integer, ExpiryDate As DateTime))) Implements IReorderStore.GetExpiringStockByProductAsync
+                Dim l As IReadOnlyList(Of (ProductId As Integer, QuantityRemaining As Integer, ExpiryDate As DateTime)) = Array.Empty(Of (ProductId As Integer, QuantityRemaining As Integer, ExpiryDate As DateTime))()
+                Return Task.FromResult(l)
+            End Function
+
+            Public Function GetRestockRequestsAsync(Optional statusFilter As String = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RestockRequest)) Implements IReorderStore.GetRestockRequestsAsync
+                Dim l As IReadOnlyList(Of RestockRequest) = Array.Empty(Of RestockRequest)()
+                Return Task.FromResult(l)
+            End Function
+
+            Public Function GetRestockRequestsByIdsForUpdateAsync(tx As IPurchasingTransaction, requestIds As IReadOnlyList(Of Integer), Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RestockRequest)) Implements IReorderStore.GetRestockRequestsByIdsForUpdateAsync
+                Dim l As IReadOnlyList(Of RestockRequest) = Array.Empty(Of RestockRequest)()
+                Return Task.FromResult(l)
+            End Function
+
+            Public Function MarkRestockRequestsConvertedAsync(tx As IPurchasingTransaction, requestIds As IReadOnlyList(Of Integer), convertedPoId As Integer, reviewedBy As String, utcNow As DateTime, reviewNotes As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.MarkRestockRequestsConvertedAsync
+                Return Task.FromResult(0)
+            End Function
+
+            Public Function DismissRestockRequestAsync(tx As IPurchasingTransaction, requestId As Integer, expectedRowVersion As ULong, reviewedBy As String, utcNow As DateTime, reviewNotes As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.DismissRestockRequestAsync
+                Return Task.FromResult(1)
+            End Function
+
+            Public Function GetSuggestionsByIdsForUpdateAsync(tx As IPurchasingTransaction, suggestionIds As IReadOnlyList(Of Integer), Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ReorderSuggestion)) Implements IReorderStore.GetSuggestionsByIdsForUpdateAsync
+                Dim l As IReadOnlyList(Of ReorderSuggestion) = Array.Empty(Of ReorderSuggestion)()
+                Return Task.FromResult(l)
+            End Function
+
+            Public Function MarkSuggestionsAcceptedAsync(tx As IPurchasingTransaction, suggestionIds As IReadOnlyList(Of Integer), convertedPoId As Integer, modifiedBy As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.MarkSuggestionsAcceptedAsync
+                Return Task.FromResult(0)
             End Function
         End Class
 
@@ -456,6 +510,27 @@ Namespace Preview
                 Case "PriceChangeAlertsDialog"
                     SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
                     Return New PriceChangeAlertsDialog(previewServices.GoodsReceiving)
+                Case "ReorderToPoDialog"
+                    Dim vendors As IReadOnlyList(Of Vendor) = previewServices.Vendors.GetAllAsync(False).GetAwaiter().GetResult()
+                    Dim rtpDlg As New ReorderToPoDialog(Nothing, Nothing, vendors)
+                    rtpDlg.LoadPreviewSampleData()
+                    Return rtpDlg
+                Case "CancelPurchaseOrderDialog"
+                    Dim subPo As New PurchaseOrder() With {
+                        .Id = 2, .OrderNumber = "PO-2026-0002", .VendorName = "AgriChem Supplies", .TotalAmount = 10500D, .Status = PurchaseOrderStatus.Submitted, .RowVersion = 1UL
+                    }
+                    Return New CancelPurchaseOrderDialog(Nothing, subPo)
+                Case "VendorReturnDialog"
+                    Dim recPo As New PurchaseOrder() With {
+                        .Id = 3, .OrderNumber = "PO-2026-0003", .VendorName = "AgriChem Supplies", .TotalAmount = 10500D, .Status = PurchaseOrderStatus.Received, .RowVersion = 1UL
+                    }
+                    Dim vrDlg As New VendorReturnDialog(Nothing, recPo)
+                    vrDlg.LoadPreviewSampleData()
+                    Return vrDlg
+                Case "VendorReturnHistoryDialog"
+                    Dim vrhDlg As New VendorReturnHistoryDialog(Nothing, Nothing, Nothing, UserRole.Manager)
+                    vrhDlg.LoadPreviewSampleData()
+                    Return vrhDlg
                 Case "ConcurrencyConflictForm"
                     Return New ConcurrencyConflictForm()
                 Case "SessionTimeoutWarningForm"

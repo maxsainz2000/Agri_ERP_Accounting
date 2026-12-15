@@ -349,6 +349,75 @@ Namespace Services
                 ct)
         End Function
 
+        Public Function CancelSubmittedAsync(
+            poId As Integer,
+            expectedRowVersion As ULong,
+            reason As String,
+            Optional ct As CancellationToken = Nothing) As Task(Of PurchaseOrder)
+
+            SessionWriteGuard.AssertCanWriteWithPermission(
+                PermissionCodes.PUR_PO_APPROVE,
+                UserRole.Manager,
+                UserRole.SuperAdmin)
+
+            Dim trimmedReason As String = If(reason, String.Empty).Trim()
+            If String.IsNullOrWhiteSpace(trimmedReason) Then
+                Throw New ArgumentException("Cancellation reason is required.", NameOf(reason))
+            End If
+            If trimmedReason.Length > 500 Then
+                trimmedReason = trimmedReason.Substring(0, 500)
+            End If
+
+            Return _txRunner.RunInTransactionAsync(
+                Async Function(tx As IPurchasingTransaction, txCt As CancellationToken) As Task(Of PurchaseOrder)
+                    Dim existing As PurchaseOrder = Await _intakeStore.GetPurchaseOrderByIdAsync(poId, tx, True, txCt).ConfigureAwait(False)
+                    If existing Is Nothing Then
+                        Throw New InvalidOperationException($"Purchase order {poId} was not found.")
+                    End If
+                    If existing.RowVersion <> expectedRowVersion Then
+                        Throw New ConcurrencyConflictException("Pur_PurchaseOrders", poId.ToString())
+                    End If
+                    If existing.IsDeleted OrElse existing.Status <> PurchaseOrderStatus.Submitted Then
+                        Throw New InvalidOperationException("Only non-deleted Submitted purchase orders can be cancelled.")
+                    End If
+                    If Await _intakeStore.HasGoodsReceiptsForPoAsync(tx, poId, txCt).ConfigureAwait(False) Then
+                        Throw New InvalidOperationException("Cannot cancel a purchase order that already has goods receipts.")
+                    End If
+
+                    Dim utcNow As DateTime = ManilaBusinessClock.UtcNow()
+                    Dim user As String = SessionContext.CurrentUsername
+                    Dim rows As Integer = Await _intakeStore.CancelSubmittedPurchaseOrderAsync(
+                        tx, poId, expectedRowVersion, user, utcNow, trimmedReason, txCt).ConfigureAwait(False)
+                    If rows <> 1 Then
+                        Throw New ConcurrencyConflictException("Pur_PurchaseOrders", poId.ToString())
+                    End If
+
+                    existing.Status = PurchaseOrderStatus.Cancelled
+                    existing.CancelledBy = user
+                    existing.CancelledAt = utcNow
+                    existing.CancellationReason = trimmedReason
+                    existing.ModifiedBy = user
+                    existing.ModifiedAt = utcNow
+                    existing.RowVersion = expectedRowVersion + 1UL
+
+                    Await _intakeStore.InsertActivityLogAsync(tx, New ActivityLogEntry() With {
+                        .SourceApp = "VISTA.Procurement",
+                        .UserId = SessionContext.CurrentUserId,
+                        .Username = user,
+                        .UserRole = CInt(SessionContext.CurrentRole),
+                        .ActionType = ActivityActionTypes.PO_CANCELLED,
+                        .EntityType = "Pur_PurchaseOrders",
+                        .EntityId = poId.ToString(),
+                        .Summary = $"Cancelled PO {existing.OrderNumber} ({existing.VendorName}): {trimmedReason}",
+                        .OccurredAtUtc = utcNow,
+                        .IsSuccess = True
+                    }, txCt).ConfigureAwait(False)
+
+                    Return existing
+                End Function,
+                ct)
+        End Function
+
         Public Function GetDashboardSummaryAsync(Optional ct As CancellationToken = Nothing) As Task(Of PurchasingDashboardSummaryDto)
             ProcurementAccessGuard.AssertCanView()
             Dim todayManila As Date = ManilaBusinessClock.TodayManila()

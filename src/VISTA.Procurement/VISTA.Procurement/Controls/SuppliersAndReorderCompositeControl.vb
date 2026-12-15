@@ -7,6 +7,8 @@ Imports VISTA.Shared.Enums
 Imports VISTA.Shared.UI
 
 Public Class SuppliersAndReorderCompositeControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _services As ProcurementServices
     Private ReadOnly _role As UserRole
     Private ReadOnly _isPreview As Boolean
@@ -86,7 +88,8 @@ Public Class SuppliersAndReorderCompositeControl
                 If _isPreview Then vc.LoadPreviewSampleData(_role)
                 ctrl = vc
             Case "Reorder Suggestions"
-                Dim rs As New ReorderSuggestionsControl(_services?.Reorder, _services?.Vendors)
+                Dim rs As New ReorderSuggestionsControl(_services?.Reorder, _services?.Vendors, _services?.VendorProducts)
+                AddHandler rs.DataMutated, Sub(s, e) RaiseEvent DataMutated(Me, EventArgs.Empty)
                 rs.ApplyRolePermissions(_role)
                 If _isPreview Then rs.LoadPreviewSampleData(_role)
                 ctrl = rs

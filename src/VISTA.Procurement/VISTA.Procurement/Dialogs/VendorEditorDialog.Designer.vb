@@ -33,6 +33,10 @@ Partial Class VendorEditorDialog
     Friend WithEvents txtAddress As System.Windows.Forms.TextBox
     Friend WithEvents lblLeadTime As System.Windows.Forms.Label
     Friend WithEvents nudLeadTime As System.Windows.Forms.NumericUpDown
+    Friend WithEvents lblTaxId As System.Windows.Forms.Label
+    Friend WithEvents txtTaxId As System.Windows.Forms.TextBox
+    Friend WithEvents lblPaymentTerms As System.Windows.Forms.Label
+    Friend WithEvents nudPaymentTerms As System.Windows.Forms.NumericUpDown
     Friend WithEvents lblNotes As System.Windows.Forms.Label
     Friend WithEvents txtNotes As System.Windows.Forms.TextBox
     Friend WithEvents lblError As System.Windows.Forms.Label
@@ -58,6 +62,10 @@ Partial Class VendorEditorDialog
         Me.txtAddress = New System.Windows.Forms.TextBox()
         Me.lblLeadTime = New System.Windows.Forms.Label()
         Me.nudLeadTime = New System.Windows.Forms.NumericUpDown()
+        Me.lblTaxId = New System.Windows.Forms.Label()
+        Me.txtTaxId = New System.Windows.Forms.TextBox()
+        Me.lblPaymentTerms = New System.Windows.Forms.Label()
+        Me.nudPaymentTerms = New System.Windows.Forms.NumericUpDown()
         Me.lblNotes = New System.Windows.Forms.Label()
         Me.txtNotes = New System.Windows.Forms.TextBox()
         Me.lblError = New System.Windows.Forms.Label()
@@ -66,6 +74,7 @@ Partial Class VendorEditorDialog
         Me.btnSave = New System.Windows.Forms.Button()
         Me.btnCancel = New System.Windows.Forms.Button()
         CType(Me.nudLeadTime, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.nudPaymentTerms, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tlpRoot.SuspendLayout()
         Me.tlpFields.SuspendLayout()
         Me.flpButtons.SuspendLayout()
@@ -100,8 +109,8 @@ Partial Class VendorEditorDialog
         Me.tlpFields.Dock = System.Windows.Forms.DockStyle.Top
         Me.tlpFields.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
         Me.tlpFields.Name = "tlpFields"
-        Me.tlpFields.RowCount = 7
-        For i As Integer = 0 To 6
+        Me.tlpFields.RowCount = 9
+        For i As Integer = 0 To 8
             Me.tlpFields.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Next
         Me.tlpFields.Controls.Add(Me.lblName, 0, 0)
@@ -116,8 +125,12 @@ Partial Class VendorEditorDialog
         Me.tlpFields.Controls.Add(Me.txtAddress, 1, 4)
         Me.tlpFields.Controls.Add(Me.lblLeadTime, 0, 5)
         Me.tlpFields.Controls.Add(Me.nudLeadTime, 1, 5)
-        Me.tlpFields.Controls.Add(Me.lblNotes, 0, 6)
-        Me.tlpFields.Controls.Add(Me.txtNotes, 1, 6)
+        Me.tlpFields.Controls.Add(Me.lblTaxId, 0, 6)
+        Me.tlpFields.Controls.Add(Me.txtTaxId, 1, 6)
+        Me.tlpFields.Controls.Add(Me.lblPaymentTerms, 0, 7)
+        Me.tlpFields.Controls.Add(Me.nudPaymentTerms, 1, 7)
+        Me.tlpFields.Controls.Add(Me.lblNotes, 0, 8)
+        Me.tlpFields.Controls.Add(Me.txtNotes, 1, 8)
 
         Me.lblName.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblName.AutoSize = True
@@ -187,6 +200,32 @@ Partial Class VendorEditorDialog
         Me.nudLeadTime.Name = "nudLeadTime"
         Me.nudLeadTime.Size = New System.Drawing.Size(120, 24)
 
+        Me.lblTaxId.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblTaxId.AutoSize = True
+        Me.lblTaxId.Margin = New System.Windows.Forms.Padding(0, 4, 12, 8)
+        Me.lblTaxId.Name = "lblTaxId"
+        Me.lblTaxId.Text = "TIN (Optional)"
+
+        Me.txtTaxId.Dock = System.Windows.Forms.DockStyle.Top
+        Me.txtTaxId.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
+        Me.txtTaxId.MaxLength = 32
+        Me.txtTaxId.Name = "txtTaxId"
+        Me.txtTaxId.PlaceholderText = "000-000-000-000"
+
+        Me.lblPaymentTerms.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblPaymentTerms.AutoSize = True
+        Me.lblPaymentTerms.Margin = New System.Windows.Forms.Padding(0, 4, 12, 8)
+        Me.lblPaymentTerms.Name = "lblPaymentTerms"
+        Me.lblPaymentTerms.Text = "Payment Terms (days)"
+
+        Me.nudPaymentTerms.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.nudPaymentTerms.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
+        Me.nudPaymentTerms.Maximum = New Decimal(New Integer() {365, 0, 0, 0})
+        Me.nudPaymentTerms.Minimum = New Decimal(New Integer() {0, 0, 0, 0})
+        Me.nudPaymentTerms.Name = "nudPaymentTerms"
+        Me.nudPaymentTerms.Size = New System.Drawing.Size(120, 24)
+        Me.nudPaymentTerms.Value = New Decimal(New Integer() {30, 0, 0, 0})
+
         Me.lblNotes.Anchor = CType((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left), System.Windows.Forms.AnchorStyles)
         Me.lblNotes.AutoSize = True
         Me.lblNotes.Margin = New System.Windows.Forms.Padding(0, 4, 12, 0)
@@ -241,6 +280,7 @@ Partial Class VendorEditorDialog
         Me.Padding = New System.Windows.Forms.Padding(20)
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent
         CType(Me.nudLeadTime, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.nudPaymentTerms, System.ComponentModel.ISupportInitialize).EndInit()
         Me.tlpRoot.ResumeLayout(False)
         Me.tlpRoot.PerformLayout()
         Me.tlpFields.ResumeLayout(False)

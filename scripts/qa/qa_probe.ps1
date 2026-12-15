@@ -207,7 +207,7 @@ function Get-Sha256Hex([string]$text) {
     }
 }
 
-# 20-table RowVersion closed allowlist
+# 22-table RowVersion closed allowlist
 $rowVersionAllowlist = @{
     'Pur_Vendors'              = @{ PkType = 'Id' }
     'Pur_PurchaseOrders'       = @{ PkType = 'Id' }
@@ -215,6 +215,8 @@ $rowVersionAllowlist = @{
     'Pur_VendorProducts'       = @{ PkType = 'Id' }
     'Pur_ReorderConfigs'       = @{ PkType = 'Id' }
     'Pur_OrderSequences'       = @{ PkType = 'SeqKey' }
+    'Pur_RestockRequests'      = @{ PkType = 'Id' }
+    'Pur_VendorReturns'        = @{ PkType = 'Id' }
     'Inv_ProductCategories'    = @{ PkType = 'Id' }
     'Inv_Products'             = @{ PkType = 'Id' }
     'Inv_StockAlertConfigs'    = @{ PkType = 'Id' }
@@ -403,14 +405,14 @@ HAVING ABS(po.TotalAmount - COALESCE(SUM(l.LineTotal), 0)) > 0.0001;
             }
 
             $apMismatches = Invoke-AuditRows @"
-SELECT Id, PurchaseOrderId, TotalAmount, AmountPaid, Balance, IsPaid
+SELECT Id, PurchaseOrderId, TotalAmount, AmountPaid, CreditApplied, Balance, IsPaid
 FROM Pur_AccountsPayable
-WHERE ABS((TotalAmount - AmountPaid) - Balance) > 0.0001
+WHERE ABS((TotalAmount - AmountPaid - CreditApplied) - Balance) > 0.0001
    OR (IsPaid = 1 AND ABS(Balance) > 0.0001)
    OR (IsPaid = 0 AND ABS(Balance) <= 0.0001);
 "@
             foreach ($ap in $apMismatches) {
-                $violations.Add([pscustomobject]@{ scope = 'procurement'; kind = 'ApBalanceParity'; entity = "Pur_AccountsPayable($($ap.Id))"; detail = "Total=$($ap.TotalAmount), Paid=$($ap.AmountPaid), Bal=$($ap.Balance), IsPaid=$($ap.IsPaid)" })
+                $violations.Add([pscustomobject]@{ scope = 'procurement'; kind = 'ApBalanceParity'; entity = "Pur_AccountsPayable($($ap.Id))"; detail = "Total=$($ap.TotalAmount), Paid=$($ap.AmountPaid), Credit=$($ap.CreditApplied), Bal=$($ap.Balance), IsPaid=$($ap.IsPaid)" })
             }
 
             $grLineMismatches = Invoke-AuditRows @"

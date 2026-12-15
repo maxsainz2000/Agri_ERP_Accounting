@@ -72,4 +72,11 @@ Namespace Repositories
         Function GetNetPosSalesByProductAsync(windowStartUtc As DateTime, windowEndUtcExclusive As DateTime, Optional productId As Integer? = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyDictionary(Of Integer, Integer))
         Function GetTotalShrinkageValueAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal)
     End Interface
+
+    Public Interface IRestockRequestStore
+        Function InsertRestockRequestAsync(tx As IInventoryTransaction, request As RestockRequest, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+        Function GetRestockRequestsAsync(Optional statusFilter As String = Nothing, Optional limit As Integer = 200, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RestockRequest))
+        Function GetOpenRestockRequestForProductAsync(tx As IInventoryTransaction, productId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of RestockRequest)
+        Function CancelRestockRequestAsync(tx As IInventoryTransaction, requestId As Integer, expectedRowVersion As ULong, username As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+    End Interface
 End Namespace

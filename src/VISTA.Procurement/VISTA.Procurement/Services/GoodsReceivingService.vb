@@ -66,7 +66,9 @@ Namespace Services
             expectedPoRowVersion As ULong,
             lines As IReadOnlyList(Of ReceiveGoodsLineDto),
             Optional notes As String = Nothing,
-            Optional ct As CancellationToken = Nothing) As Task(Of GoodsReceipt)
+            Optional ct As CancellationToken = Nothing,
+            Optional supplierInvoiceNumber As String = Nothing,
+            Optional supplierDeliveryReceiptNumber As String = Nothing) As Task(Of GoodsReceipt)
 
             SessionWriteGuard.AssertCanWriteWithPermission(
                 PermissionCodes.PUR_GOODS_RECEIVE,
@@ -76,6 +78,8 @@ Namespace Services
 
             Dim inputByLineId As Dictionary(Of Integer, ReceiveGoodsLineDto) = ValidateReceiveInput(lines)
             Dim trimmedNotes As String = If(String.IsNullOrWhiteSpace(notes), Nothing, notes.Trim())
+            Dim trimmedSupInv As String = ClampOptionalRef(supplierInvoiceNumber, 128)
+            Dim trimmedSupDr As String = ClampOptionalRef(supplierDeliveryReceiptNumber, 128)
 
             Return _txRunner.RunInTransactionAsync(
                 Async Function(tx As IPurchasingTransaction, txCt As CancellationToken) As Task(Of GoodsReceipt)
@@ -105,6 +109,9 @@ Namespace Services
                     If po.IsDeleted OrElse po.Status <> PurchaseOrderStatus.Submitted Then
                         Throw New InvalidOperationException("Only non-deleted Submitted purchase orders can be received.")
                     End If
+
+                    Dim vendor As Vendor = Await _catalogStore.GetVendorByIdAsync(po.VendorId, tx, RowLockMode.Share, txCt).ConfigureAwait(False)
+                    Dim paymentTermsDays As Integer = If(vendor IsNot Nothing AndAlso vendor.PaymentTermsDays >= 0, vendor.PaymentTermsDays, 30)
 
                     If po.Lines.Count <> inputByLineId.Count Then
                         Throw New InvalidOperationException("Goods receipt lines must match persisted purchase order lines 1-to-1.")
@@ -191,6 +198,8 @@ Namespace Services
                         .ReceiptNumber = receiptNumber,
                         .ReceivedDate = utcNow,
                         .ReceivedBy = username,
+                        .SupplierInvoiceNumber = trimmedSupInv,
+                        .SupplierDeliveryReceiptNumber = trimmedSupDr,
                         .Notes = trimmedNotes,
                         .CreatedBy = username,
                         .CreatedAt = utcNow,
@@ -302,12 +311,13 @@ Namespace Services
                     Await _catalogStore.UpsertActiveCatalogCostsAsync(tx, po.VendorId, catalogUpserts, username, utcNow, txCt).ConfigureAwait(False)
 
                     Dim roundedTotalGross As Decimal = Math.Round(totalGross, 2, MidpointRounding.ToEven)
+                    Dim apInvoiceNo As String = If(Not String.IsNullOrWhiteSpace(trimmedSupInv), trimmedSupInv, receiptNumber)
                     Await _intakeStore.InsertAccountsPayableAsync(tx, New AccountsPayableEntry() With {
                         .PurchaseOrderId = poId,
                         .VendorId = po.VendorId,
-                        .InvoiceNumber = receiptNumber,
+                        .InvoiceNumber = apInvoiceNo,
                         .InvoiceDate = utcNow,
-                        .DueDate = utcNow.AddDays(30),
+                        .DueDate = utcNow.AddDays(paymentTermsDays),
                         .TotalAmount = roundedTotalGross,
                         .AmountPaid = 0.0000D,
                         .Balance = roundedTotalGross,
@@ -359,6 +369,12 @@ Namespace Services
                     Return receipt
                 End Function,
                 ct)
+        End Function
+
+        Private Shared Function ClampOptionalRef(value As String, maxLen As Integer) As String
+            If String.IsNullOrWhiteSpace(value) Then Return Nothing
+            Dim trimmed As String = value.Trim()
+            Return If(trimmed.Length > maxLen, trimmed.Substring(0, maxLen), trimmed)
         End Function
 
         Private Shared Function ValidateReceiveInput(lines As IReadOnlyList(Of ReceiveGoodsLineDto)) As Dictionary(Of Integer, ReceiveGoodsLineDto)

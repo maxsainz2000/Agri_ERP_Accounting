@@ -3,6 +3,7 @@ Option Explicit On
 Option Compare Binary
 
 Imports System.Net.Mail
+Imports System.Text.RegularExpressions
 Imports System.Threading
 Imports VISTA.Procurement.Domain
 Imports VISTA.Procurement.Repositories
@@ -45,6 +46,7 @@ Namespace Services
             Dim trimmedPhone As String = request.Phone.Trim()
             Dim trimmedEmail As String = NormalizeOptional(request.Email)
             Dim trimmedAddress As String = request.Address.Trim()
+            Dim trimmedTin As String = NormalizeOptional(request.TaxIdNumber)
             Dim trimmedNotes As String = NormalizeOptional(request.Notes)
 
             Return _txRunner.RunInTransactionAsync(
@@ -58,6 +60,8 @@ Namespace Services
                         .Email = trimmedEmail,
                         .Address = trimmedAddress,
                         .DefaultLeadTimeDays = request.DefaultLeadTimeDays,
+                        .TaxIdNumber = trimmedTin,
+                        .PaymentTermsDays = request.PaymentTermsDays,
                         .Notes = trimmedNotes,
                         .IsDeleted = False,
                         .CreatedBy = user,
@@ -85,6 +89,7 @@ Namespace Services
             Dim trimmedPhone As String = request.Phone.Trim()
             Dim trimmedEmail As String = NormalizeOptional(request.Email)
             Dim trimmedAddress As String = request.Address.Trim()
+            Dim trimmedTin As String = NormalizeOptional(request.TaxIdNumber)
             Dim trimmedNotes As String = NormalizeOptional(request.Notes)
 
             Return _txRunner.RunInTransactionAsync(
@@ -108,6 +113,8 @@ Namespace Services
                     existing.Email = trimmedEmail
                     existing.Address = trimmedAddress
                     existing.DefaultLeadTimeDays = request.DefaultLeadTimeDays
+                    existing.TaxIdNumber = trimmedTin
+                    existing.PaymentTermsDays = request.PaymentTermsDays
                     existing.Notes = trimmedNotes
                     existing.ModifiedBy = user
                     existing.ModifiedAt = utcNow
@@ -241,6 +248,17 @@ Namespace Services
 
             If request.DefaultLeadTimeDays < 0 OrElse request.DefaultLeadTimeDays > 365 Then
                 Throw New ArgumentOutOfRangeException(NameOf(request), "Default lead time must be between 0 and 365 days.")
+            End If
+
+            If request.PaymentTermsDays < 0 OrElse request.PaymentTermsDays > 365 Then
+                Throw New ArgumentOutOfRangeException(NameOf(request), "Payment terms must be between 0 and 365 days.")
+            End If
+
+            Dim tin As String = NormalizeOptional(request.TaxIdNumber)
+            If tin IsNot Nothing Then
+                If tin.Length > 32 OrElse Not Regex.IsMatch(tin, "^\d{3}-\d{3}-\d{3}(-\d{3}|-\d{5})?$") Then
+                    Throw New ArgumentException("Tax ID Number (TIN) must match ###-###-### or ###-###-###-### format.")
+                End If
             End If
         End Sub
 

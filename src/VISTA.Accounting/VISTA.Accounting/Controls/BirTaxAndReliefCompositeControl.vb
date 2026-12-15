@@ -10,6 +10,8 @@ Imports VISTA.Shared.UI
 Public Class BirTaxAndReliefCompositeControl
     Implements IAccountingModuleControl
 
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _vatService As VatReportingService
     Private ReadOnly _vatSettingsService As AccountingVatSettingsService
     Private _segButtons As Dictionary(Of String, Button)
@@ -74,9 +76,13 @@ Public Class BirTaxAndReliefCompositeControl
         If String.Equals(subTabKey, "VAT RELIEF", StringComparison.Ordinal) Then
             nextCtrl = New VatReliefControl(_vatService)
         ElseIf String.Equals(subTabKey, "Tax Settings", StringComparison.Ordinal) Then
-            nextCtrl = New TaxSettingsControl(_vatSettingsService)
+            Dim settingsCtrl As New TaxSettingsControl(_vatSettingsService)
+            AddHandler settingsCtrl.DataMutated, Sub(s, e) RaiseEvent DataMutated(Me, EventArgs.Empty)
+            nextCtrl = settingsCtrl
         Else
-            nextCtrl = New VatReturnControl(_vatService)
+            Dim vatCtrl As New VatReturnControl(_vatService)
+            AddHandler vatCtrl.DataMutated, Sub(s, e) RaiseEvent DataMutated(Me, EventArgs.Empty)
+            nextCtrl = vatCtrl
         End If
         _activeControl = nextCtrl
         AccountingShellHelper.HostUserControl(pnlHost, nextCtrl)

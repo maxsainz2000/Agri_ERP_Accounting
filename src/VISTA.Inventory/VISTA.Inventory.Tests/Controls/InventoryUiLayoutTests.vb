@@ -125,6 +125,7 @@ Namespace Controls
         Public Sub InventoryDialogs_UseDpiAutoScaleWithinDialogBudget()
             SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
             Dim catSvc As New ProductCatalogService(New StubTxRunner(), New StubCatalogStore(), New StubOpsStore())
+            Dim restockSvc As New RestockRequestService(New StubTxRunner(), New StubCatalogStore(), New StubOpsStore(), New StubAnalyticsStore(), New StubRestockStore())
             Dim detail As New ProductDetailDto() With {
                 .Product = New Product() With {.Id = 1, .Sku = "FERT-001", .Name = "Complete Fertilizer", .CategoryName = "Fertilizers", .Unit = "bag", .RetailPrice = 1250D, .MinimumThreshold = 10},
                 .StockBatches = Array.Empty(Of StockBatch)(),
@@ -139,6 +140,7 @@ Namespace Controls
                 New ProductEditorDialog(catSvc, Nothing, Array.Empty(Of ProductCategory)(), Nothing),
                 New CategoryEditorDialog(catSvc, UserRole.Manager),
                 New AlertConfigDialog(catSvc, cfg),
+                New RequestRestockDialog(restockSvc, Nothing, UserRole.InventoryClerk, False),
                 New ManagerOverrideDialog("Authorize write-off"),
                 New ConcurrencyConflictForm(),
                 New SessionTimeoutWarningForm()
@@ -443,6 +445,24 @@ Namespace Controls
 
             Public Function GetTotalShrinkageValueAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IInventoryAnalyticsStore.GetTotalShrinkageValueAsync
                 Return Task.FromResult(0D)
+            End Function
+        End Class
+
+        Private NotInheritable Class StubRestockStore
+            Implements IRestockRequestStore
+
+            Public Function InsertRestockRequestAsync(tx As IInventoryTransaction, request As RestockRequest, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IRestockRequestStore.InsertRestockRequestAsync
+                Return Task.FromResult(1)
+            End Function
+            Public Function GetRestockRequestsAsync(Optional statusFilter As String = Nothing, Optional limit As Integer = 200, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RestockRequest)) Implements IRestockRequestStore.GetRestockRequestsAsync
+                Dim list As IReadOnlyList(Of RestockRequest) = Array.Empty(Of RestockRequest)()
+                Return Task.FromResult(list)
+            End Function
+            Public Function GetOpenRestockRequestForProductAsync(tx As IInventoryTransaction, productId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of RestockRequest) Implements IRestockRequestStore.GetOpenRestockRequestForProductAsync
+                Return Task.FromResult(Of RestockRequest)(Nothing)
+            End Function
+            Public Function CancelRestockRequestAsync(tx As IInventoryTransaction, requestId As Integer, expectedRowVersion As ULong, username As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IRestockRequestStore.CancelRestockRequestAsync
+                Return Task.FromResult(1)
             End Function
         End Class
     End Class

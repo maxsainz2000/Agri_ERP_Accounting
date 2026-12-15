@@ -5,6 +5,7 @@ Option Compare Binary
 Imports System.Drawing
 Imports System.Windows.Forms
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class InventoryMainForm
@@ -72,7 +73,10 @@ Public Class InventoryMainForm
         AddHandler Shown, Async Sub(s, e)
                                 If _services IsNot Nothing Then
                                     Await NavigateToAsync("Stock Dashboard")
-                                    If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+                                    If _bell IsNot Nothing Then
+                                        Await _bell.RefreshAsync()
+                                        _bell.StartAutoRefresh(60000, Function() Not IsDisposed AndAlso Visible AndAlso SessionContext.IsAuthenticated AndAlso Form.ActiveForm IsNot Nothing AndAlso Not InventoryShellHelper.HasOpenModalDialog(Me))
+                                    End If
                                     _refreshTimer.Start()
                                 Else
                                     ShowPreviewScreen(If(String.IsNullOrWhiteSpace(_initialPreviewScreen), "Stock Dashboard", _initialPreviewScreen), _initialPreviewState)
@@ -131,7 +135,15 @@ Public Class InventoryMainForm
         InventoryShellHelper.HighlightActiveNavButton(_navButtons, screenKey)
 
         Dim isPreview As Boolean = (_services Is Nothing)
-        Dim created = InventoryShellHelper.CreateScreenControl(screenKey, _role, _services, isPreview)
+        Dim created = InventoryShellHelper.CreateScreenControl(
+            screenKey,
+            _role,
+            _services,
+            isPreview,
+            Nothing,
+            Async Function()
+                If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+            End Function)
         Dim comp As ExpiryAndShrinkageCompositeControl = TryCast(created.Control, ExpiryAndShrinkageCompositeControl)
         If comp IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(subTabKey) Then
             Await comp.SelectSubTabAsync(subTabKey)
@@ -165,6 +177,28 @@ Public Class InventoryMainForm
                 stsFreshness.Text = InventoryShellHelper.FormatFreshnessStatus()
             End If
         Catch
+        Finally
+            _refreshBusy = False
+        End Try
+    End Sub
+
+    Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        If keyData = Keys.F5 AndAlso _services IsNot Nothing AndAlso Not InventoryShellHelper.HasOpenModalDialog(Me) Then
+            RunF5RefreshAsync()
+            Return True
+        End If
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
+
+    Private Async Sub RunF5RefreshAsync()
+        If _refreshBusy Then Return
+        _refreshBusy = True
+        Try
+            If _activeRefreshAction IsNot Nothing Then Await _activeRefreshAction()
+            If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+            If Not IsDisposed Then stsFreshness.Text = InventoryShellHelper.FormatFreshnessStatus()
+        Catch ex As Exception
+            InventoryShellHelper.ShowWarning(Me, ex.Message)
         Finally
             _refreshBusy = False
         End Try

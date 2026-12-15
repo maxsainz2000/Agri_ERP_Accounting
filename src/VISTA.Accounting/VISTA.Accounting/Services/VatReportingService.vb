@@ -502,6 +502,8 @@ Namespace Services
 
             If inputVatToClear > 0D Then
                 builder.AddCredit(GlAccountCodes.InputVat, inputVatToClear, $"Clear Input VAT ({sourceRef})")
+            ElseIf inputVatToClear < 0D Then
+                builder.AddDebit(GlAccountCodes.InputVat, -inputVatToClear, $"Clear negative Input VAT ({sourceRef})")
             End If
 
             If netPayable > 0D Then

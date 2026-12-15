@@ -15,6 +15,8 @@ Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class TransactionHistoryControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _checkoutService As CheckoutService
     Private ReadOnly _integrityService As ReceiptIntegrityService
     Private ReadOnly _returnService As SalesReturnService
@@ -530,6 +532,7 @@ Public Class TransactionHistoryControl
         Using dlg As New SalesReturnDialog(_checkoutService, _returnService, _authService, sel.Id, _role, shiftId)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
                 Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -546,6 +549,7 @@ Public Class TransactionHistoryControl
             Dim dr As DialogResult = dlg.ShowDialog(Me)
             If dr = DialogResult.OK OrElse dr = DialogResult.Retry Then
                 Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -556,6 +560,7 @@ Public Class TransactionHistoryControl
         Try
             Await _paymentIntentService.RetryUnreconciledCheckoutAsync(intent.Id)
             Await RefreshIntentsAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As Exception
             UiPreviewContext.ShowWarning(Me, ex.Message, "Retry Checkout Error")
         End Try
@@ -567,6 +572,7 @@ Public Class TransactionHistoryControl
         Try
             Await _paymentIntentService.RefundUnreconciledViaGatewayAsync(intent.Id, "POS Manager E-Wallet Gateway Refund")
             Await RefreshIntentsAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As Exception
             UiPreviewContext.ShowWarning(Me, ex.Message, "Gateway Refund Error")
         End Try
@@ -592,6 +598,7 @@ Public Class TransactionHistoryControl
         Try
             Await _paymentIntentService.RefundUnreconciledAsCashAsync(intent.Id, shiftId.Value, "POS Manager Approved Cash Refund", authorizedBy)
             Await RefreshIntentsAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As Exception
             UiPreviewContext.ShowWarning(Me, ex.Message, "Cash Refund Error")
         End Try
@@ -612,6 +619,7 @@ Public Class TransactionHistoryControl
         Try
             Await _paymentIntentService.OverrideCancelExpiredPendingIntentAsync(intent.Id, "POS Manager Override Cancel", authorizedBy)
             Await RefreshIntentsAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As Exception
             UiPreviewContext.ShowWarning(Me, ex.Message, "Override Cancel Error")
         End Try

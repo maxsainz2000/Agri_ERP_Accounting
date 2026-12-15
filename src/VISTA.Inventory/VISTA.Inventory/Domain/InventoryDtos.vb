@@ -199,4 +199,11 @@ Namespace Domain
         Public Property SourcePurchaseOrderId As Integer?
         Public Property RowVersion As ULong
     End Class
+
+    Public NotInheritable Class CreateRestockRequestDto
+        Public Property ProductId As Integer
+        Public Property RequestedQuantity As Integer
+        Public Property Urgency As String = RestockUrgency.Normal
+        Public Property Reason As String = String.Empty
+    End Class
 End Namespace

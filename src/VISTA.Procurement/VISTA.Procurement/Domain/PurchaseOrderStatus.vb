@@ -9,6 +9,7 @@ Namespace Domain
         Received = 3
         Verified = 4
         Closed = 5
+        Cancelled = 6
     End Enum
 
     Public Enum VatReturnPeriodType

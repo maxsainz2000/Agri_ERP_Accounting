@@ -13,6 +13,7 @@ Public NotInheritable Class InventoryServices
     Public ReadOnly Property Dashboard As StockDashboardService
     Public ReadOnly Property Auth As AuthenticationService
     Public ReadOnly Property Notifications As InventoryNotificationQueryService
+    Public ReadOnly Property RestockRequests As RestockRequestService
 
     Public Sub New(
         catalog As ProductCatalogService,
@@ -21,7 +22,8 @@ Public NotInheritable Class InventoryServices
         audit As InventoryAuditService,
         dashboard As StockDashboardService,
         auth As AuthenticationService,
-        Optional notifications As InventoryNotificationQueryService = Nothing)
+        Optional notifications As InventoryNotificationQueryService = Nothing,
+        Optional restockRequests As RestockRequestService = Nothing)
 
         Me.Catalog = catalog
         Me.Expiry = expiry
@@ -30,5 +32,6 @@ Public NotInheritable Class InventoryServices
         Me.Dashboard = dashboard
         Me.Auth = auth
         Me.Notifications = notifications
+        Me.RestockRequests = restockRequests
     End Sub
 End Class

@@ -518,4 +518,13 @@ Delivered by [`vista_proposal_reconciliation.md`](vista_proposal_reconciliation.
 *   **Schema:** `48` tables (adds `Sys_ActivityLogs`), `14` immutability triggers (adds `trg_Sys_ActivityLogs_NoUpdate` / `trg_Sys_ActivityLogs_NoDelete`), migrations through [`db/07_activity_logs.sql`](../../db/07_activity_logs.sql).
 *   **Shared primitives:** `35` files (adds [`ActivityLogWriter.vb`](../../shared-primitives/Security/ActivityLogWriter.vb)).
 *   **RBAC:** `Accountant` holds `10` permissions (adds `POS_VAT_CONFIG`; `91` `Sys_RolePermissions` rows in total). `vista_acc` additionally holds `UPDATE` on `Pos_VatConfiguration` (second writer alongside `vista_pos`), `SHOW VIEW` on the three `v_*` views, and `SELECT, INSERT` on `Sys_ActivityLogs`; the other accounts hold `INSERT` only.
-*   **Preview baseline:** `169` PNG captures; this document counts ten `vista_*.md` design documents.
+*   **Preview baseline:** `174` PNG captures; this document counts ten `vista_*.md` design documents.
+
+---
+
+## Wave 1 Closed-Loop Procurement, Reorder, RTV & Live Bell Addendum (2026-12-15)
+
+Delivered by [`db/08_procurement_closed_loop.sql`](../../db/08_procurement_closed_loop.sql) and synchronized across all four modules:
+
+*   **Schema & Migrations:** `51` base tables (`Pur_RestockRequests`, `Pur_VendorReturns`, `Pur_VendorReturnLines`), `22` `RowVersion` tables, `45` `ON DELETE RESTRICT` FKs, `17` immutability triggers (`trg_Pur_VendorReturns_NoDelete`, `trg_Pur_VendorReturnLines_NoUpdate`, `trg_Pur_VendorReturnLines_NoDelete`), and `8` migrations registered in `__SchemaMigrations` via [`shared-primitives/Data/SchemaVersionVerifier.vb`](../../shared-primitives/Data/SchemaVersionVerifier.vb).
+*   **Shared Primitives (`35` files):** Adds `MovementType.VendorReturn` in [`shared-primitives/Enums/MovementType.vb`](../../shared-primitives/Enums/MovementType.vb), `PO_CANCELLED`, `VENDOR_RETURN_POSTED`, `RESTOCK_REQUESTED`, and `RESTOCK_REQUEST_RESOLVED` in [`shared-primitives/Security/ActivityLogWriter.vb`](../../shared-primitives/Security/ActivityLogWriter.vb), and 60-second `StartAutoRefresh`/`StopAutoRefresh` (with re-entrancy guard and `Dispose` cleanup) in [`shared-primitives/UI/NotificationBellControl.vb`](../../shared-primitives/UI/NotificationBellControl.vb), wired to `F5` and post-mutation `DataMutated` events across all four apps.

@@ -57,6 +57,7 @@ Partial Class StockDashboardControl
     Friend WithEvents cboFilterMode As System.Windows.Forms.ComboBox
     Friend WithEvents btnViewDetail As System.Windows.Forms.Button
     Friend WithEvents btnAlertSettings As System.Windows.Forms.Button
+    Friend WithEvents btnRequestRestock As System.Windows.Forms.Button
     Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents btnExportTools As System.Windows.Forms.Button
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
@@ -105,6 +106,7 @@ Partial Class StockDashboardControl
         Me.cboFilterMode = New System.Windows.Forms.ComboBox()
         Me.btnViewDetail = New System.Windows.Forms.Button()
         Me.btnAlertSettings = New System.Windows.Forms.Button()
+        Me.btnRequestRestock = New System.Windows.Forms.Button()
         Me.btnRefresh = New System.Windows.Forms.Button()
         Me.btnExportTools = New System.Windows.Forms.Button()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
@@ -199,7 +201,7 @@ Partial Class StockDashboardControl
         Me.pnlToolbar.WrapContents = False
         Me.pnlToolbar.Controls.AddRange(New System.Windows.Forms.Control() {
             Me.lblCategoryFilter, Me.cboCategory, Me.lblModeFilter, Me.cboFilterMode,
-            Me.btnViewDetail, Me.btnAlertSettings, Me.btnRefresh, Me.btnExportTools
+            Me.btnViewDetail, Me.btnAlertSettings, Me.btnRequestRestock, Me.btnRefresh, Me.btnExportTools
         })
 
         Me.lblCategoryFilter.Name = "lblCategoryFilter"
@@ -208,8 +210,8 @@ Partial Class StockDashboardControl
         Me.lblCategoryFilter.Text = "Category:"
 
         Me.cboCategory.Name = "cboCategory"
-        Me.cboCategory.Margin = New System.Windows.Forms.Padding(0, 3, 10, 3)
-        Me.cboCategory.Size = New System.Drawing.Size(170, 24)
+        Me.cboCategory.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
+        Me.cboCategory.Size = New System.Drawing.Size(124, 24)
         Me.cboCategory.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
 
         Me.lblModeFilter.Name = "lblModeFilter"
@@ -219,29 +221,34 @@ Partial Class StockDashboardControl
 
         Me.cboFilterMode.Name = "cboFilterMode"
         Me.cboFilterMode.FormattingEnabled = True
-        Me.cboFilterMode.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
-        Me.cboFilterMode.Size = New System.Drawing.Size(170, 24)
+        Me.cboFilterMode.Margin = New System.Windows.Forms.Padding(0, 3, 8, 3)
+        Me.cboFilterMode.Size = New System.Drawing.Size(124, 24)
         Me.cboFilterMode.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
 
         Me.btnViewDetail.Name = "btnViewDetail"
         Me.btnViewDetail.AutoSize = True
-        Me.btnViewDetail.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnViewDetail.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnViewDetail.Text = "View Detail"
 
         Me.btnAlertSettings.Name = "btnAlertSettings"
         Me.btnAlertSettings.AutoSize = True
-        Me.btnAlertSettings.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnAlertSettings.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnAlertSettings.Text = "Alert Settings"
+
+        Me.btnRequestRestock.Name = "btnRequestRestock"
+        Me.btnRequestRestock.AutoSize = True
+        Me.btnRequestRestock.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
+        Me.btnRequestRestock.Text = "Request Restock"
 
         Me.btnRefresh.Name = "btnRefresh"
         Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0, 0, 4, 0)
         Me.btnRefresh.Text = "Refresh"
 
         Me.btnExportTools.Name = "btnExportTools"
         Me.btnExportTools.AutoSize = True
         Me.btnExportTools.Margin = New System.Windows.Forms.Padding(0)
-        Me.btnExportTools.Text = "Export / Tools ▾"
+        Me.btnExportTools.Text = "Tools ▾"
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlGridCard.Margin = New System.Windows.Forms.Padding(0)

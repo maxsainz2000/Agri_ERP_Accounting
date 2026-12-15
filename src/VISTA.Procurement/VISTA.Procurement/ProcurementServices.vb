@@ -12,6 +12,7 @@ Public NotInheritable Class ProcurementServices
     Public ReadOnly Property AccountsPayable As AccountsPayableService
     Public ReadOnly Property Reorder As ReorderService
     Public ReadOnly Property Notifications As ProcurementNotificationQueryService
+    Public ReadOnly Property VendorReturns As VendorReturnService
 
     Public Sub New(
         vendors As VendorService,
@@ -20,7 +21,8 @@ Public NotInheritable Class ProcurementServices
         goodsReceiving As GoodsReceivingService,
         accountsPayable As AccountsPayableService,
         reorder As ReorderService,
-        Optional notifications As ProcurementNotificationQueryService = Nothing)
+        Optional notifications As ProcurementNotificationQueryService = Nothing,
+        Optional vendorReturns As VendorReturnService = Nothing)
 
         Me.Vendors = vendors
         Me.VendorProducts = vendorProducts
@@ -29,5 +31,6 @@ Public NotInheritable Class ProcurementServices
         Me.AccountsPayable = accountsPayable
         Me.Reorder = reorder
         Me.Notifications = notifications
+        Me.VendorReturns = vendorReturns
     End Sub
 End Class

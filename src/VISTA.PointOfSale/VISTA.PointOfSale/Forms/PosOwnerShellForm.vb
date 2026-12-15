@@ -6,6 +6,7 @@ Imports System.Drawing
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Services
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class PosOwnerShellForm
@@ -97,7 +98,10 @@ Public Class PosOwnerShellForm
             Await ShowPreviewScreenAsync(_initialPreviewScreen)
         ElseIf _services IsNot Nothing Then
             Await NavigateToAsync("Shifts (X/Z)")
-            If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+            If _bell IsNot Nothing Then
+                Await _bell.RefreshAsync()
+                _bell.StartAutoRefresh(60000, Function() Not IsDisposed AndAlso Visible AndAlso SessionContext.IsAuthenticated AndAlso Form.ActiveForm IsNot Nothing AndAlso Not PosShellHelper.HasOpenModalDialog(Me))
+            End If
         Else
             ShowPreviewScreen(If(String.IsNullOrWhiteSpace(_initialPreviewScreen), "Shifts (X/Z)", _initialPreviewScreen))
         End If
@@ -208,6 +212,22 @@ Public Class PosOwnerShellForm
             End Try
         End If
     End Function
+
+    Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
+        If keyData = Keys.F5 AndAlso _services IsNot Nothing AndAlso Not PosShellHelper.HasOpenModalDialog(Me) Then
+            RunF5RefreshAsync()
+            Return True
+        End If
+        Return MyBase.ProcessCmdKey(msg, keyData)
+    End Function
+
+    Private Async Sub RunF5RefreshAsync()
+        Try
+            If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+        Catch ex As Exception
+            UiPreviewContext.ShowWarning(Me, ex.Message, "VISTA Point of Sale")
+        End Try
+    End Sub
 
     Private Sub btnSignOut_Click(sender As Object, e As EventArgs) Handles btnSignOut.Click
         PosShellHelper.CancelActiveControlRefresh(pnlContentHost)

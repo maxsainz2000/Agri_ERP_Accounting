@@ -12,6 +12,8 @@ Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class ShrinkageControl
+    Public Event DataMutated As EventHandler
+
     Private NotInheritable Class BatchChoiceItem
         Public Property Batch As StockBatch
         Public Property DisplayText As String = String.Empty
@@ -268,6 +270,7 @@ Public Class ShrinkageControl
             })
             txtNotes.Clear()
             Await RefreshDataAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As ConcurrencyConflictException
             conflictEx = ex
         Catch ex As Exception

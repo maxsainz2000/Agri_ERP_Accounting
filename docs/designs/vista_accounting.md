@@ -822,6 +822,13 @@ End Interface
 
 --------------------------------------------------------------------------------
 
+## Wave 1 Cross-App RTV Reconciliation & BIR Tax Sync Addendum (2026-12-15)
+
+*   **BIR `2550M`/`2550Q` & `RELIEF` SLP Netting:** [`VatReportingStore.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Repositories/VatReportingStore.vb), [`BirTaxCalculator.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Calculators/BirTaxCalculator.vb), and [`AccountingDtos.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Domain/AccountingDtos.vb) net `Pur_VendorReturnLines` (`SourceTable = "Pur_VendorReturnLines"`) against `Pur_GoodsReceiptLines` across live tax preview scalars, `2550M`/`2550Q` source purchases, `RELIEF` Purchases SLP rows, period totals, and trailing 12-month trends. [`VatReportingService.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Services/VatReportingService.vb) supports negative net `TotalInputVat` GL clearing (`DR 1150`) when RTV reversals exceed receipts.
+*   **Sub-Ledger Reconciliation & As-Of AP Aging:** [`GeneralLedgerStore.vb`](../../src/VISTA.Accounting/VISTA.Accounting/Repositories/GeneralLedgerStore.vb) nets unfiled `Pur_VendorReturnLines.VatAmountReversal` in `GetSubLedgerReconciliationRawAsync` and subtracts as-of `ApCredit` `Pur_VendorReturns.TotalGrossAmount` in `GetApAgingRawAsync` so `1200` Inventory, `2010` AP, Unfiled Net VAT, and as-of AP Aging reconcile to `₱0.00` variance across RTVs.
+
+--------------------------------------------------------------------------------
+
 *Drafted with EGM*
 
 

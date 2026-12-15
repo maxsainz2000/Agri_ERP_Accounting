@@ -116,6 +116,17 @@ Namespace Calculators
             Dim m2550Neg = BirTaxCalculator.ComputeVatReturn(BirFormType.Form2550M, True, vatCfg, Array.Empty(Of VatSourceSaleLine)(), purchases)
             Assert.Equal(-120D, m2550Neg.VatPayable)
 
+            ' RTV negative purchase line preserves SourceTable = "Pur_VendorReturnLines" and nets Input VAT
+            Dim rtvPurchases As IReadOnlyList(Of VatSourcePurchaseLine) = New VatSourcePurchaseLine() {
+                New VatSourcePurchaseLine() With {.SourceTable = "Pur_GoodsReceiptLines", .SourceRowId = 10, .TransactionDate = New DateTime(2026, 11, 2, 2, 0, 0, DateTimeKind.Utc), .VatClassification = VatTreatment.Vatable, .QuantityReceived = 10, .UnitCost = 100D, .VatableSales = 1000D, .VatAmount = 120D},
+                New VatSourcePurchaseLine() With {.SourceTable = "Pur_VendorReturnLines", .SourceRowId = 20, .TransactionDate = New DateTime(2026, 11, 5, 2, 0, 0, DateTimeKind.Utc), .VatClassification = VatTreatment.Vatable, .QuantityReceived = -3, .UnitCost = 112D, .VatableSales = -300D, .VatAmount = -36D}
+            }
+            Dim m2550WithRtv = BirTaxCalculator.ComputeVatReturn(BirFormType.Form2550M, True, vatCfg, sales, rtvPurchases)
+            Assert.Equal(700D, m2550WithRtv.TotalVatablePurchases)
+            Assert.Equal(84D, m2550WithRtv.TotalInputVat)
+            Assert.Equal(36D, m2550WithRtv.VatPayable)
+            Assert.Contains(m2550WithRtv.Lines, Function(ln) ln.SourceTable = "Pur_VendorReturnLines" AndAlso ln.SourceRowId = 20L AndAlso ln.InputVat = -36D)
+
             ' 2551Q non-VAT (positive & negative signed VatPayable + VatTreatment.Exempt line projection)
             Dim nonVatSales As IReadOnlyList(Of VatSourceSaleLine) = New VatSourceSaleLine() {
                 New VatSourceSaleLine() With {.SourceRowId = 5, .TransactionDate = New DateTime(2026, 7, 10, 4, 0, 0, DateTimeKind.Utc), .Treatment = VatTreatment.Exempt, .VatExemptAmount = 10000D, .NetAmount = 10000D}

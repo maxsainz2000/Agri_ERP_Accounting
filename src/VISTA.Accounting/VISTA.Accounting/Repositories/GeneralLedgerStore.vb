@@ -737,10 +737,10 @@ Namespace Repositories
                     unfiledOutVat = Convert.ToDecimal(Await outVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
                 End Using
 
-                Dim unfiledInVat As Decimal = 0D
+                Dim unfiledInVatReceipts As Decimal = 0D
                 Using inVatCmd As MySqlCommand = conn.CreateCommand()
                     inVatCmd.CommandText =
-                        "SELECT COALESCE(ROUND(SUM(grl.VatAmount), 2), 0.00) " &
+                        "SELECT COALESCE(SUM(grl.VatAmount), 0.0000) " &
                         "FROM Pur_GoodsReceiptLines grl " &
                         "INNER JOIN Pur_GoodsReceipts gr ON gr.Id = grl.GoodsReceiptId " &
                         "WHERE gr.ReceivedDate < @asOfUtc AND grl.VatClassification = 0 AND grl.QuantityReceived > 0 " &
@@ -751,8 +751,27 @@ Namespace Repositories
                         "        OR (vr.FormType = 1 AND vr.Year = YEAR(gr.ReceivedDate + INTERVAL 8 HOUR) AND vr.Period = QUARTER(gr.ReceivedDate + INTERVAL 8 HOUR)))" &
                         ");"
                     AddUtcDateTimeParam(inVatCmd, "@asOfUtc", asOfUtcExclusive)
-                    unfiledInVat = Convert.ToDecimal(Await inVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+                    unfiledInVatReceipts = Convert.ToDecimal(Await inVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
                 End Using
+
+                Dim unfiledInVatReturns As Decimal = 0D
+                Using rtvVatCmd As MySqlCommand = conn.CreateCommand()
+                    rtvVatCmd.CommandText =
+                        "SELECT COALESCE(SUM(vrl.VatAmountReversal), 0.0000) " &
+                        "FROM Pur_VendorReturnLines vrl " &
+                        "INNER JOIN Pur_VendorReturns vr ON vr.Id = vrl.VendorReturnId " &
+                        "WHERE vr.ReturnDate < @asOfUtc AND vrl.VatClassification = 0 AND vrl.QuantityReturned > 0 " &
+                        "AND NOT EXISTS (" &
+                        "    SELECT 1 FROM Acc_VatReturns vatr " &
+                        "    WHERE vatr.FilingStatus >= 2 " &
+                        "      AND ((vatr.FormType = 0 AND vatr.Year = YEAR(vr.ReturnDate + INTERVAL 8 HOUR) AND vatr.Period = MONTH(vr.ReturnDate + INTERVAL 8 HOUR)) " &
+                        "        OR (vatr.FormType = 1 AND vatr.Year = YEAR(vr.ReturnDate + INTERVAL 8 HOUR) AND vatr.Period = QUARTER(vr.ReturnDate + INTERVAL 8 HOUR)))" &
+                        ");"
+                    AddUtcDateTimeParam(rtvVatCmd, "@asOfUtc", asOfUtcExclusive)
+                    unfiledInVatReturns = Convert.ToDecimal(Await rtvVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+                End Using
+
+                Dim unfiledInVat As Decimal = Math.Round(unfiledInVatReceipts - unfiledInVatReturns, 2, MidpointRounding.ToEven)
                 raw.SubLedgerUnfiledNetVat = Math.Round(unfiledOutVat - unfiledInVat, 2, MidpointRounding.ToEven)
 
                 ' 4. Operational Revenue & Expenses for queried period
@@ -846,7 +865,7 @@ Namespace Repositories
                         "COALESCE(ap.InvoiceNumber, po.OrderNumber, '') AS ReferenceNumber, " &
                         "ap.InvoiceDate, ap.DueDate, ap.TotalAmount, " &
                         "COALESCE(p.PaidAmt, 0.00) AS PaidAsOfDate, " &
-                        "ROUND(ap.TotalAmount - COALESCE(p.PaidAmt, 0.00), 2) AS BalanceAsOfDate " &
+                        "ROUND(ap.TotalAmount - COALESCE(p.PaidAmt, 0.00) - COALESCE(rtv.CreditAmt, 0.00), 2) AS BalanceAsOfDate " &
                         "FROM Pur_AccountsPayable ap " &
                         "LEFT JOIN Pur_PurchaseOrders po ON po.Id = ap.PurchaseOrderId " &
                         "LEFT JOIN Pur_Vendors v ON v.Id = ap.VendorId " &
@@ -856,8 +875,14 @@ Namespace Repositories
                         "    WHERE PaymentDateUtc < @asOfUtc " &
                         "    GROUP BY AccountsPayableId" &
                         ") p ON p.AccountsPayableId = ap.Id " &
+                        "LEFT JOIN (" &
+                        "    SELECT PurchaseOrderId, COALESCE(SUM(TotalGrossAmount), 0.00) AS CreditAmt " &
+                        "    FROM Pur_VendorReturns " &
+                        "    WHERE SettlementMode = 'ApCredit' AND ReturnDate < @asOfUtc " &
+                        "    GROUP BY PurchaseOrderId" &
+                        ") rtv ON rtv.PurchaseOrderId = ap.PurchaseOrderId " &
                         "WHERE ap.InvoiceDate < @asOfUtc " &
-                        "AND ROUND(ap.TotalAmount - COALESCE(p.PaidAmt, 0.00), 2) > 0.00 " &
+                        "AND ROUND(ap.TotalAmount - COALESCE(p.PaidAmt, 0.00) - COALESCE(rtv.CreditAmt, 0.00), 2) > 0.00 " &
                         "ORDER BY ap.InvoiceDate ASC, ap.Id ASC;"
                     AddUtcDateTimeParam(cmd, "@asOfUtc", asOfUtcExclusive)
                     Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)

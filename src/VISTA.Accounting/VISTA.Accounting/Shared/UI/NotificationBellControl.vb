@@ -17,6 +17,9 @@ Namespace Global.VISTA.Shared.UI
         Private _provider As Func(Of Task(Of IReadOnlyList(Of NotificationItemDto)))
         Private _onNavigate As Action(Of NotificationItemDto)
         Private _items As IReadOnlyList(Of NotificationItemDto) = Array.Empty(Of NotificationItemDto)()
+        Private _refreshTimer As System.Windows.Forms.Timer
+        Private _isEligible As Func(Of Boolean)
+        Private _isRefreshing As Boolean
 
         Public Sub New()
             SuspendLayout()
@@ -51,17 +54,56 @@ Namespace Global.VISTA.Shared.UI
             _onNavigate = onNavigate
         End Sub
 
+        Public Sub StartAutoRefresh(intervalMs As Integer, Optional isEligible As Func(Of Boolean) = Nothing)
+            If UiPreviewContext.IsPreviewMode OrElse IsDisposed OrElse Disposing Then Return
+
+            StopAutoRefresh()
+            _isEligible = isEligible
+
+            Dim clampedMs As Integer = Math.Max(5000, intervalMs)
+            _refreshTimer = New System.Windows.Forms.Timer()
+            _refreshTimer.Interval = clampedMs
+            AddHandler _refreshTimer.Tick, AddressOf OnRefreshTimerTick
+            _refreshTimer.Start()
+        End Sub
+
+        Public Sub StopAutoRefresh()
+            If _refreshTimer IsNot Nothing Then
+                RemoveHandler _refreshTimer.Tick, AddressOf OnRefreshTimerTick
+                _refreshTimer.Stop()
+                _refreshTimer.Dispose()
+                _refreshTimer = Nothing
+            End If
+            _isEligible = Nothing
+        End Sub
+
+        Private Async Sub OnRefreshTimerTick(sender As Object, e As EventArgs)
+            If IsDisposed OrElse Disposing OrElse _isRefreshing Then Return
+            If _isEligible IsNot Nothing Then
+                Try
+                    If Not _isEligible.Invoke() Then Return
+                Catch
+                    Return
+                End Try
+            End If
+            Await RefreshAsync()
+        End Sub
+
         Public Async Function RefreshAsync() As Task
+            If _isRefreshing OrElse IsDisposed OrElse Disposing Then Return
             If _provider Is Nothing Then
                 ApplyItems(Array.Empty(Of NotificationItemDto)())
                 Return
             End If
 
+            _isRefreshing = True
             Try
                 Dim fetched As IReadOnlyList(Of NotificationItemDto) = Await _provider.Invoke()
                 ApplyItems(If(fetched, Array.Empty(Of NotificationItemDto)()))
             Catch
                 ApplyItems(Array.Empty(Of NotificationItemDto)())
+            Finally
+                _isRefreshing = False
             End Try
         End Function
 
@@ -111,6 +153,7 @@ Namespace Global.VISTA.Shared.UI
 
         Protected Overrides Sub Dispose(disposing As Boolean)
             If disposing Then
+                StopAutoRefresh()
                 _menu.Dispose()
             End If
             MyBase.Dispose(disposing)

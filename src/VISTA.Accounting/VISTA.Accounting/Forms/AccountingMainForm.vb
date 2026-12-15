@@ -6,6 +6,7 @@ Imports System.Drawing
 Imports System.Threading
 Imports System.Windows.Forms
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Interface IAccountingModuleControl
@@ -100,6 +101,7 @@ Public Class AccountingMainForm
         Await NavigateToAsync(startTab)
         If _services?.Notifications IsNot Nothing AndAlso _notificationBell IsNot Nothing Then
             Await _notificationBell.RefreshAsync()
+            _notificationBell.StartAutoRefresh(60000, Function() Not IsDisposed AndAlso Visible AndAlso SessionContext.IsAuthenticated AndAlso Form.ActiveForm IsNot Nothing AndAlso Not AccountingShellHelper.HasOpenModalDialog(Me))
         End If
     End Function
 
@@ -130,7 +132,14 @@ Public Class AccountingMainForm
         lblHeaderTitle.Text = $"Accounting Workspace — {screenKey}"
         AccountingShellHelper.HighlightActiveNavButton(_navButtons, screenKey)
 
-        Dim ctrl As UserControl = AccountingShellHelper.CreateCompositeScreenControl(screenKey, False, _services, Function() _isOnline)
+        Dim ctrl As UserControl = AccountingShellHelper.CreateCompositeScreenControl(
+            screenKey,
+            False,
+            _services,
+            Function() _isOnline,
+            Async Function()
+                If _notificationBell IsNot Nothing Then Await _notificationBell.RefreshAsync()
+            End Function)
         AccountingShellHelper.HostUserControl(pnlContentHost, ctrl)
 
         Dim modCtrl As IAccountingModuleControl = TryCast(ctrl, IAccountingModuleControl)
@@ -239,11 +248,16 @@ Public Class AccountingMainForm
 
     Protected Overrides Function ProcessCmdKey(ByRef msg As Message, keyData As Keys) As Boolean
         If keyData = Keys.F5 AndAlso _services IsNot Nothing Then
-            Dim reloadTask As Task = AccountingShellHelper.ReloadActiveControlAsync(pnlContentHost, Me)
+            RunF5RefreshAsync()
             Return True
         End If
         Return MyBase.ProcessCmdKey(msg, keyData)
     End Function
+
+    Private Async Sub RunF5RefreshAsync()
+        Await AccountingShellHelper.ReloadActiveControlAsync(pnlContentHost, Me)
+        If _notificationBell IsNot Nothing Then Await _notificationBell.RefreshAsync()
+    End Sub
 
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
         AccountingShellHelper.ClearContentHost(pnlContentHost)

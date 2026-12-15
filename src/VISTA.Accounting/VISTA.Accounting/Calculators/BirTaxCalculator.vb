@@ -105,7 +105,7 @@ Namespace Calculators
 
                 lines.Add(New VatReturnLine() With {
                     .SourceModule = "Procurement",
-                    .SourceTable = "Pur_GoodsReceiptLines",
+                    .SourceTable = If(String.IsNullOrWhiteSpace(pur.SourceTable), "Pur_GoodsReceiptLines", pur.SourceTable),
                     .SourceRowId = pur.SourceRowId,
                     .TransactionDate = AccountingDateNormalization.EnsureUtc(pur.TransactionDate),
                     .VatableAmount = vatable,

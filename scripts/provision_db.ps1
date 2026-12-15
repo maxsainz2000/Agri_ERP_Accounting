@@ -244,6 +244,12 @@ if ($PostRestore) {
     Write-Output "Re-applying 07_activity_logs.sql triggers to restored '$Database'..."
     [void](Invoke-MariaDbSql -SqlContent $activityTriggers -TargetDatabase $Database)
 
+    $wave1Path = Join-Path $dbDir '08_procurement_closed_loop.sql'
+    $wave1Sql = [System.IO.File]::ReadAllText($wave1Path, $utf8NoBom)
+    $wave1Triggers = Get-SqlSection -SqlText $wave1Sql -StartMarker '-- === TRIGGERS START ===' -EndMarker '-- === TRIGGERS END ==='
+    Write-Output "Re-applying 08_procurement_closed_loop.sql triggers to restored '$Database'..."
+    [void](Invoke-MariaDbSql -SqlContent $wave1Triggers -TargetDatabase $Database)
+
     if (-not $ViewsAndTriggersOnly) {
         $grantsPath = Join-Path $dbDir '05_grants.sql'
         Write-Output "Re-applying 05_grants.sql to restored '$Database'..."
@@ -257,6 +263,10 @@ if ($PostRestore) {
         $activityGrants = Get-SqlSection -SqlText $activitySql -StartMarker '-- === GRANTS START ===' -EndMarker '-- === GRANTS END ==='
         Write-Output "Re-applying 07_activity_logs.sql grants to restored '$Database'..."
         [void](Invoke-MariaDbSql -SqlContent ((Replace-VistaTokens -SqlText $activityGrants) + "`nFLUSH PRIVILEGES;`n") -TargetDatabase $Database)
+
+        $wave1Grants = Get-SqlSection -SqlText $wave1Sql -StartMarker '-- === GRANTS START ===' -EndMarker '-- === GRANTS END ==='
+        Write-Output "Re-applying 08_procurement_closed_loop.sql grants to restored '$Database'..."
+        [void](Invoke-MariaDbSql -SqlContent ((Replace-VistaTokens -SqlText $wave1Grants) + "`nFLUSH PRIVILEGES;`n") -TargetDatabase $Database)
     }
 } else {
     # 1. Server-scope CREATE / DROP DATABASE
@@ -308,6 +318,16 @@ if ($PostRestore) {
     Write-Output "Applying 07_activity_logs.sql to $Database..."
     $activitySql = Replace-VistaTokens -SqlText ([System.IO.File]::ReadAllText($activityPath, $utf8NoBom))
     [void](Invoke-MariaDbSql -SqlContent $activitySql -TargetDatabase $Database)
+
+    # 3d. Apply 08_procurement_closed_loop.sql with in-memory .Replace() user substitution
+    $wave1Path = Join-Path $dbDir '08_procurement_closed_loop.sql'
+    if (-not (Test-Path $wave1Path)) {
+        Write-Error "Missing SQL script: $wave1Path"
+        exit 1
+    }
+    Write-Output "Applying 08_procurement_closed_loop.sql to $Database..."
+    $wave1Sql = Replace-VistaTokens -SqlText ([System.IO.File]::ReadAllText($wave1Path, $utf8NoBom))
+    [void](Invoke-MariaDbSql -SqlContent $wave1Sql -TargetDatabase $Database)
 }
 
 # 4. Post-apply server variable verification

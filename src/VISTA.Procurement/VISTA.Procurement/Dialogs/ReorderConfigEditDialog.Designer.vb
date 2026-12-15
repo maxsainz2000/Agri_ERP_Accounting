@@ -27,6 +27,8 @@ Partial Class ReorderConfigEditDialog
     Friend WithEvents cboVendor As System.Windows.Forms.ComboBox
     Friend WithEvents lblMinThreshold As System.Windows.Forms.Label
     Friend WithEvents nudMinThreshold As System.Windows.Forms.NumericUpDown
+    Friend WithEvents lblSafetyStock As System.Windows.Forms.Label
+    Friend WithEvents nudSafetyStock As System.Windows.Forms.NumericUpDown
     Friend WithEvents lblOrderQty As System.Windows.Forms.Label
     Friend WithEvents nudOrderQty As System.Windows.Forms.NumericUpDown
     Friend WithEvents lblLeadTime As System.Windows.Forms.Label
@@ -52,6 +54,8 @@ Partial Class ReorderConfigEditDialog
         Me.cboVendor = New System.Windows.Forms.ComboBox()
         Me.lblMinThreshold = New System.Windows.Forms.Label()
         Me.nudMinThreshold = New System.Windows.Forms.NumericUpDown()
+        Me.lblSafetyStock = New System.Windows.Forms.Label()
+        Me.nudSafetyStock = New System.Windows.Forms.NumericUpDown()
         Me.lblOrderQty = New System.Windows.Forms.Label()
         Me.nudOrderQty = New System.Windows.Forms.NumericUpDown()
         Me.lblLeadTime = New System.Windows.Forms.Label()
@@ -66,6 +70,7 @@ Partial Class ReorderConfigEditDialog
         Me.btnSave = New System.Windows.Forms.Button()
         Me.btnCancel = New System.Windows.Forms.Button()
         CType(Me.nudMinThreshold, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.nudSafetyStock, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.nudOrderQty, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.nudLeadTime, System.ComponentModel.ISupportInitialize).BeginInit()
         CType(Me.nudMultiplier, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -103,8 +108,8 @@ Partial Class ReorderConfigEditDialog
         Me.tlpFields.Dock = System.Windows.Forms.DockStyle.Top
         Me.tlpFields.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
         Me.tlpFields.Name = "tlpFields"
-        Me.tlpFields.RowCount = 8
-        For i As Integer = 0 To 7
+        Me.tlpFields.RowCount = 9
+        For i As Integer = 0 To 8
             Me.tlpFields.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Next
         Me.tlpFields.Controls.Add(Me.lblProductCaption, 0, 0)
@@ -113,14 +118,16 @@ Partial Class ReorderConfigEditDialog
         Me.tlpFields.Controls.Add(Me.cboVendor, 1, 1)
         Me.tlpFields.Controls.Add(Me.lblMinThreshold, 0, 2)
         Me.tlpFields.Controls.Add(Me.nudMinThreshold, 1, 2)
-        Me.tlpFields.Controls.Add(Me.lblOrderQty, 0, 3)
-        Me.tlpFields.Controls.Add(Me.nudOrderQty, 1, 3)
-        Me.tlpFields.Controls.Add(Me.lblLeadTime, 0, 4)
-        Me.tlpFields.Controls.Add(Me.nudLeadTime, 1, 4)
-        Me.tlpFields.Controls.Add(Me.chkSeasonal, 1, 5)
-        Me.tlpFields.Controls.Add(Me.lblMultiplier, 0, 6)
-        Me.tlpFields.Controls.Add(Me.nudMultiplier, 1, 6)
-        Me.tlpFields.Controls.Add(Me.chkActive, 1, 7)
+        Me.tlpFields.Controls.Add(Me.lblSafetyStock, 0, 3)
+        Me.tlpFields.Controls.Add(Me.nudSafetyStock, 1, 3)
+        Me.tlpFields.Controls.Add(Me.lblOrderQty, 0, 4)
+        Me.tlpFields.Controls.Add(Me.nudOrderQty, 1, 4)
+        Me.tlpFields.Controls.Add(Me.lblLeadTime, 0, 5)
+        Me.tlpFields.Controls.Add(Me.nudLeadTime, 1, 5)
+        Me.tlpFields.Controls.Add(Me.chkSeasonal, 1, 6)
+        Me.tlpFields.Controls.Add(Me.lblMultiplier, 0, 7)
+        Me.tlpFields.Controls.Add(Me.nudMultiplier, 1, 7)
+        Me.tlpFields.Controls.Add(Me.chkActive, 1, 8)
 
         Me.lblProductCaption.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblProductCaption.AutoSize = True
@@ -156,6 +163,18 @@ Partial Class ReorderConfigEditDialog
         Me.nudMinThreshold.Maximum = New Decimal(New Integer() {999999, 0, 0, 0})
         Me.nudMinThreshold.Name = "nudMinThreshold"
         Me.nudMinThreshold.Size = New System.Drawing.Size(120, 24)
+
+        Me.lblSafetyStock.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblSafetyStock.AutoSize = True
+        Me.lblSafetyStock.Margin = New System.Windows.Forms.Padding(0, 4, 12, 8)
+        Me.lblSafetyStock.Name = "lblSafetyStock"
+        Me.lblSafetyStock.Text = "Safety Stock"
+
+        Me.nudSafetyStock.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.nudSafetyStock.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
+        Me.nudSafetyStock.Maximum = New Decimal(New Integer() {999999, 0, 0, 0})
+        Me.nudSafetyStock.Name = "nudSafetyStock"
+        Me.nudSafetyStock.Size = New System.Drawing.Size(120, 24)
 
         Me.lblOrderQty.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblOrderQty.AutoSize = True
@@ -254,6 +273,7 @@ Partial Class ReorderConfigEditDialog
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent
         Me.Text = "Reorder Configuration"
         CType(Me.nudMinThreshold, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.nudSafetyStock, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.nudOrderQty, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.nudLeadTime, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.nudMultiplier, System.ComponentModel.ISupportInitialize).EndInit()

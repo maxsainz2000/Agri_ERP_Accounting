@@ -14,6 +14,8 @@ Imports VISTA.Shared.Exporting
 Imports VISTA.Shared.UI
 
 Public Class CreditManagementControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _creditService As CreditManagementService
     Private ReadOnly _isReadOnly As Boolean
     Private ReadOnly _shiftService As CashierShiftService
@@ -361,6 +363,7 @@ Public Class CreditManagementControl
             Dim dr As DialogResult = dlg.ShowDialog(Me)
             If dr = DialogResult.OK OrElse dr = DialogResult.Retry Then
                 Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -408,6 +411,7 @@ Public Class CreditManagementControl
             Dim dr As DialogResult = dlg.ShowDialog(Me)
             If dr = DialogResult.OK OrElse dr = DialogResult.Retry Then
                 Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub

@@ -17,6 +17,8 @@ Imports VISTA.Shared.UI
 Public Class GeneralLedgerControl
     Implements IAccountingModuleControl
 
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _glService As GeneralLedgerService
     Private ReadOnly _statementsService As FinancialStatementsService
     Private ReadOnly _vatService As VatReportingService
@@ -403,6 +405,7 @@ Public Class GeneralLedgerControl
         Using dlg As New AdjustingEntryDialog(_glService, _accounts)
             If dlg.ShowDialog(FindForm()) = DialogResult.OK Then
                 Await ReloadAsync(CancellationToken.None)
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -426,6 +429,7 @@ Public Class GeneralLedgerControl
         Using dlg As New TaxRemittanceDialog(_glService)
             If dlg.ShowDialog(FindForm()) = DialogResult.OK Then
                 Await ReloadAsync(CancellationToken.None)
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -442,6 +446,7 @@ Public Class GeneralLedgerControl
         Using dlg As New OpeningBalancesDialog(_glService, _accounts)
             If dlg.ShowDialog(FindForm()) = DialogResult.OK Then
                 Await ReloadAsync(CancellationToken.None)
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -456,6 +461,7 @@ Public Class GeneralLedgerControl
             Dim res = Await _glService.CloseFiscalYearAsync(New CloseFiscalYearRequest() With {.FiscalYear = yr})
             MessageBox.Show(FindForm(), $"Fiscal Year {res.FiscalYear} closed ({res.JournalNumber}). Net income closed: ₱{res.NetIncomeClosed:N2}.", "Year-End Close Complete", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Await ReloadAsync(CancellationToken.None)
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As Exception
             UiPreviewContext.ShowWarning(FindForm(), ex.Message, "Year-End Close")
         End Try

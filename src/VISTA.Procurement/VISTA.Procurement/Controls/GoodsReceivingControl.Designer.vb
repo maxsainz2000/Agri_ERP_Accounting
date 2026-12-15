@@ -19,6 +19,11 @@ Partial Class GoodsReceivingControl
     Friend WithEvents flpHeader As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents lblSelectPo As System.Windows.Forms.Label
     Friend WithEvents cboSubmittedPo As System.Windows.Forms.ComboBox
+    Friend WithEvents lblSupplierInvoice As System.Windows.Forms.Label
+    Friend WithEvents txtSupplierInvoice As System.Windows.Forms.TextBox
+    Friend WithEvents lblSupplierDr As System.Windows.Forms.Label
+    Friend WithEvents txtSupplierDr As System.Windows.Forms.TextBox
+    Friend WithEvents lblNotes As System.Windows.Forms.Label
     Friend WithEvents txtNotes As System.Windows.Forms.TextBox
     Friend WithEvents btnConfirm As System.Windows.Forms.Button
     Friend WithEvents btnTools As System.Windows.Forms.Button
@@ -34,6 +39,11 @@ Partial Class GoodsReceivingControl
         Me.flpHeader = New System.Windows.Forms.FlowLayoutPanel()
         Me.lblSelectPo = New System.Windows.Forms.Label()
         Me.cboSubmittedPo = New System.Windows.Forms.ComboBox()
+        Me.lblSupplierInvoice = New System.Windows.Forms.Label()
+        Me.txtSupplierInvoice = New System.Windows.Forms.TextBox()
+        Me.lblSupplierDr = New System.Windows.Forms.Label()
+        Me.txtSupplierDr = New System.Windows.Forms.TextBox()
+        Me.lblNotes = New System.Windows.Forms.Label()
         Me.txtNotes = New System.Windows.Forms.TextBox()
         Me.btnConfirm = New System.Windows.Forms.Button()
         Me.btnTools = New System.Windows.Forms.Button()
@@ -76,22 +86,49 @@ Partial Class GoodsReceivingControl
         Me.flpHeader.WrapContents = False
 
         Me.lblSelectPo.AutoSize = True
-        Me.lblSelectPo.Margin = New System.Windows.Forms.Padding(0, 6, 8, 6)
+        Me.lblSelectPo.Margin = New System.Windows.Forms.Padding(0, 6, 4, 6)
         Me.lblSelectPo.Name = "lblSelectPo"
-        Me.lblSelectPo.Text = "Submitted PO:"
+        Me.lblSelectPo.Text = "PO:"
 
         Me.cboSubmittedPo.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.cboSubmittedPo.Margin = New System.Windows.Forms.Padding(0, 3, 8, 3)
+        Me.cboSubmittedPo.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
         Me.cboSubmittedPo.Name = "cboSubmittedPo"
-        Me.cboSubmittedPo.Width = 175
+        Me.cboSubmittedPo.Width = 132
 
-        Me.txtNotes.Margin = New System.Windows.Forms.Padding(0, 3, 8, 3)
+        Me.lblSupplierInvoice.AutoSize = True
+        Me.lblSupplierInvoice.Margin = New System.Windows.Forms.Padding(0, 6, 4, 6)
+        Me.lblSupplierInvoice.Name = "lblSupplierInvoice"
+        Me.lblSupplierInvoice.Text = "Inv #:"
+
+        Me.txtSupplierInvoice.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
+        Me.txtSupplierInvoice.MaxLength = 128
+        Me.txtSupplierInvoice.Name = "txtSupplierInvoice"
+        Me.txtSupplierInvoice.PlaceholderText = "Supplier Invoice #..."
+        Me.txtSupplierInvoice.Width = 96
+
+        Me.lblSupplierDr.AutoSize = True
+        Me.lblSupplierDr.Margin = New System.Windows.Forms.Padding(0, 6, 4, 6)
+        Me.lblSupplierDr.Name = "lblSupplierDr"
+        Me.lblSupplierDr.Text = "DR #:"
+
+        Me.txtSupplierDr.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
+        Me.txtSupplierDr.MaxLength = 128
+        Me.txtSupplierDr.Name = "txtSupplierDr"
+        Me.txtSupplierDr.PlaceholderText = "Supplier DR #..."
+        Me.txtSupplierDr.Width = 92
+
+        Me.lblNotes.AutoSize = True
+        Me.lblNotes.Margin = New System.Windows.Forms.Padding(0, 6, 4, 6)
+        Me.lblNotes.Name = "lblNotes"
+        Me.lblNotes.Text = "Notes:"
+
+        Me.txtNotes.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
         Me.txtNotes.Name = "txtNotes"
-        Me.txtNotes.PlaceholderText = "Receipt notes (optional)..."
-        Me.txtNotes.Width = 220
+        Me.txtNotes.PlaceholderText = "Receipt notes..."
+        Me.txtNotes.Width = 108
 
         Me.btnConfirm.AutoSize = True
-        Me.btnConfirm.Margin = New System.Windows.Forms.Padding(0, 0, 8, 0)
+        Me.btnConfirm.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
         Me.btnConfirm.Name = "btnConfirm"
         Me.btnConfirm.Text = "Confirm Receipt"
 
@@ -101,7 +138,8 @@ Partial Class GoodsReceivingControl
         Me.btnTools.Text = "Tools ▾"
 
         Me.flpHeader.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.lblSelectPo, Me.cboSubmittedPo, Me.txtNotes, Me.btnConfirm, Me.btnTools
+            Me.lblSelectPo, Me.cboSubmittedPo, Me.lblSupplierInvoice, Me.txtSupplierInvoice,
+            Me.lblSupplierDr, Me.txtSupplierDr, Me.lblNotes, Me.txtNotes, Me.btnConfirm, Me.btnTools
         })
 
         Me.pnlLegend.Dock = System.Windows.Forms.DockStyle.Top

@@ -447,7 +447,7 @@ Namespace ServicesTests
             SignInAsManager()
             Dim po As PurchaseOrder = Await svc.AcceptSuggestionAsync(generated(0).Id)
             Assert.Equal(PurchaseOrderStatus.Draft, po.Status)
-            Assert.Null(po.ExpectedDeliveryDate)
+            Assert.NotNull(po.ExpectedDeliveryDate)
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.AcceptSuggestionAsync(generated(0).Id))
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.DismissSuggestionAsync(generated(0).Id))
 
@@ -465,6 +465,156 @@ Namespace ServicesTests
                 .ProductId = 2, .PreferredVendorId = 1, .MinimumThreshold = 15, .DefaultOrderQuantity = 30,
                 .LeadTimeDays = 5, .IsSeasonalItem = False, .SeasonalMultiplier = 1.00D, .IsActive = True
             }, Nothing))
+        End Function
+
+        <Fact>
+        Public Async Function CancelSubmittedAsync_CancelsSubmittedOrderAndRejectsReceiptsOrDraft() As Task
+            Dim harness As New FakeProcurementHarness()
+            harness.SeedVendor(1, "AgriChem Supplies", 7)
+            harness.SeedProduct(1, "FERT-001", "Complete Fertilizer", VatTreatment.Vatable, 1250D, False)
+            SignInAsManager()
+            Dim poSvc As New PurchaseOrderService(harness.TxRunner, harness.IntakeStore, harness.CatalogStore)
+            Dim draft = Await poSvc.CreateDraftAsync(New SavePurchaseOrderRequest() With {
+                .VendorId = 1,
+                .ExpectedDeliveryDate = ManilaBusinessClock.TodayManila().AddDays(5),
+                .Lines = New List(Of CreatePOLineDto) From {
+                    New CreatePOLineDto() With {.ProductId = 1, .QuantityOrdered = 5, .UnitCost = 100D}
+                }
+            })
+
+            Await Assert.ThrowsAsync(Of InvalidOperationException)(
+                Function() poSvc.CancelSubmittedAsync(draft.Id, draft.RowVersion, "Duplicate order"))
+
+            Dim submitted = Await poSvc.SubmitAsync(draft.Id, draft.RowVersion)
+            harness.IntakeStore.HasReceiptsForPo = True
+            Await Assert.ThrowsAsync(Of InvalidOperationException)(
+                Function() poSvc.CancelSubmittedAsync(submitted.Id, submitted.RowVersion, "Duplicate order"))
+
+            harness.IntakeStore.HasReceiptsForPo = False
+            Dim cancelled = Await poSvc.CancelSubmittedAsync(submitted.Id, submitted.RowVersion, "Supplier out of stock")
+            Assert.Equal(PurchaseOrderStatus.Cancelled, cancelled.Status)
+            Assert.Equal("Supplier out of stock", cancelled.CancellationReason)
+            Assert.Contains(harness.IntakeStore.ActivityLogs, Function(l) l.ActionType = "PO_CANCELLED")
+        End Function
+
+        <Fact>
+        Public Async Function VendorService_ValidatesBirTinAndPaymentTermsDays() As Task
+            Dim harness As New FakeProcurementHarness()
+            SignInAsManager()
+            Dim vendorSvc As New VendorService(harness.TxRunner, harness.CatalogStore)
+
+            Await Assert.ThrowsAsync(Of ArgumentException)(
+                Function() vendorSvc.CreateAsync(New SaveVendorRequest() With {
+                    .Name = "Bad TIN Supply",
+                    .ContactPerson = "Juan Dela Cruz",
+                    .Phone = "09171234567",
+                    .Address = "Valencia City, Bukidnon",
+                    .TaxIdNumber = "123-456",
+                    .PaymentTermsDays = 30
+                }))
+
+            Await Assert.ThrowsAsync(Of ArgumentOutOfRangeException)(
+                Function() vendorSvc.CreateAsync(New SaveVendorRequest() With {
+                    .Name = "Bad Terms Supply",
+                    .ContactPerson = "Juan Dela Cruz",
+                    .Phone = "09171234567",
+                    .Address = "Valencia City, Bukidnon",
+                    .TaxIdNumber = "123-456-789-000",
+                    .PaymentTermsDays = 400
+                }))
+
+            Dim created = Await vendorSvc.CreateAsync(New SaveVendorRequest() With {
+                .Name = "Valid Agri Supply",
+                .ContactPerson = "Juan Dela Cruz",
+                .Phone = "09171234567",
+                .Address = "Valencia City, Bukidnon",
+                .TaxIdNumber = "123-456-789-000",
+                .PaymentTermsDays = 45
+            })
+            Assert.Equal("123-456-789-000", created.TaxIdNumber)
+            Assert.Equal(45, created.PaymentTermsDays)
+        End Function
+
+        <Fact>
+        Public Async Function GoodsReceivingService_UsesVendorPaymentTermsAndStoresSupplierRefs() As Task
+            Dim harness As New FakeProcurementHarness()
+            harness.SeedVendor(1, "AgriChem Supplies", 7)
+            harness.CatalogStore.Vendors(1).PaymentTermsDays = 15
+            harness.SeedProduct(1, "FERT-001", "Complete Fertilizer", VatTreatment.Vatable, 1250D, False)
+            SignInAsManager()
+            Dim poSvc As New PurchaseOrderService(harness.TxRunner, harness.IntakeStore, harness.CatalogStore)
+            Dim recSvc As New GoodsReceivingService(harness.TxRunner, harness.IntakeStore, harness.CatalogStore)
+
+            Dim draft = Await poSvc.CreateDraftAsync(New SavePurchaseOrderRequest() With {
+                .VendorId = 1,
+                .ExpectedDeliveryDate = ManilaBusinessClock.TodayManila().AddDays(5),
+                .Lines = New List(Of CreatePOLineDto) From {
+                    New CreatePOLineDto() With {.ProductId = 1, .QuantityOrdered = 5, .UnitCost = 112D}
+                }
+            })
+            Dim submitted = Await poSvc.SubmitAsync(draft.Id, draft.RowVersion)
+
+            Dim receipt = Await recSvc.ReceiveGoodsAsync(
+                submitted.Id,
+                submitted.RowVersion,
+                New List(Of ReceiveGoodsLineDto) From {
+                    New ReceiveGoodsLineDto() With {.PurchaseOrderLineId = submitted.Lines(0).Id, .QuantityReceived = 5, .UnitCost = 112D}
+                },
+                Nothing,
+                CancellationToken.None,
+                "SI-9988",
+                "DR-4455")
+
+            Assert.Equal("SI-9988", receipt.SupplierInvoiceNumber)
+            Assert.Equal("DR-4455", receipt.SupplierDeliveryReceiptNumber)
+            Dim ap = Assert.Single(harness.IntakeStore.Payables.Values)
+            Assert.Equal(ap.InvoiceDate.AddDays(15), ap.DueDate)
+        End Function
+
+        <Fact>
+        Public Async Function ReorderService_ConvertToDraftPoAndDismissRestockRequest_WorkClosedLoop() As Task
+            Dim harness As New FakeProcurementHarness()
+            harness.SeedVendor(1, "AgriChem Supplies", 7)
+            harness.SeedProduct(1, "FERT-001", "Complete Fertilizer", VatTreatment.Vatable, 1250D, False)
+            harness.SeedProduct(2, "SEED-001", "Rice Seed", VatTreatment.Exempt, 900D, False)
+            SignInAsManager()
+            Dim svc As New ReorderService(harness.TxRunner, harness.ReorderStore, harness.CatalogStore, harness.IntakeStore)
+
+            Dim cfg = Await svc.SaveConfigAsync(New SaveReorderConfigRequest() With {
+                .ProductId = 1, .PreferredVendorId = 1, .MinimumThreshold = 18, .SafetyStock = 4, .DefaultOrderQuantity = 25,
+                .LeadTimeDays = 4, .IsSeasonalItem = False, .SeasonalMultiplier = 1.00D, .IsActive = True
+            }, Nothing)
+            Assert.Equal(18, harness.ReorderStore.LastSyncedMinThreshold)
+            Assert.Equal(4, cfg.SafetyStock)
+
+            harness.ReorderStore.RestockRequests.Add(New RestockRequest() With {
+                .Id = 71, .ProductId = 1, .ProductName = "Complete Fertilizer", .RequestedQuantity = 12,
+                .Urgency = "High", .Status = "Open", .RowVersion = 1UL
+            })
+            harness.ReorderStore.RestockRequests.Add(New RestockRequest() With {
+                .Id = 72, .ProductId = 2, .ProductName = "Rice Seed", .RequestedQuantity = 8,
+                .Urgency = "Normal", .Status = "Open", .RowVersion = 1UL
+            })
+
+            Dim createdPo = Await svc.ConvertToDraftPoAsync(New ConvertReorderToPoRequest() With {
+                .VendorId = 1,
+                .Lines = New List(Of ConvertReorderToPoLineDto) From {
+                    New ConvertReorderToPoLineDto() With {.ProductId = 1, .QuantityOrdered = 15, .UnitCost = 1000D, .RestockRequestId = 71}
+                }
+            })
+            Assert.Equal(PurchaseOrderStatus.Draft, createdPo.Status)
+            Assert.Equal("ConvertedToPO", harness.ReorderStore.RestockRequests(0).Status)
+            Assert.Equal(createdPo.Id, harness.ReorderStore.RestockRequests(0).ConvertedToPOId)
+            Assert.Contains(harness.IntakeStore.ActivityLogs, Function(l) l.ActionType = "RESTOCK_REQUEST_RESOLVED")
+
+            Await svc.DismissRestockRequestAsync(72, 1UL, "Already stocked")
+            Assert.Equal("Dismissed", harness.ReorderStore.RestockRequests(1).Status)
+
+            harness.ReorderStore.StockLevels.Add(New CurrentStockDto() With {.ProductId = 1, .ProductName = "Complete Fertilizer", .CurrentQuantity = 5L, .MinimumThreshold = 18})
+            Dim emptyBreakdowns = Await svc.GetCalculationBreakdownsAsync(Array.Empty(Of Integer)())
+            Assert.Empty(emptyBreakdowns)
+            Dim breakdowns = Await svc.GetCalculationBreakdownsAsync(New Integer() {1, 2})
+            Assert.True(breakdowns.ContainsKey(1))
         End Function
 
         <Fact>
@@ -795,6 +945,13 @@ Namespace ServicesTests
                 Dim id As Integer = _nextPoId
                 _nextPoId += 1
                 po.Id = id
+                Dim lineSeq As Integer = 1
+                For Each ln As PurchaseOrderLine In po.Lines
+                    If ln.Id <= 0 Then
+                        ln.Id = (id * 100) + lineSeq
+                    End If
+                    lineSeq += 1
+                Next
                 PurchaseOrders(id) = po
                 Return Task.FromResult(id)
             End Function
@@ -809,9 +966,24 @@ Namespace ServicesTests
                 Return Task.FromResult(1)
             End Function
 
+            Public Property HasReceiptsForPo As Boolean
+
             Public Function SoftDeleteDraftPurchaseOrderAsync(tx As IPurchasingTransaction, poId As Integer, expectedRowVersion As ULong, deletedBy As String, deletedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.SoftDeleteDraftPurchaseOrderAsync
                 PurchaseOrders(poId).IsDeleted = True
                 Return Task.FromResult(1)
+            End Function
+
+            Public Function CancelSubmittedPurchaseOrderAsync(tx As IPurchasingTransaction, poId As Integer, expectedRowVersion As ULong, cancelledBy As String, cancelledAtUtc As DateTime, reason As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.CancelSubmittedPurchaseOrderAsync
+                Dim po = PurchaseOrders(poId)
+                po.Status = PurchaseOrderStatus.Cancelled
+                po.CancelledBy = cancelledBy
+                po.CancelledAt = cancelledAtUtc
+                po.CancellationReason = reason
+                Return Task.FromResult(1)
+            End Function
+
+            Public Function HasGoodsReceiptsForPoAsync(tx As IPurchasingTransaction, poId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of Boolean) Implements IPurchaseOrderIntakeStore.HasGoodsReceiptsForPoAsync
+                Return Task.FromResult(HasReceiptsForPo)
             End Function
 
             Public Function GetVatConfigurationAsync(Optional tx As IPurchasingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of VatConfigSnapshot) Implements IPurchaseOrderIntakeStore.GetVatConfigurationAsync
@@ -930,6 +1102,8 @@ Namespace ServicesTests
             Public Property LockReleasedAfterCommit As Boolean
             Public Property ThrowTimeoutOnNextLock As Boolean
             Public Property ThrowConflictOnNextConfigInsert As Boolean
+            Public ReadOnly Property RestockRequests As New List(Of RestockRequest)()
+            Public Property LastSyncedMinThreshold As Integer?
 
             Public Sub New(txRunner As FakeTxRunner)
                 _txRunner = txRunner
@@ -1009,6 +1183,77 @@ Namespace ServicesTests
                 config.Id = Configs.Count + 1
                 Configs(config.ProductId) = config
                 Return Task.FromResult(1)
+            End Function
+
+            Public Function SyncProductMinimumThresholdAsync(tx As IPurchasingTransaction, productId As Integer, minimumThreshold As Integer, modifiedBy As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task Implements IReorderStore.SyncProductMinimumThresholdAsync
+                LastSyncedMinThreshold = minimumThreshold
+                Return Task.CompletedTask
+            End Function
+
+            Public Function GetNetPosSales30DaysAsync(windowStartUtc As DateTime, windowEndUtcExclusive As DateTime, Optional tx As IPurchasingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyDictionary(Of Integer, Integer)) Implements IReorderStore.GetNetPosSales30DaysAsync
+                Return Task.FromResult(Of IReadOnlyDictionary(Of Integer, Integer))(New Dictionary(Of Integer, Integer)())
+            End Function
+
+            Public Function GetOnOrderQuantitiesByProductAsync(Optional tx As IPurchasingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyDictionary(Of Integer, Integer)) Implements IReorderStore.GetOnOrderQuantitiesByProductAsync
+                Return Task.FromResult(Of IReadOnlyDictionary(Of Integer, Integer))(New Dictionary(Of Integer, Integer)())
+            End Function
+
+            Public Function GetExpiringStockByProductAsync(manilaTodayStartUtc As DateTime, Optional tx As IPurchasingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of (ProductId As Integer, QuantityRemaining As Integer, ExpiryDate As DateTime))) Implements IReorderStore.GetExpiringStockByProductAsync
+                Return Task.FromResult(Of IReadOnlyList(Of (ProductId As Integer, QuantityRemaining As Integer, ExpiryDate As DateTime)))(Array.Empty(Of (ProductId As Integer, QuantityRemaining As Integer, ExpiryDate As DateTime))())
+            End Function
+
+            Public Function GetRestockRequestsAsync(Optional statusFilter As String = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RestockRequest)) Implements IReorderStore.GetRestockRequestsAsync
+                If String.IsNullOrWhiteSpace(statusFilter) Then
+                    Return Task.FromResult(Of IReadOnlyList(Of RestockRequest))(RestockRequests)
+                End If
+                Return Task.FromResult(Of IReadOnlyList(Of RestockRequest))(RestockRequests.Where(Function(r) String.Equals(r.Status, statusFilter, StringComparison.Ordinal)).ToList())
+            End Function
+
+            Public Function GetRestockRequestsByIdsForUpdateAsync(tx As IPurchasingTransaction, requestIds As IReadOnlyList(Of Integer), Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RestockRequest)) Implements IReorderStore.GetRestockRequestsByIdsForUpdateAsync
+                Dim setIds As New HashSet(Of Integer)(requestIds)
+                Return Task.FromResult(Of IReadOnlyList(Of RestockRequest))(RestockRequests.Where(Function(r) setIds.Contains(r.Id)).ToList())
+            End Function
+
+            Public Function MarkRestockRequestsConvertedAsync(tx As IPurchasingTransaction, requestIds As IReadOnlyList(Of Integer), convertedPoId As Integer, reviewedBy As String, utcNow As DateTime, reviewNotes As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.MarkRestockRequestsConvertedAsync
+                Dim count As Integer = 0
+                For Each r In RestockRequests
+                    If requestIds.Contains(r.Id) AndAlso String.Equals(r.Status, "Open", StringComparison.Ordinal) Then
+                        r.Status = "ConvertedToPO"
+                        r.ConvertedToPOId = convertedPoId
+                        r.ReviewedBy = reviewedBy
+                        r.ReviewedAt = utcNow
+                        r.ReviewNotes = reviewNotes
+                        count += 1
+                    End If
+                Next
+                Return Task.FromResult(count)
+            End Function
+
+            Public Function DismissRestockRequestAsync(tx As IPurchasingTransaction, requestId As Integer, expectedRowVersion As ULong, reviewedBy As String, utcNow As DateTime, reviewNotes As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.DismissRestockRequestAsync
+                Dim req = RestockRequests.FirstOrDefault(Function(r) r.Id = requestId AndAlso r.RowVersion = expectedRowVersion AndAlso String.Equals(r.Status, "Open", StringComparison.Ordinal))
+                If req Is Nothing Then Return Task.FromResult(0)
+                req.Status = "Dismissed"
+                req.ReviewedBy = reviewedBy
+                req.ReviewedAt = utcNow
+                req.ReviewNotes = reviewNotes
+                Return Task.FromResult(1)
+            End Function
+
+            Public Function GetSuggestionsByIdsForUpdateAsync(tx As IPurchasingTransaction, suggestionIds As IReadOnlyList(Of Integer), Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ReorderSuggestion)) Implements IReorderStore.GetSuggestionsByIdsForUpdateAsync
+                Dim setIds As New HashSet(Of Integer)(suggestionIds)
+                Return Task.FromResult(Of IReadOnlyList(Of ReorderSuggestion))(Suggestions.Where(Function(s) setIds.Contains(s.Id)).ToList())
+            End Function
+
+            Public Function MarkSuggestionsAcceptedAsync(tx As IPurchasingTransaction, suggestionIds As IReadOnlyList(Of Integer), convertedPoId As Integer, modifiedBy As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.MarkSuggestionsAcceptedAsync
+                Dim count As Integer = 0
+                For Each s In Suggestions
+                    If suggestionIds.Contains(s.Id) AndAlso String.Equals(s.Status, "Pending", StringComparison.Ordinal) Then
+                        s.Status = "Accepted"
+                        s.ConvertedToPOId = convertedPoId
+                        count += 1
+                    End If
+                Next
+                Return Task.FromResult(count)
             End Function
         End Class
     End Class

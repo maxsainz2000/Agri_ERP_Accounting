@@ -47,4 +47,26 @@ Namespace Domain
         Private Sub New()
         End Sub
     End Class
+
+    Public NotInheritable Class RestockUrgency
+        Public Const Critical As String = "Critical"
+        Public Const High As String = "High"
+        Public Const Normal As String = "Normal"
+
+        Public Shared ReadOnly Allowed As IReadOnlyList(Of String) =
+            New String() {Critical, High, Normal}
+
+        Private Sub New()
+        End Sub
+    End Class
+
+    Public NotInheritable Class RestockRequestStatus
+        Public Const Open As String = "Open"
+        Public Const ConvertedToPO As String = "ConvertedToPO"
+        Public Const Dismissed As String = "Dismissed"
+        Public Const Cancelled As String = "Cancelled"
+
+        Private Sub New()
+        End Sub
+    End Class
 End Namespace

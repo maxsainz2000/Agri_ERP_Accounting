@@ -118,4 +118,30 @@ Namespace Domain
         Public Property CreatedBy As String = String.Empty
         Public Property CreatedAt As DateTime
     End Class
+
+    Public NotInheritable Class RestockRequest
+        Public Property Id As Integer
+        Public Property ProductId As Integer
+        Public Property ProductName As String = String.Empty
+        Public Property RequestedQuantity As Integer
+        Public Property CurrentStockSnapshot As Integer
+        Public Property AvgDailySalesSnapshot As Decimal
+        Public Property EstimatedDaysToStockout As Decimal?
+        Public Property Urgency As String = RestockUrgency.Normal
+        Public Property Reason As String = String.Empty
+        Public Property Status As String = RestockRequestStatus.Open
+        Public Property ConvertedToPOId As Integer?
+        Public Property RequestedBy As String = String.Empty
+        Public Property RequestedAt As DateTime
+        Public Property ReviewedBy As String
+        Public Property ReviewedAt As DateTime?
+        Public Property ReviewNotes As String
+        Public Property RowVersion As ULong
+
+        Public ReadOnly Property DisplayCode As String
+            Get
+                Return $"REQ-{Id:D4}"
+            End Get
+        End Property
+    End Class
 End Namespace

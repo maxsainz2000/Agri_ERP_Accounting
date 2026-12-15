@@ -246,6 +246,16 @@ Friend Module PosShellHelper
         Next
     End Sub
 
+    Public Function HasOpenModalDialog(owner As Form) As Boolean
+        If owner Is Nothing OrElse owner.IsDisposed Then Return False
+        For Each f As Form In Application.OpenForms
+            If f IsNot Nothing AndAlso Not f.IsDisposed AndAlso f IsNot owner AndAlso f.Visible AndAlso f.Modal Then
+                Return True
+            End If
+        Next
+        Return False
+    End Function
+
     Public Function AttachNotificationBell(
         tlpHeader As TableLayoutPanel,
         lblUserBadge As Label,

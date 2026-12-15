@@ -17,6 +17,8 @@ Imports VISTA.Shared.UI
 Public Class VatReturnControl
     Implements IAccountingModuleControl
 
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _vatService As VatReportingService
     Private _loadCts As CancellationTokenSource
     Private _currentReturn As VatReturn
@@ -430,6 +432,7 @@ Public Class VatReturnControl
         End Try
         If shouldReload Then
             Await ReloadAsync(CancellationToken.None)
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         End If
     End Sub
 
@@ -449,6 +452,7 @@ Public Class VatReturnControl
         End Try
         If shouldReload Then
             Await ReloadAsync(CancellationToken.None)
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         End If
     End Sub
 
@@ -457,6 +461,7 @@ Public Class VatReturnControl
         Try
             Await _vatService.AmendReturnAsync(New AmendVatReturnRequest() With {.SourceVatReturnId = _currentReturn.Id})
             Await ReloadAsync(CancellationToken.None)
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As Exception
             AccountingShellHelper.ShowWarning(FindForm(), ex.Message, "Amend Return")
         End Try

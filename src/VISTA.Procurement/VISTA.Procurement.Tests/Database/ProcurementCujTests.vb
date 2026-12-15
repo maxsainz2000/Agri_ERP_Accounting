@@ -54,7 +54,25 @@ Namespace Database
         Private Shared Sub CleanupBaseline(adminConnStr As String)
             Using conn As New MySqlConnection(adminConnStr)
                 conn.Open()
+                Using fkOff As MySqlCommand = conn.CreateCommand()
+                    fkOff.CommandText = "SET FOREIGN_KEY_CHECKS = 0;"
+                    fkOff.ExecuteNonQuery()
+                End Using
+                Try
+                    For Each sql As String In {"TRUNCATE TABLE Pur_VendorReturnLines;", "TRUNCATE TABLE Pur_VendorReturns;"}
+                        Using cmd As MySqlCommand = conn.CreateCommand()
+                            cmd.CommandText = sql
+                            cmd.ExecuteNonQuery()
+                        End Using
+                    Next
+                Finally
+                    Using fkOn As MySqlCommand = conn.CreateCommand()
+                        fkOn.CommandText = "SET FOREIGN_KEY_CHECKS = 1;"
+                        fkOn.ExecuteNonQuery()
+                    End Using
+                End Try
                 Dim stmts As String() = {
+                    "DELETE FROM Pur_RestockRequests;",
                     "DELETE FROM Pur_PriceChangeAlerts;",
                     "DELETE FROM Pur_GoodsReceiptLines;",
                     "DELETE FROM Pur_GoodsReceipts;",
@@ -450,9 +468,199 @@ Namespace Database
                 Dim fertSuggestion = generated.First(Function(s) s.ProductId = 1)
                 Dim convertedPo = Await reorderSvc.AcceptSuggestionAsync(fertSuggestion.Id)
                 Assert.Equal(PurchaseOrderStatus.Draft, convertedPo.Status)
-                Assert.Null(convertedPo.ExpectedDeliveryDate)
+                Assert.NotNull(convertedPo.ExpectedDeliveryDate)
                 Assert.Single(convertedPo.Lines)
                 Assert.Equal(50, convertedPo.Lines(0).QuantityOrdered)
+            Finally
+                CleanupBaseline(adminConn)
+            End Try
+        End Function
+
+        <Fact>
+        Public Async Function Cuj4_ClosedLoop_RestockRequest_LiveBell_ConvertToDraftPo_ReceiveWithRefs_AndRtvTriggers() As Task
+            Dim adminConn As String = RequireConn("VISTA_TEST_CONN_ADMIN")
+            Dim purConn As String = RequireConn("VISTA_TEST_CONN_PUR")
+            CleanupBaseline(adminConn)
+
+            Try
+                Dim factory As New DbConnectionFactory(purConn)
+                Dim txRunner As New MySqlPurchasingTransactionRunner(factory)
+                Dim catalogStore As New VendorCatalogStore(factory)
+                Dim intakeStore As New PurchaseOrderIntakeStore(factory)
+                Dim reorderStore As New ReorderStore(factory)
+                Dim returnStore As New VendorReturnStore(factory)
+
+                Dim vendorSvc As New VendorService(txRunner, catalogStore)
+                Dim poSvc As New PurchaseOrderService(txRunner, intakeStore, catalogStore)
+                Dim grSvc As New GoodsReceivingService(txRunner, intakeStore, catalogStore)
+                Dim apSvc As New AccountsPayableService(txRunner, intakeStore)
+                Dim reorderSvc As New ReorderService(txRunner, reorderStore, catalogStore, intakeStore)
+                Dim rtvSvc As New VendorReturnService(txRunner, intakeStore, returnStore)
+                Dim bellSvc As New ProcurementNotificationQueryService(apSvc, grSvc, reorderSvc, poSvc)
+
+                Dim reqId As Integer
+                Using conn As New MySqlConnection(adminConn)
+                    Await conn.OpenAsync()
+                    Using cmd As MySqlCommand = conn.CreateCommand()
+                        cmd.CommandText =
+                            "UPDATE Pos_VatConfiguration SET IsVatRegistered = 1, VatRate = 0.1200, RowVersion = RowVersion + 1 WHERE Id = 1; " &
+                            "UPDATE Pur_Vendors SET PaymentTermsDays = 15, TaxIdNumber = '123-456-789-000', RowVersion = RowVersion + 1 WHERE Id = 1; " &
+                            "INSERT INTO Pur_RestockRequests (ProductId, ProductName, RequestedQuantity, CurrentStockSnapshot, AvgDailySalesSnapshot, EstimatedDaysToStockout, Urgency, Reason, Status, RequestedBy, RequestedAt, RowVersion) " &
+                            "VALUES (1, 'Complete Fertilizer', 10, 0, 2.00, 0.0, 'Critical', 'CUJ restock signal', 'Open', 'inv_clerk', UTC_TIMESTAMP(6), 1); " &
+                            "SELECT LAST_INSERT_ID();"
+                        reqId = Convert.ToInt32(Await cmd.ExecuteScalarAsync())
+                    End Using
+                End Using
+
+                SignInClerk()
+                Dim bellItems = Await bellSvc.GetNotificationsAsync()
+                Assert.Contains(bellItems, Function(i) i.Title.Contains("Open Inventory Restock Requests (1)"))
+                Assert.Empty(Await reorderSvc.GetSuggestionsAsync())
+
+                SignInManager()
+                Dim draftPo = Await reorderSvc.ConvertToDraftPoAsync(New ConvertReorderToPoRequest() With {
+                    .VendorId = 1,
+                    .ExpectedDeliveryDate = ManilaBusinessClock.TodayManila().AddDays(4),
+                    .Notes = "CUJ consolidated PO",
+                    .Lines = New List(Of ConvertReorderToPoLineDto) From {
+                        New ConvertReorderToPoLineDto() With {.ProductId = 1, .QuantityOrdered = 10, .UnitCost = 1120.00D, .RestockRequestId = reqId}
+                    }
+                })
+                Assert.Equal(PurchaseOrderStatus.Draft, draftPo.Status)
+
+                Dim resolvedReq = (Await reorderSvc.GetRestockRequestsAsync()).First(Function(r) r.Id = reqId)
+                Assert.Equal("ConvertedToPO", resolvedReq.Status)
+                Assert.Equal(draftPo.Id, resolvedReq.ConvertedToPOId)
+
+                Dim submittedPo = Await poSvc.SubmitAsync(draftPo.Id, draftPo.RowVersion)
+                Dim receipt = Await grSvc.ReceiveGoodsAsync(
+                    submittedPo.Id,
+                    submittedPo.RowVersion,
+                    New List(Of ReceiveGoodsLineDto) From {
+                        New ReceiveGoodsLineDto() With {
+                            .PurchaseOrderLineId = submittedPo.Lines(0).Id,
+                            .QuantityReceived = 10,
+                            .UnitCost = 1120.00D,
+                            .VatClassification = VatTreatment.Vatable
+                        }
+                    },
+                    "CUJ intake",
+                    CancellationToken.None,
+                    "SI-CUJ-100",
+                    "DR-CUJ-200")
+                Assert.Equal("SI-CUJ-100", receipt.SupplierInvoiceNumber)
+                Assert.Equal("DR-CUJ-200", receipt.SupplierDeliveryReceiptNumber)
+
+                Dim apEntries = Await apSvc.GetEntriesAsync(AccountsPayableFilter.Outstanding, 1)
+                Dim ap = Assert.Single(apEntries, Function(a) a.PurchaseOrderId = submittedPo.Id)
+                Assert.Equal(ap.InvoiceDate.AddDays(15), ap.DueDate)
+
+                Dim returnable = Await rtvSvc.GetReturnableLinesAsync(submittedPo.Id)
+                Dim rLine = Assert.Single(returnable)
+                Dim rtv = Await rtvSvc.PostVendorReturnAsync(New PostVendorReturnRequest() With {
+                    .PurchaseOrderId = submittedPo.Id,
+                    .GoodsReceiptId = receipt.Id,
+                    .Reason = "Damaged bags",
+                    .SettlementMode = VendorReturnSettlementModes.ApCredit,
+                    .SupplierCreditMemoRef = "CM-CUJ-01",
+                    .Lines = New List(Of PostVendorReturnLineDto) From {
+                        New PostVendorReturnLineDto() With {
+                            .GoodsReceiptLineId = rLine.GoodsReceiptLineId,
+                            .StockBatchId = rLine.StockBatchId,
+                            .QuantityReturned = 2
+                        }
+                    }
+                })
+                Assert.Equal(2240.00D, rtv.TotalGrossAmount)
+                Assert.Equal(2000.00D, rtv.TotalExVatAmount)
+                Assert.Equal(240.00D, rtv.TotalVatAmount)
+
+                Using conn As New MySqlConnection(adminConn)
+                    Await conn.OpenAsync()
+                    Using chkCmd As MySqlCommand = conn.CreateCommand()
+                        chkCmd.CommandText = "SELECT QuantityRemaining, RemainingGlCost FROM Inv_StockBatches WHERE Id = @bid;"
+                        chkCmd.Parameters.AddWithValue("@bid", rLine.StockBatchId)
+                        Using rdr = Await chkCmd.ExecuteReaderAsync()
+                            Assert.True(Await rdr.ReadAsync())
+                            Assert.Equal(8, rdr.GetInt32(0))
+                            Assert.Equal(8000.0000D, rdr.GetDecimal(1))
+                        End Using
+                    End Using
+
+                    Using apCmd As MySqlCommand = conn.CreateCommand()
+                        apCmd.CommandText = "SELECT CreditApplied, Balance FROM Pur_AccountsPayable WHERE Id = @aid;"
+                        apCmd.Parameters.AddWithValue("@aid", ap.Id)
+                        Using rdr = Await apCmd.ExecuteReaderAsync()
+                            Assert.True(Await rdr.ReadAsync())
+                            Assert.Equal(2240.0000D, rdr.GetDecimal(0))
+                            Assert.Equal(8960.0000D, rdr.GetDecimal(1))
+                        End Using
+                    End Using
+
+                    For Each tamperSql As String In {
+                        "DELETE FROM Pur_VendorReturns WHERE Id > 0;",
+                        "UPDATE Pur_VendorReturnLines SET QuantityReturned = 99 WHERE Id > 0;",
+                        "DELETE FROM Pur_VendorReturnLines WHERE Id > 0;"
+                    }
+                        Dim ex = Await Assert.ThrowsAsync(Of MySqlException)(
+                            Async Function() As Task
+                                Using tCmd As MySqlCommand = conn.CreateCommand()
+                                    tCmd.CommandText = tamperSql
+                                    Await tCmd.ExecuteNonQueryAsync()
+                                End Using
+                            End Function)
+                        Assert.Equal(1644, ex.Number)
+                    Next
+                End Using
+            Finally
+                CleanupBaseline(adminConn)
+            End Try
+        End Function
+
+        <Fact>
+        Public Async Function Cuj5_CancelSubmittedPurchaseOrder_ExcludesSpendAndUnblocksVendorArchival() As Task
+            Dim adminConn As String = RequireConn("VISTA_TEST_CONN_ADMIN")
+            Dim purConn As String = RequireConn("VISTA_TEST_CONN_PUR")
+            CleanupBaseline(adminConn)
+
+            Try
+                Dim factory As New DbConnectionFactory(purConn)
+                Dim txRunner As New MySqlPurchasingTransactionRunner(factory)
+                Dim catalogStore As New VendorCatalogStore(factory)
+                Dim intakeStore As New PurchaseOrderIntakeStore(factory)
+                Dim vendorSvc As New VendorService(txRunner, catalogStore)
+                Dim poSvc As New PurchaseOrderService(txRunner, intakeStore, catalogStore)
+
+                SignInManager()
+                Dim tempVendor = Await vendorSvc.CreateAsync(New SaveVendorRequest() With {
+                    .Name = "Temp Cancel Supplier",
+                    .ContactPerson = "Pedro Santos",
+                    .Phone = "09170001122",
+                    .Address = "Malaybalay City",
+                    .DefaultLeadTimeDays = 5,
+                    .PaymentTermsDays = 30
+                })
+
+                Dim draft = Await poSvc.CreateDraftAsync(New SavePurchaseOrderRequest() With {
+                    .VendorId = tempVendor.Id,
+                    .ExpectedDeliveryDate = ManilaBusinessClock.TodayManila().AddDays(5),
+                    .Lines = New List(Of CreatePOLineDto) From {
+                        New CreatePOLineDto() With {.ProductId = 1, .QuantityOrdered = 5, .UnitCost = 1000D}
+                    }
+                })
+                Dim submitted = Await poSvc.SubmitAsync(draft.Id, draft.RowVersion)
+
+                Await Assert.ThrowsAsync(Of InvalidOperationException)(
+                    Function() vendorSvc.DeleteAsync(tempVendor.Id, tempVendor.RowVersion))
+
+                Dim cancelled = Await poSvc.CancelSubmittedAsync(submitted.Id, submitted.RowVersion, "CUJ cancellation test")
+                Assert.Equal(PurchaseOrderStatus.Cancelled, cancelled.Status)
+                Assert.Equal("CUJ cancellation test", cancelled.CancellationReason)
+
+                Dim dash = Await poSvc.GetDashboardSummaryAsync()
+                Assert.DoesNotContain(dash.PendingDeliveries, Function(d) d.PurchaseOrderId = cancelled.Id)
+
+                Await vendorSvc.DeleteAsync(tempVendor.Id, tempVendor.RowVersion)
             Finally
                 CleanupBaseline(adminConn)
             End Try

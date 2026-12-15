@@ -674,4 +674,10 @@ Delivered by [`vista_proposal_reconciliation.md`](vista_proposal_reconciliation.
 *   **Dashboard:** `StockDashboardControl` uses a Two-Row Compact KPI Band (`4` cards at `25%` + `3` cards at `33.3%`, `7` total) including `Critical Stockout` and `Monthly Shrinkage (PHT)` (`StockDashboardDto.MonthlyShrinkageValue` via `GetTotalShrinkageValueAsync`).
 *   **Mutually exclusive `Critical` / `Low`:** `DashboardFilterMode.Critical` and `CriticalStockCount` are added; `DashboardFilterMode.LowOrOut` narrows to non-critical low stock and is displayed as `"Low Stock"`. The bell and PDF summary report both counts.
 *   **Labels:** the shrinkage form uses `"Stock Out / Shrinkage (Reason):"` and the sub-tab `"Stock Out / Shrinkage"` (legacy `"Shrinkage Log"` / `"Shrinkage"` aliases remain).
-*   **Audit logging:** `SHRINKAGE_RECORDED` and `INVENTORY_AUDIT_POSTED` are written via `InsertActivityLogAsync` inside the business transaction; `LOGOUT` is logged from the pre-shell session snapshot in `Program.vb`, including `SwitchUser` and idle-lock exits.
+*   **Audit logging:** `SHRINKAGE_RECORDED`, `INVENTORY_AUDIT_POSTED`, and `RESTOCK_REQUESTED` are written via `InsertActivityLogAsync` inside the business transaction; `LOGOUT` is logged from the pre-shell session snapshot in `Program.vb`, including `SwitchUser` and idle-lock exits.
+
+---
+
+## Wave 1 Closed-Loop Restock Signal Addendum (2026-12-15)
+
+*   **Closed-Loop Restock Requests:** [`RestockRequestService.vb`](../../src/VISTA.Inventory/VISTA.Inventory/Services/RestockRequestService.vb), [`RestockRequestStore.vb`](../../src/VISTA.Inventory/VISTA.Inventory/Repositories/RestockRequestStore.vb), and [`RequestRestockDialog.vb`](../../src/VISTA.Inventory/VISTA.Inventory/Dialogs/RequestRestockDialog.vb) (launched from [`StockDashboardControl.vb`](../../src/VISTA.Inventory/VISTA.Inventory/Controls/StockDashboardControl.vb) and the Tools menu) allow Inventory clerks/managers to submit and cancel `Pur_RestockRequests` with live stock and 30-day POS velocity snapshots, duplicate-open-request prevention, and `RowVersion` concurrency guards.

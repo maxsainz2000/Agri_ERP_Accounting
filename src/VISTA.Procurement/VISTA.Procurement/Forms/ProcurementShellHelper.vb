@@ -169,7 +169,8 @@ Friend Module ProcurementShellHelper
         role As UserRole,
         services As ProcurementServices,
         isPreview As Boolean,
-        Optional previewState As String = Nothing) As (Control As UserControl, RefreshAction As Func(Of Task))
+        Optional previewState As String = Nothing,
+        Optional onDataMutated As Func(Of Task) = Nothing) As (Control As UserControl, RefreshAction As Func(Of Task))
 
         Select Case screenKey
             Case "Dashboard"
@@ -177,7 +178,8 @@ Friend Module ProcurementShellHelper
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Purchase Orders"
-                Dim ctrl As New PurchaseOrderListControl(services?.PurchaseOrders, services?.Vendors, services?.VendorProducts)
+                Dim ctrl As New PurchaseOrderListControl(services?.PurchaseOrders, services?.Vendors, services?.VendorProducts, services?.VendorReturns, services?.GoodsReceiving)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 ctrl.ApplyRolePermissions(role)
                 If isPreview Then
                     ctrl.LoadPreviewSampleData(role)
@@ -190,6 +192,7 @@ Friend Module ProcurementShellHelper
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Receiving", "Goods Receiving"
                 Dim ctrl As New GoodsReceivingControl(services?.PurchaseOrders, services?.GoodsReceiving)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Supplier Directory", "Suppliers", "Vendors"
@@ -204,6 +207,7 @@ Friend Module ProcurementShellHelper
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Accounts Payable"
                 Dim ctrl As New AccountsPayableControl(services?.AccountsPayable, services?.Vendors)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 ctrl.ApplyRolePermissions(role)
                 If isPreview Then
                     ctrl.LoadPreviewSampleData(role)
@@ -215,12 +219,14 @@ Friend Module ProcurementShellHelper
                 End If
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Reorder Suggestions"
-                Dim ctrl As New ReorderSuggestionsControl(services?.Reorder, services?.Vendors)
+                Dim ctrl As New ReorderSuggestionsControl(services?.Reorder, services?.Vendors, services?.VendorProducts)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 ctrl.ApplyRolePermissions(role)
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Suppliers & Reorder"
                 Dim ctrl As New SuppliersAndReorderCompositeControl(services, role, isPreview)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case Else
@@ -286,6 +292,16 @@ Friend Module ProcurementShellHelper
             End If
         Next
     End Sub
+
+    Public Function HasOpenModalDialog(owner As Form) As Boolean
+        If owner Is Nothing OrElse owner.IsDisposed Then Return False
+        For Each f As Form In Application.OpenForms
+            If f IsNot Nothing AndAlso Not f.IsDisposed AndAlso f IsNot owner AndAlso f.Visible AndAlso f.Modal Then
+                Return True
+            End If
+        Next
+        Return False
+    End Function
 
     Public Function AttachNotificationBell(
         tlpHeader As TableLayoutPanel,

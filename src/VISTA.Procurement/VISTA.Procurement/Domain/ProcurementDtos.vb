@@ -12,6 +12,8 @@ Namespace Domain
         Public Property Email As String
         Public Property Address As String = String.Empty
         Public Property DefaultLeadTimeDays As Integer
+        Public Property TaxIdNumber As String
+        Public Property PaymentTermsDays As Integer = 30
         Public Property Notes As String
     End Class
 
@@ -87,6 +89,7 @@ Namespace Domain
         Public Property ProductName As String = String.Empty
         Public Property PreferredVendorId As Integer?
         Public Property MinimumThreshold As Integer
+        Public Property SafetyStock As Integer
         Public Property DefaultOrderQuantity As Integer
         Public Property LeadTimeDays As Integer
         Public Property IsSeasonalItem As Boolean
@@ -132,6 +135,9 @@ Namespace Domain
     Public Class VatConfigSnapshot
         Public Property IsVatRegistered As Boolean
         Public Property VatRate As Decimal
+        Public Property BusinessName As String = String.Empty
+        Public Property BusinessAddress As String = String.Empty
+        Public Property BusinessTIN As String = String.Empty
     End Class
 
     Public Class PurchasingDashboardSummaryDto
@@ -195,5 +201,106 @@ Namespace Domain
         Public Property Bucket61To90 As Decimal
         Public Property Bucket90Plus As Decimal
         Public Property Rows As IReadOnlyList(Of ApAgingRowDto) = Array.Empty(Of ApAgingRowDto)()
+    End Class
+
+    Public Class ReorderCalculationBreakdownDto
+        Public Property ProductId As Integer
+        Public Property ProductName As String = String.Empty
+        Public Property CurrentStock As Long
+        Public Property ExpiringWithinLeadTime As Integer
+        Public Property EffectiveAvailableStock As Long
+        Public Property OnOrderQty As Integer
+        Public Property NetInventoryPosition As Long
+        Public Property AvgDailySales As Decimal
+        Public Property LeadTimeDays As Integer
+        Public Property SafetyStock As Integer
+        Public Property SeasonalMultiplier As Decimal
+        Public Property ReorderPoint As Integer
+        Public Property SuggestedQuantity As Integer
+        Public Property ShouldTrigger As Boolean
+    End Class
+
+    Public Class ConvertReorderToPoLineDto
+        Public Property ProductId As Integer
+        Public Property QuantityOrdered As Integer
+        Public Property UnitCost As Decimal
+        Public Property SuggestionId As Integer?
+        Public Property RestockRequestId As Integer?
+    End Class
+
+    Public Class ConvertReorderToPoRequest
+        Public Property VendorId As Integer
+        Public Property ExpectedDeliveryDate As DateTime?
+        Public Property Notes As String
+        Public Property Lines As IReadOnlyList(Of ConvertReorderToPoLineDto) = Array.Empty(Of ConvertReorderToPoLineDto)()
+    End Class
+
+    Public Class LiveReorderAlertSummaryDto
+        Public Property PendingSuggestionsCount As Integer
+        Public Property LiveLowStockWithoutSuggestionCount As Integer
+        Public Property OpenRestockRequestsCount As Integer
+        Public Property CriticalRestockRequestsCount As Integer
+    End Class
+
+    Public NotInheritable Class VendorReturnSettlementModes
+        Public Const ApCredit As String = "ApCredit"
+        Public Const CashRefund As String = "CashRefund"
+        Public Const BankRefund As String = "BankRefund"
+
+        Public Shared ReadOnly Allowed As IReadOnlyList(Of String) =
+            New String() {ApCredit, CashRefund, BankRefund}
+
+        Private Sub New()
+        End Sub
+    End Class
+
+    Public Class ReturnableReceiptLineDto
+        Public Property GoodsReceiptId As Integer
+        Public Property ReceiptNumber As String = String.Empty
+        Public Property PurchaseOrderId As Integer
+        Public Property OrderNumber As String = String.Empty
+        Public Property VendorId As Integer
+        Public Property VendorName As String = String.Empty
+        Public Property GoodsReceiptLineId As Integer
+        Public Property StockBatchId As Integer
+        Public Property ProductId As Integer
+        Public Property ProductName As String = String.Empty
+        Public Property QuantityReceived As Integer
+        Public Property PriorReturnedQuantity As Integer
+        Public Property BatchQuantityRemaining As Integer
+        Public Property BatchRemainingGlCost As Decimal
+        Public Property GrossUnitCost As Decimal
+        Public Property ExVatUnitCost As Decimal
+        Public Property VatClassification As VatTreatment
+
+        Public ReadOnly Property MaxReturnableQuantity As Integer
+            Get
+                Return Math.Max(0, Math.Min(QuantityReceived - PriorReturnedQuantity, BatchQuantityRemaining))
+            End Get
+        End Property
+    End Class
+
+    Public Class PostVendorReturnLineDto
+        Public Property GoodsReceiptLineId As Integer
+        Public Property StockBatchId As Integer
+        Public Property QuantityReturned As Integer
+    End Class
+
+    Public Class PostVendorReturnRequest
+        Public Property PurchaseOrderId As Integer
+        Public Property GoodsReceiptId As Integer
+        Public Property Reason As String = String.Empty
+        Public Property SettlementMode As String = VendorReturnSettlementModes.ApCredit
+        Public Property SupplierCreditMemoRef As String
+        Public Property Notes As String
+        Public Property Lines As IReadOnlyList(Of PostVendorReturnLineDto) = Array.Empty(Of PostVendorReturnLineDto)()
+    End Class
+
+    Public Class VendorReturnLineCalcResult
+        Public Property GrossLineTotal As Decimal
+        Public Property VatableSalesReversal As Decimal
+        Public Property VatAmountReversal As Decimal
+        Public Property GlInventoryCostReversal As Decimal
+        Public Property RoundingVariance As Decimal
     End Class
 End Namespace

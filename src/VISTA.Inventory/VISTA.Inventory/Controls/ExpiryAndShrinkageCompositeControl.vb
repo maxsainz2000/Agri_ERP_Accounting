@@ -7,6 +7,8 @@ Imports VISTA.Shared.Enums
 Imports VISTA.Shared.UI
 
 Public Class ExpiryAndShrinkageCompositeControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _services As InventoryServices
     Private ReadOnly _role As UserRole
     Private ReadOnly _isPreview As Boolean
@@ -85,10 +87,12 @@ Public Class ExpiryAndShrinkageCompositeControl
         Dim ctrl As UserControl
         If String.Equals(subTabKey, "Stock Out / Shrinkage", StringComparison.Ordinal) Then
             Dim shr As New ShrinkageControl(_services?.Shrinkage, _services?.Catalog, _services?.Auth, _role)
+            AddHandler shr.DataMutated, Sub(s, e) RaiseEvent DataMutated(Me, EventArgs.Empty)
             If _isPreview Then shr.LoadPreviewSampleData(_role)
             ctrl = shr
         Else
             Dim exp As New ExpiryMonitorControl(_services?.Expiry, _services?.Auth, _role)
+            AddHandler exp.DataMutated, Sub(s, e) RaiseEvent DataMutated(Me, EventArgs.Empty)
             If _isPreview Then exp.LoadPreviewSampleData(_role)
             ctrl = exp
         End If

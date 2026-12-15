@@ -15,6 +15,8 @@ Imports VISTA.Shared.Enums
 Imports VISTA.Shared.UI
 
 Public Class SalesCartControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _checkoutService As CheckoutService
     Private ReadOnly _creditService As CreditManagementService
     Private ReadOnly _vatService As VatSettingsService
@@ -517,6 +519,7 @@ Public Class SalesCartControl
                 End Try
             End If
             Await RefreshDataAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
             Dim q As String = txtSearch.Text.Trim()
             Dim exactMatch As PosProductCatalogItem = _catalogItems.FirstOrDefault(Function(i) String.Equals(i.Sku, q, StringComparison.OrdinalIgnoreCase))
             If exactMatch IsNot Nothing Then
@@ -814,6 +817,7 @@ Public Class SalesCartControl
                         result = gwDlg.CompletedCheckoutResult
                     Else
                         Await RefreshDataAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
                         Return
                     End If
                 End Using
@@ -843,6 +847,7 @@ Public Class SalesCartControl
             End Try
 
             Await RefreshDataAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As ConcurrencyConflictException
             conflictMessage = ex.Message
         Catch ex As CreditBlockedException

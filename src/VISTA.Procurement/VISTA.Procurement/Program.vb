@@ -61,17 +61,21 @@ Module Program
         Dim catalogStore As New VendorCatalogStore(factory)
         Dim intakeStore As New PurchaseOrderIntakeStore(factory)
         Dim reorderStore As New ReorderStore(factory)
+        Dim returnStore As New VendorReturnStore(factory)
+        Dim poSvc As New PurchaseOrderService(txRunner, intakeStore, catalogStore)
         Dim receivingSvc As New GoodsReceivingService(txRunner, intakeStore, catalogStore)
         Dim apSvc As New AccountsPayableService(txRunner, intakeStore)
         Dim reorderSvc As New ReorderService(txRunner, reorderStore, catalogStore, intakeStore)
+        Dim returnSvc As New VendorReturnService(txRunner, intakeStore, returnStore)
         Dim services As New ProcurementServices(
             New VendorService(txRunner, catalogStore),
             New VendorProductService(txRunner, catalogStore),
-            New PurchaseOrderService(txRunner, intakeStore, catalogStore),
+            poSvc,
             receivingSvc,
             apSvc,
             reorderSvc,
-            New ProcurementNotificationQueryService(apSvc, receivingSvc, reorderSvc))
+            New ProcurementNotificationQueryService(apSvc, receivingSvc, reorderSvc, poSvc),
+            returnSvc)
 
         RunSessionLoop(factory, authService, services, config.AppName)
     End Sub

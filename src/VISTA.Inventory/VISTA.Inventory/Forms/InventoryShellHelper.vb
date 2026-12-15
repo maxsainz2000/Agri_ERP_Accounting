@@ -181,11 +181,13 @@ Friend Module InventoryShellHelper
         role As UserRole,
         services As InventoryServices,
         isPreview As Boolean,
-        Optional previewState As String = Nothing) As (Control As UserControl, RefreshAction As Func(Of Task))
+        Optional previewState As String = Nothing,
+        Optional onDataMutated As Func(Of Task) = Nothing) As (Control As UserControl, RefreshAction As Func(Of Task))
 
         Select Case screenKey
             Case "Stock Dashboard"
-                Dim ctrl As New StockDashboardControl(services?.Dashboard, services?.Catalog, role)
+                Dim ctrl As New StockDashboardControl(services?.Dashboard, services?.Catalog, role, services?.RestockRequests)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 If isPreview Then
                     ctrl.LoadPreviewSampleData(role)
 #If DEBUG Then
@@ -201,10 +203,12 @@ Friend Module InventoryShellHelper
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Stock Audit"
                 Dim ctrl As New StockAuditControl(services?.Audit, services?.Catalog, role)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Expiry Monitor"
                 Dim ctrl As New ExpiryMonitorControl(services?.Expiry, services?.Auth, role)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 If isPreview Then
                     ctrl.LoadPreviewSampleData(role)
 #If DEBUG Then
@@ -216,10 +220,12 @@ Friend Module InventoryShellHelper
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Shrinkage"
                 Dim ctrl As New ShrinkageControl(services?.Shrinkage, services?.Catalog, services?.Auth, role)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Expiry & Shrinkage"
                 Dim ctrl As New ExpiryAndShrinkageCompositeControl(services, role, isPreview)
+                If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case Else

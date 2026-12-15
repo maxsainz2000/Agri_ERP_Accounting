@@ -108,6 +108,7 @@ Namespace Repositories
                     cmd.CommandText =
                         "SELECT po.Id, po.OrderNumber, po.VendorId, COALESCE(v.Name, '') AS VendorName, " &
                         "po.Status, po.OrderDate, po.ExpectedDeliveryDate, po.TotalAmount, po.Notes, " &
+                        "po.CancelledBy, po.CancelledAt, po.CancellationReason, " &
                         "po.IsDeleted, po.DeletedBy, po.DeletedAt, po.CreatedBy, po.CreatedAt, " &
                         "po.ModifiedBy, po.ModifiedAt, po.RowVersion " &
                         "FROM Pur_PurchaseOrders po " &
@@ -156,6 +157,7 @@ Namespace Repositories
                 cmd.Transaction = tx
                 cmd.CommandText =
                     "SELECT Id, OrderNumber, VendorId, Status, OrderDate, ExpectedDeliveryDate, TotalAmount, Notes, " &
+                    "CancelledBy, CancelledAt, CancellationReason, " &
                     "IsDeleted, DeletedBy, DeletedAt, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                     $"FROM Pur_PurchaseOrders WHERE Id = @id LIMIT 1{lockSuffix};"
                 cmd.Parameters.AddWithValue("@id", id)
@@ -171,6 +173,9 @@ Namespace Repositories
                             .ExpectedDeliveryDate = reader.GetNullableUtcDateTime("ExpectedDeliveryDate"),
                             .TotalAmount = reader.GetDecimalSafe("TotalAmount"),
                             .Notes = reader.GetNullableString("Notes"),
+                            .CancelledBy = reader.GetNullableString("CancelledBy"),
+                            .CancelledAt = reader.GetNullableUtcDateTime("CancelledAt"),
+                            .CancellationReason = reader.GetNullableString("CancellationReason"),
                             .IsDeleted = reader.GetBooleanSafe("IsDeleted"),
                             .DeletedBy = reader.GetNullableString("DeletedBy"),
                             .DeletedAt = reader.GetNullableUtcDateTime("DeletedAt"),
@@ -381,11 +386,52 @@ Namespace Repositories
             End Using
         End Function
 
+        Public Async Function CancelSubmittedPurchaseOrderAsync(
+            tx As IPurchasingTransaction,
+            poId As Integer,
+            expectedRowVersion As ULong,
+            cancelledBy As String,
+            cancelledAtUtc As DateTime,
+            reason As String,
+            Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.CancelSubmittedPurchaseOrderAsync
+
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                cmd.CommandText =
+                    "UPDATE Pur_PurchaseOrders " &
+                    "SET Status = 6, CancelledBy = @cancelledBy, CancelledAt = @cancelledAt, CancellationReason = @reason, " &
+                    "ModifiedBy = @cancelledBy, ModifiedAt = @cancelledAt, RowVersion = RowVersion + 1 " &
+                    "WHERE Id = @id AND RowVersion = @expectedRowVersion AND IsDeleted = 0 AND Status = 2;"
+                cmd.Parameters.AddWithValue("@cancelledBy", cancelledBy)
+                cmd.Parameters.AddWithValue("@cancelledAt", cancelledAtUtc)
+                cmd.Parameters.AddWithValue("@reason", reason)
+                cmd.Parameters.AddWithValue("@id", poId)
+                cmd.Parameters.AddWithValue("@expectedRowVersion", expectedRowVersion)
+                Return Await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(False)
+            End Using
+        End Function
+
+        Public Async Function HasGoodsReceiptsForPoAsync(
+            tx As IPurchasingTransaction,
+            poId As Integer,
+            Optional ct As CancellationToken = Nothing) As Task(Of Boolean) Implements IPurchaseOrderIntakeStore.HasGoodsReceiptsForPoAsync
+
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                cmd.CommandText = "SELECT 1 FROM Pur_GoodsReceipts WHERE PurchaseOrderId = @poId LIMIT 1 LOCK IN SHARE MODE;"
+                cmd.Parameters.AddWithValue("@poId", poId)
+                Dim scalar As Object = Await cmd.ExecuteScalarAsync(ct).ConfigureAwait(False)
+                Return scalar IsNot Nothing AndAlso scalar IsNot DBNull.Value
+            End Using
+        End Function
+
         Public Async Function GetVatConfigurationAsync(
             Optional tx As IPurchasingTransaction = Nothing,
             Optional ct As CancellationToken = Nothing) As Task(Of VatConfigSnapshot) Implements IPurchaseOrderIntakeStore.GetVatConfigurationAsync
 
-            Dim sql As String = "SELECT IsVatRegistered, VatRate FROM Pos_VatConfiguration WHERE Id = 1 LIMIT 1;"
+            Dim sql As String = "SELECT IsVatRegistered, VatRate, BusinessName, BusinessAddress, BusinessTIN FROM Pos_VatConfiguration WHERE Id = 1 LIMIT 1;"
             If tx IsNot Nothing Then
                 Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
                 Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
@@ -395,7 +441,10 @@ Namespace Repositories
                         If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
                             Return New VatConfigSnapshot() With {
                                 .IsVatRegistered = reader.GetBooleanSafe("IsVatRegistered"),
-                                .VatRate = reader.GetDecimalSafe("VatRate")
+                                .VatRate = reader.GetDecimalSafe("VatRate"),
+                                .BusinessName = If(reader.GetNullableString("BusinessName"), String.Empty),
+                                .BusinessAddress = If(reader.GetNullableString("BusinessAddress"), String.Empty),
+                                .BusinessTIN = If(reader.GetNullableString("BusinessTIN"), String.Empty)
                             }
                         End If
                     End Using
@@ -408,7 +457,10 @@ Namespace Repositories
                             If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
                                 Return New VatConfigSnapshot() With {
                                     .IsVatRegistered = reader.GetBooleanSafe("IsVatRegistered"),
-                                    .VatRate = reader.GetDecimalSafe("VatRate")
+                                    .VatRate = reader.GetDecimalSafe("VatRate"),
+                                    .BusinessName = If(reader.GetNullableString("BusinessName"), String.Empty),
+                                    .BusinessAddress = If(reader.GetNullableString("BusinessAddress"), String.Empty),
+                                    .BusinessTIN = If(reader.GetNullableString("BusinessTIN"), String.Empty)
                                 }
                             End If
                         End Using
@@ -488,13 +540,15 @@ Namespace Repositories
                 cmd.Transaction = mysqlTx.Transaction
                 cmd.CommandText =
                     "INSERT INTO Pur_GoodsReceipts " &
-                    "(PurchaseOrderId, ReceiptNumber, ReceivedDate, ReceivedBy, Notes, CreatedBy, CreatedAt) " &
-                    "VALUES (@poId, @receiptNumber, @receivedDate, @receivedBy, @notes, @createdBy, @createdAt); " &
+                    "(PurchaseOrderId, ReceiptNumber, ReceivedDate, ReceivedBy, SupplierInvoiceNumber, SupplierDeliveryReceiptNumber, Notes, CreatedBy, CreatedAt) " &
+                    "VALUES (@poId, @receiptNumber, @receivedDate, @receivedBy, @invNo, @drNo, @notes, @createdBy, @createdAt); " &
                     "SELECT LAST_INSERT_ID();"
                 cmd.Parameters.AddWithValue("@poId", receipt.PurchaseOrderId)
                 cmd.Parameters.AddWithValue("@receiptNumber", receipt.ReceiptNumber)
                 cmd.Parameters.AddWithValue("@receivedDate", receipt.ReceivedDate)
                 cmd.Parameters.AddWithValue("@receivedBy", ToDbValue(receipt.ReceivedBy))
+                cmd.Parameters.AddWithValue("@invNo", ToDbValue(receipt.SupplierInvoiceNumber))
+                cmd.Parameters.AddWithValue("@drNo", ToDbValue(receipt.SupplierDeliveryReceiptNumber))
                 cmd.Parameters.AddWithValue("@notes", ToDbValue(receipt.Notes))
                 cmd.Parameters.AddWithValue("@createdBy", receipt.CreatedBy)
                 cmd.Parameters.AddWithValue("@createdAt", receipt.CreatedAt)
@@ -789,7 +843,7 @@ Namespace Repositories
                     cmd.CommandText =
                         "SELECT ap.Id, ap.PurchaseOrderId, COALESCE(po.OrderNumber, '') AS OrderNumber, " &
                         "ap.VendorId, COALESCE(v.Name, '') AS VendorName, ap.InvoiceNumber, ap.InvoiceDate, ap.DueDate, " &
-                        "ap.TotalAmount, ap.AmountPaid, ap.Balance, ap.IsPaid, ap.Notes, " &
+                        "ap.TotalAmount, ap.AmountPaid, ap.CreditApplied, ap.Balance, ap.IsPaid, ap.Notes, " &
                         "ap.CreatedBy, ap.CreatedAt, ap.ModifiedBy, ap.ModifiedAt, ap.RowVersion " &
                         "FROM Pur_AccountsPayable ap " &
                         "LEFT JOIN Pur_PurchaseOrders po ON po.Id = ap.PurchaseOrderId " &
@@ -819,7 +873,7 @@ Namespace Repositories
                 cmd.Transaction = mysqlTx.Transaction
                 cmd.CommandText =
                     "SELECT Id, PurchaseOrderId, VendorId, InvoiceNumber, InvoiceDate, DueDate, " &
-                    "TotalAmount, AmountPaid, Balance, IsPaid, Notes, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
+                    "TotalAmount, AmountPaid, CreditApplied, Balance, IsPaid, Notes, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                     "FROM Pur_AccountsPayable WHERE Id = @id LIMIT 1 FOR UPDATE;"
                 cmd.Parameters.AddWithValue("@id", apId)
                 Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
@@ -833,6 +887,7 @@ Namespace Repositories
                             .DueDate = reader.GetUtcDateTime("DueDate"),
                             .TotalAmount = reader.GetDecimalSafe("TotalAmount"),
                             .AmountPaid = reader.GetDecimalSafe("AmountPaid"),
+                            .CreditApplied = reader.GetDecimalSafe("CreditApplied"),
                             .Balance = reader.GetDecimalSafe("Balance"),
                             .IsPaid = reader.GetBooleanSafe("IsPaid"),
                             .Notes = reader.GetNullableString("Notes"),
@@ -970,7 +1025,7 @@ Namespace Repositories
                         "SELECT ap.Id AS AccountsPayableId, ap.PurchaseOrderId, COALESCE(po.OrderNumber, '') AS OrderNumber, " &
                         "ap.VendorId, COALESCE(v.Name, '') AS VendorName, ap.InvoiceNumber, ap.InvoiceDate, ap.DueDate, " &
                         "ap.TotalAmount, COALESCE(p.PaidAmt, 0.00) AS PaidAsOfDate, " &
-                        "ROUND(ap.TotalAmount - COALESCE(p.PaidAmt, 0.00), 2) AS BalanceAsOfDate " &
+                        "ROUND(ap.TotalAmount - COALESCE(p.PaidAmt, 0.00) - COALESCE(rtv.CreditAmt, 0.00), 2) AS BalanceAsOfDate " &
                         "FROM Pur_AccountsPayable ap " &
                         "LEFT JOIN Pur_PurchaseOrders po ON po.Id = ap.PurchaseOrderId " &
                         "LEFT JOIN Pur_Vendors v ON v.Id = ap.VendorId " &
@@ -980,8 +1035,14 @@ Namespace Repositories
                         "    WHERE PaymentDateUtc < @asOfUtc " &
                         "    GROUP BY AccountsPayableId" &
                         ") p ON p.AccountsPayableId = ap.Id " &
+                        "LEFT JOIN (" &
+                        "    SELECT PurchaseOrderId, COALESCE(SUM(TotalGrossAmount), 0.00) AS CreditAmt " &
+                        "    FROM Pur_VendorReturns " &
+                        "    WHERE SettlementMode = 'ApCredit' AND ReturnDate < @asOfUtc " &
+                        "    GROUP BY PurchaseOrderId" &
+                        ") rtv ON rtv.PurchaseOrderId = ap.PurchaseOrderId " &
                         "WHERE ap.InvoiceDate < @asOfUtc " &
-                        "AND ROUND(ap.TotalAmount - COALESCE(p.PaidAmt, 0.00), 2) > 0.00" &
+                        "AND ROUND(ap.TotalAmount - COALESCE(p.PaidAmt, 0.00) - COALESCE(rtv.CreditAmt, 0.00), 2) > 0.00" &
                         vendorClause &
                         " ORDER BY ap.InvoiceDate ASC, ap.Id ASC;"
                     cmd.Parameters.AddWithValue("@asOfUtc", asOfUtcExclusive)
@@ -1166,7 +1227,7 @@ Namespace Repositories
                         "SELECT DATE_FORMAT(OrderDate + INTERVAL 8 HOUR, '%Y-%m') AS MonthKey, " &
                         "COALESCE(SUM(TotalAmount), 0.0000) AS TotalSpend, COUNT(*) AS OrderCount " &
                         "FROM Pur_PurchaseOrders " &
-                        "WHERE IsDeleted = 0 AND Status >= 2 AND OrderDate >= @sixMonthStart " &
+                        "WHERE IsDeleted = 0 AND Status IN (2, 3, 4, 5) AND OrderDate >= @sixMonthStart " &
                         "GROUP BY DATE_FORMAT(OrderDate + INTERVAL 8 HOUR, '%Y-%m') " &
                         "ORDER BY MonthKey ASC;"
                     trendCmd.Parameters.AddWithValue("@sixMonthStart", sixMonthWindowStartUtc)
@@ -1204,7 +1265,7 @@ Namespace Repositories
                         "COUNT(*) AS OrderCount, COALESCE(SUM(po.TotalAmount), 0.0000) AS TotalSpend " &
                         "FROM Pur_PurchaseOrders po " &
                         "LEFT JOIN Pur_Vendors v ON v.Id = po.VendorId " &
-                        "WHERE po.IsDeleted = 0 AND po.Status >= 2 " &
+                        "WHERE po.IsDeleted = 0 AND po.Status IN (2, 3, 4, 5) " &
                         "GROUP BY po.VendorId, v.Name " &
                         "ORDER BY TotalSpend DESC, VendorName ASC LIMIT @limit;"
                     topCmd.Parameters.AddWithValue("@limit", Math.Max(1, topVendorsLimit))
@@ -1263,6 +1324,9 @@ Namespace Repositories
                 .ExpectedDeliveryDate = reader.GetNullableUtcDateTime("ExpectedDeliveryDate"),
                 .TotalAmount = reader.GetDecimalSafe("TotalAmount"),
                 .Notes = reader.GetNullableString("Notes"),
+                .CancelledBy = reader.GetNullableString("CancelledBy"),
+                .CancelledAt = reader.GetNullableUtcDateTime("CancelledAt"),
+                .CancellationReason = reader.GetNullableString("CancellationReason"),
                 .IsDeleted = reader.GetBooleanSafe("IsDeleted"),
                 .DeletedBy = reader.GetNullableString("DeletedBy"),
                 .DeletedAt = reader.GetNullableUtcDateTime("DeletedAt"),
@@ -1286,6 +1350,7 @@ Namespace Repositories
                 .DueDate = reader.GetUtcDateTime("DueDate"),
                 .TotalAmount = reader.GetDecimalSafe("TotalAmount"),
                 .AmountPaid = reader.GetDecimalSafe("AmountPaid"),
+                .CreditApplied = reader.GetDecimalSafe("CreditApplied"),
                 .Balance = reader.GetDecimalSafe("Balance"),
                 .IsPaid = reader.GetBooleanSafe("IsPaid"),
                 .Notes = reader.GetNullableString("Notes"),

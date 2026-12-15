@@ -5,6 +5,7 @@ Option Compare Binary
 Imports System.Drawing
 Imports System.Windows.Forms
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class ProcurementOwnerShellForm
@@ -62,7 +63,10 @@ Public Class ProcurementOwnerShellForm
         AddHandler Shown, Async Sub(s, e)
                                 If _services IsNot Nothing Then
                                     Await NavigateToAsync("Dashboard")
-                                    If _bell IsNot Nothing Then Await _bell.RefreshAsync()
+                                    If _bell IsNot Nothing Then
+                                        Await _bell.RefreshAsync()
+                                        _bell.StartAutoRefresh(60000, Function() Not IsDisposed AndAlso Visible AndAlso SessionContext.IsAuthenticated AndAlso Form.ActiveForm IsNot Nothing AndAlso Not ProcurementShellHelper.HasOpenModalDialog(Me))
+                                    End If
                                 Else
                                     ShowPreviewScreen("Dashboard")
                                 End If
@@ -155,6 +159,7 @@ Public Class ProcurementOwnerShellForm
         If _activeRefreshAction Is Nothing Then Return
         Try
             Await _activeRefreshAction()
+            If _bell IsNot Nothing Then Await _bell.RefreshAsync()
             stsFreshness.Text = ProcurementShellHelper.FormatFreshnessStatus()
         Catch ex As Exception
             ProcurementShellHelper.ShowWarning(Me, ex.Message)

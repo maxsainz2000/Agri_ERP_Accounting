@@ -15,6 +15,8 @@ Imports VISTA.Shared.UI
 Public Class TaxSettingsControl
     Implements IAccountingModuleControl
 
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _vatSettingsService As AccountingVatSettingsService
     Private _loadCts As CancellationTokenSource
     Private _currentConfig As VatConfigurationSnapshot
@@ -160,6 +162,7 @@ Public Class TaxSettingsControl
             _currentConfig = Await _vatSettingsService.UpdateAsync(req)
             BindConfig(_currentConfig)
             ShowStatus("Tax settings saved.", False)
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As ConcurrencyConflictException
             Using dlg As New ConcurrencyConflictForm(ex.Message)
                 shouldRefreshConflict = (dlg.ShowDialog(FindForm()) = DialogResult.Retry)

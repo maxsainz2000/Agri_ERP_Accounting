@@ -13,6 +13,8 @@ Namespace Domain
         Public Property Email As String
         Public Property Address As String = String.Empty
         Public Property DefaultLeadTimeDays As Integer
+        Public Property TaxIdNumber As String
+        Public Property PaymentTermsDays As Integer = 30
         Public Property Notes As String
         Public Property IsDeleted As Boolean
         Public Property DeletedBy As String
@@ -52,6 +54,9 @@ Namespace Domain
         Public Property ExpectedDeliveryDate As DateTime?
         Public Property TotalAmount As Decimal
         Public Property Notes As String
+        Public Property CancelledBy As String
+        Public Property CancelledAt As DateTime?
+        Public Property CancellationReason As String
         Public Property IsDeleted As Boolean
         Public Property DeletedBy As String
         Public Property DeletedAt As DateTime?
@@ -85,6 +90,8 @@ Namespace Domain
         Public Property ReceiptNumber As String = String.Empty
         Public Property ReceivedDate As DateTime
         Public Property ReceivedBy As String
+        Public Property SupplierInvoiceNumber As String
+        Public Property SupplierDeliveryReceiptNumber As String
         Public Property Notes As String
         Public Property CreatedBy As String = String.Empty
         Public Property CreatedAt As DateTime
@@ -120,6 +127,7 @@ Namespace Domain
         Public Property DueDate As DateTime
         Public Property TotalAmount As Decimal
         Public Property AmountPaid As Decimal
+        Public Property CreditApplied As Decimal
         Public Property Balance As Decimal
         Public Property IsPaid As Boolean
         Public Property Notes As String
@@ -205,6 +213,77 @@ Namespace Domain
         Public Property AmountPaid As Decimal
         Public Property ReferenceNumber As String
         Public Property PaymentDateUtc As DateTime
+        Public Property CreatedBy As String = String.Empty
+        Public Property CreatedAt As DateTime
+    End Class
+
+    Public Class RestockRequest
+        Public Property Id As Integer
+        Public Property ProductId As Integer
+        Public Property ProductName As String = String.Empty
+        Public Property RequestedQuantity As Integer
+        Public Property CurrentStockSnapshot As Integer
+        Public Property AvgDailySalesSnapshot As Decimal
+        Public Property EstimatedDaysToStockout As Decimal?
+        Public Property Urgency As String = "Normal"
+        Public Property Reason As String = String.Empty
+        Public Property Status As String = "Open"
+        Public Property ConvertedToPOId As Integer?
+        Public Property RequestedBy As String = String.Empty
+        Public Property RequestedAt As DateTime
+        Public Property ReviewedBy As String
+        Public Property ReviewedAt As DateTime?
+        Public Property ReviewNotes As String
+        Public Property RowVersion As ULong
+
+        Public ReadOnly Property DisplayCode As String
+            Get
+                Return $"REQ-{Id:D4}"
+            End Get
+        End Property
+    End Class
+
+    Public Class VendorReturn
+        Public Property Id As Integer
+        Public Property ReturnNumber As String = String.Empty
+        Public Property GoodsReceiptId As Integer
+        Public Property PurchaseOrderId As Integer
+        Public Property OrderNumber As String = String.Empty
+        Public Property ReceiptNumber As String = String.Empty
+        Public Property VendorId As Integer
+        Public Property VendorName As String = String.Empty
+        Public Property ReturnDate As DateTime
+        Public Property Reason As String = String.Empty
+        Public Property Notes As String
+        Public Property SettlementMode As String = "ApCredit"
+        Public Property SupplierCreditMemoRef As String
+        Public Property TotalGrossAmount As Decimal
+        Public Property TotalExVatAmount As Decimal
+        Public Property TotalVatAmount As Decimal
+        Public Property AuthorizedBy As String = String.Empty
+        Public Property CreatedBy As String = String.Empty
+        Public Property CreatedAt As DateTime
+        Public Property ModifiedBy As String
+        Public Property ModifiedAt As DateTime?
+        Public Property RowVersion As ULong
+        Public Property Lines As List(Of VendorReturnLine) = New List(Of VendorReturnLine)()
+    End Class
+
+    Public Class VendorReturnLine
+        Public Property Id As Integer
+        Public Property VendorReturnId As Integer
+        Public Property GoodsReceiptLineId As Integer
+        Public Property StockBatchId As Integer
+        Public Property ProductId As Integer
+        Public Property ProductName As String = String.Empty
+        Public Property QuantityReturned As Integer
+        Public Property GrossUnitCost As Decimal
+        Public Property ExVatUnitCost As Decimal
+        Public Property VatClassification As VatTreatment
+        Public Property GrossLineTotal As Decimal
+        Public Property VatableSalesReversal As Decimal
+        Public Property VatAmountReversal As Decimal
+        Public Property GlInventoryCostReversal As Decimal
         Public Property CreatedBy As String = String.Empty
         Public Property CreatedAt As DateTime
     End Class

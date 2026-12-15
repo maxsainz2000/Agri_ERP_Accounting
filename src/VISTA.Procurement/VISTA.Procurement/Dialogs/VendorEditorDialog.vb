@@ -44,6 +44,7 @@ Public Class VendorEditorDialog
             Text = "Add Supplier"
             lblHeading.Text = "New Supplier Profile"
             nudLeadTime.Value = 7D
+            nudPaymentTerms.Value = 30D
             Return
         End If
 
@@ -55,6 +56,8 @@ Public Class VendorEditorDialog
         txtEmail.Text = If(_existing.Email, String.Empty)
         txtAddress.Text = _existing.Address
         nudLeadTime.Value = Math.Max(0, Math.Min(365, _existing.DefaultLeadTimeDays))
+        txtTaxId.Text = If(_existing.TaxIdNumber, String.Empty)
+        nudPaymentTerms.Value = Math.Max(0, Math.Min(365, _existing.PaymentTermsDays))
         txtNotes.Text = If(_existing.Notes, String.Empty)
     End Sub
 
@@ -70,6 +73,8 @@ Public Class VendorEditorDialog
                 .Email = txtEmail.Text,
                 .Address = txtAddress.Text,
                 .DefaultLeadTimeDays = CInt(nudLeadTime.Value),
+                .TaxIdNumber = txtTaxId.Text,
+                .PaymentTermsDays = CInt(nudPaymentTerms.Value),
                 .Notes = txtNotes.Text
             }
 

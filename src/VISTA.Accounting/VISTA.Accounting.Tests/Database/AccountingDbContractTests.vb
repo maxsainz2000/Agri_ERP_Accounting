@@ -21,15 +21,15 @@ Namespace Database
             Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_ACC"))
             Dim result = Await SchemaVersionVerifier.VerifyAsync(factory)
             Assert.True(result.IsValid, result.Message)
-            Assert.True(result.AppliedCount >= 7)
-            Assert.Equal("07_activity_logs.sql", result.LatestScript)
+            Assert.True(result.AppliedCount >= 8)
+            Assert.Equal("08_procurement_closed_loop.sql", result.LatestScript)
         End Function
 
         <Fact>
         Public Async Function InformationSchemaAndSeedBootstrap_MatchSpecification() As Task
             Dim adminFactory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_ADMIN"))
             Using conn As MySqlConnection = Await adminFactory.OpenConnectionAsync()
-                ' 1. 48 base tables (40 + 7 from 06_gl_and_shifts.sql + 1 Sys_ActivityLogs from 07_activity_logs.sql)
+                ' 1. 51 base tables (48 + Pur_RestockRequests, Pur_VendorReturns, Pur_VendorReturnLines from 08_procurement_closed_loop.sql)
                 Dim tables As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
                 Using tblCmd As MySqlCommand = conn.CreateCommand()
                     tblCmd.CommandText = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE';"
@@ -39,12 +39,15 @@ Namespace Database
                         End While
                     End Using
                 End Using
-                Assert.Equal(48, tables.Count)
+                Assert.Equal(51, tables.Count)
                 Assert.Contains("Sys_ActivityLogs", tables)
+                Assert.Contains("Pur_RestockRequests", tables)
+                Assert.Contains("Pur_VendorReturns", tables)
+                Assert.Contains("Pur_VendorReturnLines", tables)
 
-                ' 2. 20 RowVersion BIGINT UNSIGNED columns
+                ' 2. 22 RowVersion BIGINT UNSIGNED columns
                 Dim expectedRvTables As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {
-                    "Pur_Vendors", "Pur_PurchaseOrders", "Pur_AccountsPayable", "Pur_VendorProducts", "Pur_ReorderConfigs", "Pur_OrderSequences",
+                    "Pur_Vendors", "Pur_PurchaseOrders", "Pur_AccountsPayable", "Pur_VendorProducts", "Pur_ReorderConfigs", "Pur_OrderSequences", "Pur_RestockRequests", "Pur_VendorReturns",
                     "Inv_ProductCategories", "Inv_Products", "Inv_StockAlertConfigs", "Inv_StockBatches",
                     "Pos_CreditAccounts", "Pos_VatConfiguration", "Pos_ReceiptSequence", "Pos_TransactionSequences", "Pos_SalesTransactions", "Pos_CashierShifts", "Pos_PaymentIntents",
                     "Acc_FinancialPeriods", "Acc_VatReturns",
@@ -65,15 +68,15 @@ Namespace Database
                         End While
                     End Using
                 End Using
-                Assert.Equal(20, actualRvTables.Count)
+                Assert.Equal(22, actualRvTables.Count)
                 Assert.True(expectedRvTables.SetEquals(actualRvTables))
 
-                ' 3. 39 ON DELETE RESTRICT FKs (26 + 13 from 06_gl_and_shifts.sql)
+                ' 3. 45 ON DELETE RESTRICT FKs (39 + 6 from 08_procurement_closed_loop.sql)
                 Using fkCmd As MySqlCommand = conn.CreateCommand()
                     fkCmd.CommandText =
                         "SELECT COUNT(*) FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS " &
                         "WHERE CONSTRAINT_SCHEMA = DATABASE() AND DELETE_RULE = 'RESTRICT';"
-                    Assert.Equal(39L, Convert.ToInt64(Await fkCmd.ExecuteScalarAsync()))
+                    Assert.Equal(45L, Convert.ToInt64(Await fkCmd.ExecuteScalarAsync()))
                 End Using
 
                 ' 4. 3 SQL SECURITY INVOKER views
@@ -94,7 +97,7 @@ Namespace Database
                 Assert.Contains("v_ProductCatalog", views)
                 Assert.Contains("v_InventoryValuation", views)
 
-                ' 5. 14 immutability triggers (6 BIR + 6 GL/CoA + 2 Sys_ActivityLogs)
+                ' 5. 17 immutability triggers (6 BIR + 6 GL/CoA + 2 Sys_ActivityLogs + 3 Pur_VendorReturns/Lines)
                 Dim triggers As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
                 Using trgCmd As MySqlCommand = conn.CreateCommand()
                     trgCmd.CommandText = "SELECT TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE();"
@@ -104,9 +107,12 @@ Namespace Database
                         End While
                     End Using
                 End Using
-                Assert.Equal(14, triggers.Count)
+                Assert.Equal(17, triggers.Count)
                 Assert.Contains("trg_Sys_ActivityLogs_NoUpdate", triggers)
                 Assert.Contains("trg_Sys_ActivityLogs_NoDelete", triggers)
+                Assert.Contains("trg_Pur_VendorReturns_NoDelete", triggers)
+                Assert.Contains("trg_Pur_VendorReturnLines_NoUpdate", triggers)
+                Assert.Contains("trg_Pur_VendorReturnLines_NoDelete", triggers)
 
                 ' 6. 4 vista_test_* DB accounts and 0 anonymous users
                 Dim dbUsers As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
@@ -137,7 +143,7 @@ Namespace Database
                 Assert.Equal(1L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pos_VatConfiguration WHERE Id = 1 AND IsVatRegistered = 0;"))
                 Assert.Equal(8L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pos_TransactionSequences WHERE FiscalYear IN (2026, 2027);"))
                 Assert.Equal(4L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pur_OrderSequences;"))
-                Assert.Equal(7L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM __SchemaMigrations;"))
+                Assert.Equal(8L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM __SchemaMigrations;"))
                 Assert.Equal(25L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_ChartOfAccounts WHERE IsSystem = 1;"))
                 Assert.Equal(3L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_ChartOfAccounts WHERE AllowManualEntry = 0 AND AccountCode IN ('1120','1200','2010');"))
                 Assert.Equal(20L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_JournalSequences WHERE FiscalYear BETWEEN 2026 AND 2030;"))
@@ -154,7 +160,7 @@ Namespace Database
 
                 Using migCmd As MySqlCommand = conn.CreateCommand()
                     migCmd.CommandText = "SELECT MAX(ScriptName) FROM __SchemaMigrations;"
-                    Assert.Equal("07_activity_logs.sql", Convert.ToString(Await migCmd.ExecuteScalarAsync()))
+                    Assert.Equal("08_procurement_closed_loop.sql", Convert.ToString(Await migCmd.ExecuteScalarAsync()))
                 End Using
 
                 ' 8. 60 monthly Acc_FinancialPeriods matching ManilaBusinessClock

@@ -14,6 +14,8 @@ Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class AccountsPayableControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _apService As AccountsPayableService
     Private ReadOnly _vendorService As VendorService
     Private _entries As List(Of AccountsPayableEntry) = New List(Of AccountsPayableEntry)()
@@ -229,6 +231,7 @@ Public Class AccountsPayableControl
         Using dlg As New RecordPaymentDialog(_apService, selected)
             If dlg.ShowDialog(FindForm()) = DialogResult.OK Then
                 Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub

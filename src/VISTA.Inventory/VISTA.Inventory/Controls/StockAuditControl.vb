@@ -13,6 +13,8 @@ Imports VISTA.Shared.Exporting
 Imports VISTA.Shared.UI
 
 Public Class StockAuditControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _auditService As InventoryAuditService
     Private ReadOnly _catalogService As ProductCatalogService
     Private ReadOnly _role As UserRole
@@ -260,6 +262,7 @@ Public Class StockAuditControl
             Await _auditService.PerformStockCountAsync(subReq)
             txtNotes.Clear()
             Await RefreshDataAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As ConcurrencyConflictException
             conflictEx = ex
         Catch ex As Exception

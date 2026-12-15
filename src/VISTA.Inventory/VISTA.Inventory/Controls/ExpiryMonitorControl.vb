@@ -13,6 +13,8 @@ Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class ExpiryMonitorControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _expiryService As ExpiryTrackingService
     Private ReadOnly _authService As AuthenticationService
     Private ReadOnly _role As UserRole
@@ -242,6 +244,7 @@ Public Class ExpiryMonitorControl
                 .AuthorizedBy = authorizedBy
             })
             Await RefreshDataAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As ConcurrencyConflictException
             conflictEx = ex
         Catch ex As Exception

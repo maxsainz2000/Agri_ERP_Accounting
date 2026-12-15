@@ -58,6 +58,7 @@ Public Class ReorderConfigEditDialog
     Private Sub BindFields()
         lblProductName.Text = _config.ProductName
         nudMinThreshold.Value = Math.Max(0, _config.MinimumThreshold)
+        nudSafetyStock.Value = Math.Max(0, _config.SafetyStock)
         nudOrderQty.Value = Math.Max(0, _config.DefaultOrderQuantity)
         nudLeadTime.Value = Math.Max(0, Math.Min(365, _config.LeadTimeDays))
         chkSeasonal.Checked = _config.IsSeasonalItem
@@ -91,6 +92,7 @@ Public Class ReorderConfigEditDialog
                 .ProductName = _config.ProductName,
                 .PreferredVendorId = If(selectedVendor IsNot Nothing, selectedVendor.Id, Nothing),
                 .MinimumThreshold = CInt(nudMinThreshold.Value),
+                .SafetyStock = CInt(nudSafetyStock.Value),
                 .DefaultOrderQuantity = CInt(nudOrderQty.Value),
                 .LeadTimeDays = CInt(nudLeadTime.Value),
                 .IsSeasonalItem = chkSeasonal.Checked,

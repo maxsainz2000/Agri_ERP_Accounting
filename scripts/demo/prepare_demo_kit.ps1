@@ -67,7 +67,7 @@ if (-not $NoCopy) {
 }
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-foreach ($reqSql in @('db\05_grants.sql', 'db\06_gl_and_shifts.sql', 'db\07_activity_logs.sql')) {
+foreach ($reqSql in @('db\05_grants.sql', 'db\06_gl_and_shifts.sql', 'db\07_activity_logs.sql', 'db\08_procurement_closed_loop.sql')) {
     if (-not (Test-Path (Join-Path $repoRoot $reqSql))) {
         Write-Error "Cannot locate required SQL file $reqSql under $repoRoot. Run this script from <repo>\scripts\demo."
         exit 1
@@ -185,12 +185,14 @@ foreach ($appName in $appUserKeys.Keys) {
 $grantsSrc = Join-Path $repoRoot 'db\05_grants.sql'
 $glShiftsSrc = Join-Path $repoRoot 'db\06_gl_and_shifts.sql'
 $activitySrc = Join-Path $repoRoot 'db\07_activity_logs.sql'
+$wave1Src = Join-Path $repoRoot 'db\08_procurement_closed_loop.sql'
 
 $baseGrants = [System.IO.File]::ReadAllText($grantsSrc, $utf8NoBom)
 $glGrants = Get-SqlSection -SqlText ([System.IO.File]::ReadAllText($glShiftsSrc, $utf8NoBom)) -StartMarker '-- 5. Least-Privilege MariaDB Grants for New Tables' -EndMarker 'FLUSH PRIVILEGES;'
 $activityGrants = Get-SqlSection -SqlText ([System.IO.File]::ReadAllText($activitySrc, $utf8NoBom)) -StartMarker '-- === GRANTS START ===' -EndMarker '-- === GRANTS END ==='
+$wave1Grants = Get-SqlSection -SqlText ([System.IO.File]::ReadAllText($wave1Src, $utf8NoBom)) -StartMarker '-- === GRANTS START ===' -EndMarker '-- === GRANTS END ==='
 
-$grants = $baseGrants.TrimEnd() + "`n`n" + $glGrants.TrimEnd() + "`n`n" + $activityGrants.TrimEnd() + "`nFLUSH PRIVILEGES;`n"
+$grants = $baseGrants.TrimEnd() + "`n`n" + $glGrants.TrimEnd() + "`n`n" + $activityGrants.TrimEnd() + "`n`n" + $wave1Grants.TrimEnd() + "`nFLUSH PRIVILEGES;`n"
 foreach ($key in $creds.Keys) {
     $suffix = $key.ToUpperInvariant().Replace('VISTA_', '')
     $grants = $grants.Replace("__VISTA_${suffix}_USER__", $creds[$key].Uid)
@@ -202,7 +204,7 @@ if ($grants -match '__VISTA_[A-Z]+_(USER|PWD)__') {
 }
 $grantsOut = Join-Path $dbDir 'provision_grants.sql'
 [System.IO.File]::WriteAllText($grantsOut, $grants, $utf8NoBom)
-Write-Output "Generated $grantsOut (05_grants + 06_gl_and_shifts + 07_activity_logs)"
+Write-Output "Generated $grantsOut (05_grants + 06_gl_and_shifts + 07_activity_logs + 08_procurement_closed_loop)"
 
 # 4. Copy helper scripts and write the one-page checklist
 foreach ($helper in @('setup_host.ps1', 'setup_client.ps1')) {

@@ -13,6 +13,8 @@ Imports VISTA.Shared.UI
 Public Class FinancialStatementsControl
     Implements IAccountingModuleControl
 
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _incomeService As IncomeStatementService
     Private ReadOnly _vatService As VatReportingService
     Private ReadOnly _statementsService As FinancialStatementsService
@@ -79,6 +81,7 @@ Public Class FinancialStatementsControl
                 .IsEmbeddedInComposite = True,
                 .Dock = DockStyle.Fill
             }
+            AddHandler _embeddedIncomeCtrl.DataMutated, Sub(s, e) RaiseEvent DataMutated(Me, EventArgs.Empty)
             pnlBodyHost.Controls.Add(_embeddedIncomeCtrl)
         End If
     End Sub

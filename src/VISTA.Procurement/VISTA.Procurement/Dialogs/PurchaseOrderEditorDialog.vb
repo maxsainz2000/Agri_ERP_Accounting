@@ -13,10 +13,12 @@ Imports VISTA.Shared.UI
 
 Public Class PurchaseOrderEditorDialog
     Private ReadOnly _poService As PurchaseOrderService
+    Private ReadOnly _vendorProductService As VendorProductService
     Private ReadOnly _vendors As List(Of Vendor)
     Private ReadOnly _products As List(Of ProductLookupDto)
     Private _existing As PurchaseOrder
     Private ReadOnly _lines As New List(Of CreatePOLineDto)()
+    Private _catalogCostByProductId As New Dictionary(Of Integer, Decimal)()
 
     <DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
     Public Property SavedOrder As PurchaseOrder
@@ -25,10 +27,12 @@ Public Class PurchaseOrderEditorDialog
         poService As PurchaseOrderService,
         activeVendors As IReadOnlyList(Of Vendor),
         activeProducts As IReadOnlyList(Of ProductLookupDto),
-        Optional existing As PurchaseOrder = Nothing)
+        Optional existing As PurchaseOrder = Nothing,
+        Optional vendorProductService As VendorProductService = Nothing)
 
         InitializeComponent()
         _poService = poService
+        _vendorProductService = vendorProductService
         _vendors = If(activeVendors, Array.Empty(Of Vendor)()).Where(Function(v) Not v.IsDeleted).OrderBy(Function(v) v.Name).ToList()
         _products = If(activeProducts, Array.Empty(Of ProductLookupDto)()).OrderBy(Function(p) p.Name).ToList()
         _existing = existing
@@ -37,6 +41,10 @@ Public Class PurchaseOrderEditorDialog
         ConfigureGrid()
         BindLookups()
         BindExisting()
+
+        AddHandler cboVendor.SelectedIndexChanged, AddressOf OnVendorChangedAsync
+        AddHandler cboProduct.SelectedIndexChanged, Sub(s, e) ApplyCatalogDefaultCost()
+        AddHandler Shown, AddressOf OnDialogShownAsync
     End Sub
 
     Private Sub ApplyTheme()
@@ -126,6 +134,54 @@ Public Class PurchaseOrderEditorDialog
             Next
         End If
         RefreshLinesGrid()
+    End Sub
+
+    Private Async Sub OnDialogShownAsync(sender As Object, e As EventArgs)
+        Await LoadVendorCatalogCostsAsync()
+        If _existing Is Nothing Then
+            ApplyVendorDefaultLeadTime()
+        End If
+        ApplyCatalogDefaultCost()
+    End Sub
+
+    Private Async Sub OnVendorChangedAsync(sender As Object, e As EventArgs)
+        If _existing Is Nothing Then
+            ApplyVendorDefaultLeadTime()
+        End If
+        Await LoadVendorCatalogCostsAsync()
+        ApplyCatalogDefaultCost()
+    End Sub
+
+    Private Sub ApplyVendorDefaultLeadTime()
+        Dim v As Vendor = TryCast(cboVendor.SelectedItem, Vendor)
+        If v Is Nothing Then Return
+        dtpExpected.Checked = True
+        dtpExpected.Value = ManilaBusinessClock.TodayManila().AddDays(Math.Max(0, v.DefaultLeadTimeDays))
+    End Sub
+
+    Private Async Function LoadVendorCatalogCostsAsync() As Task
+        _catalogCostByProductId.Clear()
+        If _vendorProductService Is Nothing Then Return
+        Dim v As Vendor = TryCast(cboVendor.SelectedItem, Vendor)
+        If v Is Nothing Then Return
+        Try
+            Dim entries = Await _vendorProductService.GetByVendorAsync(v.Id, includeDeleted:=False)
+            For Each entry As VendorProduct In entries
+                If entry.LastUnitCost > 0D Then
+                    _catalogCostByProductId(entry.ProductId) = entry.LastUnitCost
+                End If
+            Next
+        Catch
+        End Try
+    End Function
+
+    Private Sub ApplyCatalogDefaultCost()
+        Dim prod As ProductLookupDto = TryCast(cboProduct.SelectedItem, ProductLookupDto)
+        If prod Is Nothing Then Return
+        Dim lastCost As Decimal = 0D
+        If _catalogCostByProductId.TryGetValue(prod.Id, lastCost) AndAlso lastCost > 0D Then
+            nudCost.Value = Math.Max(nudCost.Minimum, Math.Min(nudCost.Maximum, lastCost))
+        End If
     End Sub
 
     Private Sub RefreshLinesGrid()

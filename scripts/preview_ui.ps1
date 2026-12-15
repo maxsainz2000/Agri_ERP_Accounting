@@ -44,6 +44,10 @@ $targets = @(
             @{ Key = 'AddCatalogProductDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Link active product to supplier catalog with initial cost' },
             @{ Key = 'RecordPaymentDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Record partial or full Net-30 accounts payable settlement' },
             @{ Key = 'ReorderConfigEditDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Configure product reorder threshold and seasonal multiplier' },
+            @{ Key = 'ReorderToPoDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Consolidate reorder suggestions and inventory requests into a Draft PO' },
+            @{ Key = 'CancelPurchaseOrderDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Cancel a submitted purchase order with mandatory audit reason' },
+            @{ Key = 'VendorReturnDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Post a supplier return debit memo against received stock batches' },
+            @{ Key = 'VendorReturnHistoryDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Review supplier returns, record credit memo references, and print debit memos' },
             @{ Key = 'PriceChangeAlertsDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Review and acknowledge supplier unit cost variance alerts' },
             @{ Key = 'ConcurrencyConflictForm'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Resolve concurrent edit conflict by refreshing record' },
             @{ Key = 'SessionTimeoutWarningForm'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Warn operator before inactivity session lock' }
@@ -75,6 +79,7 @@ $targets = @(
             @{ Key = 'ProductEditorDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Create or edit SKU profile, threshold, and ex-VAT margin' },
             @{ Key = 'CategoryEditorDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Create, edit, archive, or restore product categories' },
             @{ Key = 'AlertConfigDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Configure expiry lead days and low-stock alert suppression' },
+            @{ Key = 'RequestRestockDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Submit or review closed-loop restock requests from Inventory' },
             @{ Key = 'ManagerOverrideDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Elevate clerk write-off or price change with Manager credentials' },
             @{ Key = 'ConcurrencyConflictForm'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Resolve concurrent edit conflict by refreshing record' },
             @{ Key = 'SessionTimeoutWarningForm'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Warn operator before inactivity session lock' }

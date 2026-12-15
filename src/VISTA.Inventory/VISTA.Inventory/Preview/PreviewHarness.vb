@@ -366,6 +366,18 @@ Namespace Preview
                         .RowVersion = 1UL
                     }
                     Return New AlertConfigDialog(CreatePreviewCatalogService(), cfg)
+                Case "RequestRestockDialog"
+                    Dim row As New ProductDashboardRowDto() With {
+                        .ProductId = 1,
+                        .Sku = "FERT-001",
+                        .ProductName = "Complete Fertilizer (14-14-14)",
+                        .Unit = "bag",
+                        .CurrentStock = 3,
+                        .MinimumThreshold = 10,
+                        .AvgDailySales = 2.5D,
+                        .DaysUntilStockout = 1.2D
+                    }
+                    Return New RequestRestockDialog(Nothing, row, UserRole.InventoryClerk, False)
                 Case "ManagerOverrideDialog"
                     Return New ManagerOverrideDialog("Authorize expired batch #14 write-off (₱1,440.00)")
                 Case "ConcurrencyConflictForm"

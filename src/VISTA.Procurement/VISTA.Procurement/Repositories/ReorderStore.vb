@@ -155,7 +155,7 @@ Namespace Repositories
                     cmd.CommandText =
                         "SELECT p.Id AS ProductId, p.Name AS ProductName, p.MinimumThreshold AS ProductMinThreshold, " &
                         "c.Id AS ConfigId, c.PreferredVendorId, v.Name AS PreferredVendorName, " &
-                        "c.MinimumThreshold AS ConfigMinThreshold, c.DefaultOrderQuantity, c.LeadTimeDays, " &
+                        "c.MinimumThreshold AS ConfigMinThreshold, c.SafetyStock, c.DefaultOrderQuantity, c.LeadTimeDays, " &
                         "c.IsSeasonalItem, c.SeasonalMultiplier, c.IsActive, c.RowVersion " &
                         "FROM Inv_Products p " &
                         "LEFT JOIN Pur_ReorderConfigs c ON c.ProductId = p.Id " &
@@ -173,7 +173,7 @@ Namespace Repositories
                                     .PreferredVendorId = reader.GetNullableInt32("PreferredVendorId"),
                                     .PreferredVendorName = reader.GetNullableString("PreferredVendorName"),
                                     .MinimumThreshold = reader.GetInt32Safe("ConfigMinThreshold"),
-                                    .SafetyStock = 0,
+                                    .SafetyStock = reader.GetInt32Safe("SafetyStock"),
                                     .DefaultOrderQuantity = reader.GetInt32Safe("DefaultOrderQuantity"),
                                     .LeadTimeDays = reader.GetInt32Safe("LeadTimeDays"),
                                     .IsSeasonalItem = reader.GetBooleanSafe("IsSeasonalItem"),
@@ -460,13 +460,14 @@ Namespace Repositories
                             "INSERT INTO Pur_ReorderConfigs " &
                             "(ProductId, ProductName, PreferredVendorId, MinimumThreshold, SafetyStock, DefaultOrderQuantity, " &
                             "LeadTimeDays, IsSeasonalItem, SeasonalMultiplier, IsActive, CreatedBy, CreatedAt, RowVersion) " &
-                            "VALUES (@productId, @productName, @prefVendorId, @minThr, 0, @orderQty, " &
+                            "VALUES (@productId, @productName, @prefVendorId, @minThr, @safetyStock, @orderQty, " &
                             "@leadDays, @isSeasonal, @multiplier, @isActive, @user, @utcNow, 1); " &
                             "SELECT LAST_INSERT_ID();"
                         cmd.Parameters.AddWithValue("@productId", config.ProductId)
                         cmd.Parameters.AddWithValue("@productName", config.ProductName)
                         cmd.Parameters.AddWithValue("@prefVendorId", ToDbValue(config.PreferredVendorId))
                         cmd.Parameters.AddWithValue("@minThr", config.MinimumThreshold)
+                        cmd.Parameters.AddWithValue("@safetyStock", config.SafetyStock)
                         cmd.Parameters.AddWithValue("@orderQty", config.DefaultOrderQuantity)
                         cmd.Parameters.AddWithValue("@leadDays", config.LeadTimeDays)
                         cmd.Parameters.AddWithValue("@isSeasonal", If(config.IsSeasonalItem, 1, 0))
@@ -488,13 +489,14 @@ Namespace Repositories
                 updCmd.CommandText =
                     "UPDATE Pur_ReorderConfigs " &
                     "SET ProductName = @productName, PreferredVendorId = @prefVendorId, MinimumThreshold = @minThr, " &
-                    "SafetyStock = 0, DefaultOrderQuantity = @orderQty, LeadTimeDays = @leadDays, " &
+                    "SafetyStock = @safetyStock, DefaultOrderQuantity = @orderQty, LeadTimeDays = @leadDays, " &
                     "IsSeasonalItem = @isSeasonal, SeasonalMultiplier = @multiplier, IsActive = @isActive, " &
                     "ModifiedBy = @user, ModifiedAt = @utcNow, RowVersion = RowVersion + 1 " &
                     "WHERE Id = @id AND RowVersion = @expectedRowVersion;"
                 updCmd.Parameters.AddWithValue("@productName", config.ProductName)
                 updCmd.Parameters.AddWithValue("@prefVendorId", ToDbValue(config.PreferredVendorId))
                 updCmd.Parameters.AddWithValue("@minThr", config.MinimumThreshold)
+                updCmd.Parameters.AddWithValue("@safetyStock", config.SafetyStock)
                 updCmd.Parameters.AddWithValue("@orderQty", config.DefaultOrderQuantity)
                 updCmd.Parameters.AddWithValue("@leadDays", config.LeadTimeDays)
                 updCmd.Parameters.AddWithValue("@isSeasonal", If(config.IsSeasonalItem, 1, 0))
@@ -506,6 +508,388 @@ Namespace Repositories
                 updCmd.Parameters.AddWithValue("@expectedRowVersion", If(expectedRowVersion.HasValue, expectedRowVersion.Value, 0UL))
                 Return Await updCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(False)
             End Using
+        End Function
+
+        Public Async Function SyncProductMinimumThresholdAsync(
+            tx As IPurchasingTransaction,
+            productId As Integer,
+            minimumThreshold As Integer,
+            modifiedBy As String,
+            utcNow As DateTime,
+            Optional ct As CancellationToken = Nothing) As Task Implements IReorderStore.SyncProductMinimumThresholdAsync
+
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            Dim currentProdMin As Integer? = Nothing
+            Using selCmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                selCmd.Transaction = mysqlTx.Transaction
+                selCmd.CommandText = "SELECT MinimumThreshold FROM Inv_Products WHERE Id = @pid AND IsDeleted = 0 LIMIT 1 FOR UPDATE;"
+                selCmd.Parameters.AddWithValue("@pid", productId)
+                Dim scalar As Object = Await selCmd.ExecuteScalarAsync(ct).ConfigureAwait(False)
+                If scalar IsNot Nothing AndAlso scalar IsNot DBNull.Value Then
+                    currentProdMin = Convert.ToInt32(scalar)
+                End If
+            End Using
+
+            If currentProdMin.HasValue AndAlso currentProdMin.Value <> minimumThreshold Then
+                Using updProd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                    updProd.Transaction = mysqlTx.Transaction
+                    updProd.CommandText =
+                        "UPDATE Inv_Products SET MinimumThreshold = @minThr, ModifiedBy = @user, ModifiedAt = @utcNow, RowVersion = RowVersion + 1 " &
+                        "WHERE Id = @pid AND IsDeleted = 0;"
+                    updProd.Parameters.AddWithValue("@minThr", minimumThreshold)
+                    updProd.Parameters.AddWithValue("@user", modifiedBy)
+                    updProd.Parameters.AddWithValue("@utcNow", utcNow)
+                    updProd.Parameters.AddWithValue("@pid", productId)
+                    Await updProd.ExecuteNonQueryAsync(ct).ConfigureAwait(False)
+                End Using
+            End If
+
+            Using updAlert As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                updAlert.Transaction = mysqlTx.Transaction
+                updAlert.CommandText =
+                    "UPDATE Inv_StockAlertConfigs SET MinimumThreshold = @minThr, ModifiedBy = @user, ModifiedAt = @utcNow, RowVersion = RowVersion + 1 " &
+                    "WHERE ProductId = @pid AND MinimumThreshold <> @minThr;"
+                updAlert.Parameters.AddWithValue("@minThr", minimumThreshold)
+                updAlert.Parameters.AddWithValue("@user", modifiedBy)
+                updAlert.Parameters.AddWithValue("@utcNow", utcNow)
+                updAlert.Parameters.AddWithValue("@pid", productId)
+                Await updAlert.ExecuteNonQueryAsync(ct).ConfigureAwait(False)
+            End Using
+        End Function
+
+        Public Async Function GetNetPosSales30DaysAsync(
+            windowStartUtc As DateTime,
+            windowEndUtcExclusive As DateTime,
+            Optional tx As IPurchasingTransaction = Nothing,
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyDictionary(Of Integer, Integer)) Implements IReorderStore.GetNetPosSales30DaysAsync
+
+            Dim sql As String =
+                "WITH sold AS (" &
+                "    SELECT l.ProductId, SUM(l.Quantity) AS SoldQty " &
+                "    FROM Pos_SalesTransactionLines l " &
+                "    INNER JOIN Pos_SalesTransactions t ON t.Id = l.TransactionId " &
+                "    WHERE t.TransactionDate >= @startUtc AND t.TransactionDate < @endUtc AND t.IsVoided = 0 " &
+                "    GROUP BY l.ProductId" &
+                "), returned AS (" &
+                "    SELECT r.ProductId, SUM(r.QuantityReturned) AS ReturnedQty " &
+                "    FROM Pos_SalesReturns r " &
+                "    INNER JOIN Pos_SalesTransactions t ON t.Id = r.OriginalTransactionId " &
+                "    WHERE r.ReturnDate >= @startUtc AND r.ReturnDate < @endUtc AND t.IsVoided = 0 " &
+                "    GROUP BY r.ProductId" &
+                ") " &
+                "SELECT s.ProductId, CAST(GREATEST(0, COALESCE(s.SoldQty, 0) - COALESCE(r.ReturnedQty, 0)) AS SIGNED) AS NetSold " &
+                "FROM sold s LEFT JOIN returned r ON r.ProductId = s.ProductId;"
+
+            Dim result As New Dictionary(Of Integer, Integer)()
+            If tx IsNot Nothing Then
+                Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+                Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                    cmd.Transaction = mysqlTx.Transaction
+                    cmd.CommandText = sql
+                    cmd.Parameters.AddWithValue("@startUtc", windowStartUtc)
+                    cmd.Parameters.AddWithValue("@endUtc", windowEndUtcExclusive)
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            result(reader.GetInt32Safe("ProductId")) = reader.GetInt32Safe("NetSold")
+                        End While
+                    End Using
+                End Using
+                Return result
+            End If
+
+            Using conn As MySqlConnection = Await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText = sql
+                    cmd.Parameters.AddWithValue("@startUtc", windowStartUtc)
+                    cmd.Parameters.AddWithValue("@endUtc", windowEndUtcExclusive)
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            result(reader.GetInt32Safe("ProductId")) = reader.GetInt32Safe("NetSold")
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return result
+        End Function
+
+        Public Async Function GetOnOrderQuantitiesByProductAsync(
+            Optional tx As IPurchasingTransaction = Nothing,
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyDictionary(Of Integer, Integer)) Implements IReorderStore.GetOnOrderQuantitiesByProductAsync
+
+            Dim sql As String =
+                "SELECT l.ProductId, CAST(COALESCE(SUM(l.QuantityOrdered), 0) AS SIGNED) AS OnOrderQty " &
+                "FROM Pur_PurchaseOrderLines l " &
+                "INNER JOIN Pur_PurchaseOrders po ON po.Id = l.PurchaseOrderId " &
+                "WHERE po.IsDeleted = 0 AND po.Status IN (1, 2) " &
+                "GROUP BY l.ProductId;"
+            Dim result As New Dictionary(Of Integer, Integer)()
+            If tx IsNot Nothing Then
+                Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+                Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                    cmd.Transaction = mysqlTx.Transaction
+                    cmd.CommandText = sql
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            result(reader.GetInt32Safe("ProductId")) = reader.GetInt32Safe("OnOrderQty")
+                        End While
+                    End Using
+                End Using
+                Return result
+            End If
+
+            Using conn As MySqlConnection = Await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText = sql
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            result(reader.GetInt32Safe("ProductId")) = reader.GetInt32Safe("OnOrderQty")
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return result
+        End Function
+
+        Public Async Function GetExpiringStockByProductAsync(
+            manilaTodayStartUtc As DateTime,
+            Optional tx As IPurchasingTransaction = Nothing,
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of (ProductId As Integer, QuantityRemaining As Integer, ExpiryDate As DateTime))) Implements IReorderStore.GetExpiringStockByProductAsync
+
+            Dim sql As String =
+                "SELECT ProductId, QuantityRemaining, ExpiryDate " &
+                "FROM Inv_StockBatches " &
+                "WHERE QuantityRemaining > 0 AND ExpiryDate IS NOT NULL AND ExpiryDate >= @cutoffUtc;"
+            Dim result As New List(Of (ProductId As Integer, QuantityRemaining As Integer, ExpiryDate As DateTime))()
+            If tx IsNot Nothing Then
+                Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+                Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                    cmd.Transaction = mysqlTx.Transaction
+                    cmd.CommandText = sql
+                    cmd.Parameters.AddWithValue("@cutoffUtc", manilaTodayStartUtc)
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            result.Add((reader.GetInt32Safe("ProductId"), reader.GetInt32Safe("QuantityRemaining"), reader.GetUtcDateTime("ExpiryDate")))
+                        End While
+                    End Using
+                End Using
+                Return result
+            End If
+
+            Using conn As MySqlConnection = Await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText = sql
+                    cmd.Parameters.AddWithValue("@cutoffUtc", manilaTodayStartUtc)
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            result.Add((reader.GetInt32Safe("ProductId"), reader.GetInt32Safe("QuantityRemaining"), reader.GetUtcDateTime("ExpiryDate")))
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return result
+        End Function
+
+        Public Async Function GetRestockRequestsAsync(
+            Optional statusFilter As String = Nothing,
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RestockRequest)) Implements IReorderStore.GetRestockRequestsAsync
+
+            Dim results As New List(Of RestockRequest)()
+            Using conn As MySqlConnection = Await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    Dim whereSql As String = If(String.IsNullOrWhiteSpace(statusFilter), String.Empty, "WHERE Status = @status ")
+                    cmd.CommandText =
+                        "SELECT Id, ProductId, ProductName, RequestedQuantity, CurrentStockSnapshot, AvgDailySalesSnapshot, " &
+                        "EstimatedDaysToStockout, Urgency, Reason, Status, ConvertedToPOId, RequestedBy, RequestedAt, " &
+                        "ReviewedBy, ReviewedAt, ReviewNotes, RowVersion " &
+                        "FROM Pur_RestockRequests " &
+                        whereSql &
+                        "ORDER BY CASE WHEN Status = 'Open' THEN 0 ELSE 1 END ASC, " &
+                        "CASE Urgency WHEN 'Critical' THEN 0 WHEN 'High' THEN 1 ELSE 2 END ASC, RequestedAt DESC, Id DESC;"
+                    If Not String.IsNullOrWhiteSpace(statusFilter) Then
+                        cmd.Parameters.AddWithValue("@status", statusFilter.Trim())
+                    End If
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            results.Add(MapRestockRequest(reader))
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return results
+        End Function
+
+        Public Async Function GetRestockRequestsByIdsForUpdateAsync(
+            tx As IPurchasingTransaction,
+            requestIds As IReadOnlyList(Of Integer),
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RestockRequest)) Implements IReorderStore.GetRestockRequestsByIdsForUpdateAsync
+
+            Dim results As New List(Of RestockRequest)()
+            If requestIds Is Nothing OrElse requestIds.Count = 0 Then Return results
+
+            Dim sortedIds As List(Of Integer) = requestIds.Distinct().OrderBy(Function(x) x).ToList()
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                Dim pNames As New List(Of String)(sortedIds.Count)
+                For i As Integer = 0 To sortedIds.Count - 1
+                    Dim pn As String = $"@r{i}"
+                    pNames.Add(pn)
+                    cmd.Parameters.AddWithValue(pn, sortedIds(i))
+                Next
+                cmd.CommandText =
+                    "SELECT Id, ProductId, ProductName, RequestedQuantity, CurrentStockSnapshot, AvgDailySalesSnapshot, " &
+                    "EstimatedDaysToStockout, Urgency, Reason, Status, ConvertedToPOId, RequestedBy, RequestedAt, " &
+                    "ReviewedBy, ReviewedAt, ReviewNotes, RowVersion " &
+                    $"FROM Pur_RestockRequests WHERE Id IN ({String.Join(", ", pNames)}) ORDER BY Id ASC FOR UPDATE;"
+                Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                    While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                        results.Add(MapRestockRequest(reader))
+                    End While
+                End Using
+            End Using
+            Return results
+        End Function
+
+        Public Async Function MarkRestockRequestsConvertedAsync(
+            tx As IPurchasingTransaction,
+            requestIds As IReadOnlyList(Of Integer),
+            convertedPoId As Integer,
+            reviewedBy As String,
+            utcNow As DateTime,
+            reviewNotes As String,
+            Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.MarkRestockRequestsConvertedAsync
+
+            If requestIds Is Nothing OrElse requestIds.Count = 0 Then Return 0
+            Dim sortedIds As List(Of Integer) = requestIds.Distinct().OrderBy(Function(x) x).ToList()
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                Dim pNames As New List(Of String)(sortedIds.Count)
+                For i As Integer = 0 To sortedIds.Count - 1
+                    Dim pn As String = $"@r{i}"
+                    pNames.Add(pn)
+                    cmd.Parameters.AddWithValue(pn, sortedIds(i))
+                Next
+                cmd.CommandText =
+                    "UPDATE Pur_RestockRequests " &
+                    "SET Status = 'ConvertedToPO', ConvertedToPOId = @poId, ReviewedBy = @user, ReviewedAt = @utcNow, " &
+                    "ReviewNotes = @notes, RowVersion = RowVersion + 1 " &
+                    $"WHERE Id IN ({String.Join(", ", pNames)}) AND Status = 'Open';"
+                cmd.Parameters.AddWithValue("@poId", convertedPoId)
+                cmd.Parameters.AddWithValue("@user", reviewedBy)
+                cmd.Parameters.AddWithValue("@utcNow", utcNow)
+                cmd.Parameters.AddWithValue("@notes", ToDbValue(reviewNotes))
+                Return Await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(False)
+            End Using
+        End Function
+
+        Public Async Function DismissRestockRequestAsync(
+            tx As IPurchasingTransaction,
+            requestId As Integer,
+            expectedRowVersion As ULong,
+            reviewedBy As String,
+            utcNow As DateTime,
+            reviewNotes As String,
+            Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.DismissRestockRequestAsync
+
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                cmd.CommandText =
+                    "UPDATE Pur_RestockRequests " &
+                    "SET Status = 'Dismissed', ReviewedBy = @user, ReviewedAt = @utcNow, ReviewNotes = @notes, RowVersion = RowVersion + 1 " &
+                    "WHERE Id = @id AND RowVersion = @rv AND Status = 'Open';"
+                cmd.Parameters.AddWithValue("@user", reviewedBy)
+                cmd.Parameters.AddWithValue("@utcNow", utcNow)
+                cmd.Parameters.AddWithValue("@notes", ToDbValue(reviewNotes))
+                cmd.Parameters.AddWithValue("@id", requestId)
+                cmd.Parameters.AddWithValue("@rv", expectedRowVersion)
+                Return Await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(False)
+            End Using
+        End Function
+
+        Public Async Function GetSuggestionsByIdsForUpdateAsync(
+            tx As IPurchasingTransaction,
+            suggestionIds As IReadOnlyList(Of Integer),
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ReorderSuggestion)) Implements IReorderStore.GetSuggestionsByIdsForUpdateAsync
+
+            Dim results As New List(Of ReorderSuggestion)()
+            If suggestionIds Is Nothing OrElse suggestionIds.Count = 0 Then Return results
+
+            Dim sortedIds As List(Of Integer) = suggestionIds.Distinct().OrderBy(Function(x) x).ToList()
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                Dim pNames As New List(Of String)(sortedIds.Count)
+                For i As Integer = 0 To sortedIds.Count - 1
+                    Dim pn As String = $"@s{i}"
+                    pNames.Add(pn)
+                    cmd.Parameters.AddWithValue(pn, sortedIds(i))
+                Next
+                cmd.CommandText =
+                    "SELECT Id, ProductId, ProductName, CurrentStock, ReorderPoint, SuggestedQuantity, " &
+                    "PreferredVendorId, PreferredVendorName, EstimatedLeadTimeDays, IsSeasonalAdjusted, Status, ConvertedToPOId, " &
+                    "CreatedBy, CreatedAt, ModifiedBy, ModifiedAt " &
+                    $"FROM Pur_ReorderSuggestions WHERE Id IN ({String.Join(", ", pNames)}) ORDER BY Id ASC FOR UPDATE;"
+                Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                    While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                        results.Add(MapSuggestion(reader))
+                    End While
+                End Using
+            End Using
+            Return results
+        End Function
+
+        Public Async Function MarkSuggestionsAcceptedAsync(
+            tx As IPurchasingTransaction,
+            suggestionIds As IReadOnlyList(Of Integer),
+            convertedPoId As Integer,
+            modifiedBy As String,
+            utcNow As DateTime,
+            Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IReorderStore.MarkSuggestionsAcceptedAsync
+
+            If suggestionIds Is Nothing OrElse suggestionIds.Count = 0 Then Return 0
+            Dim sortedIds As List(Of Integer) = suggestionIds.Distinct().OrderBy(Function(x) x).ToList()
+            Dim mysqlTx As MySqlPurchasingTransaction = UnwrapTransaction(tx)
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                Dim pNames As New List(Of String)(sortedIds.Count)
+                For i As Integer = 0 To sortedIds.Count - 1
+                    Dim pn As String = $"@s{i}"
+                    pNames.Add(pn)
+                    cmd.Parameters.AddWithValue(pn, sortedIds(i))
+                Next
+                cmd.CommandText =
+                    "UPDATE Pur_ReorderSuggestions " &
+                    "SET Status = 'Accepted', ConvertedToPOId = @poId, ModifiedBy = @user, ModifiedAt = @utcNow " &
+                    $"WHERE Id IN ({String.Join(", ", pNames)}) AND Status = 'Pending';"
+                cmd.Parameters.AddWithValue("@poId", convertedPoId)
+                cmd.Parameters.AddWithValue("@user", modifiedBy)
+                cmd.Parameters.AddWithValue("@utcNow", utcNow)
+                Return Await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(False)
+            End Using
+        End Function
+
+        Private Shared Function MapRestockRequest(reader As MySqlDataReader) As RestockRequest
+            Return New RestockRequest() With {
+                .Id = reader.GetInt32Safe("Id"),
+                .ProductId = reader.GetInt32Safe("ProductId"),
+                .ProductName = If(reader.GetNullableString("ProductName"), String.Empty),
+                .RequestedQuantity = reader.GetInt32Safe("RequestedQuantity"),
+                .CurrentStockSnapshot = reader.GetInt32Safe("CurrentStockSnapshot"),
+                .AvgDailySalesSnapshot = reader.GetDecimalSafe("AvgDailySalesSnapshot"),
+                .EstimatedDaysToStockout = reader.GetNullableDecimal("EstimatedDaysToStockout"),
+                .Urgency = If(reader.GetNullableString("Urgency"), String.Empty),
+                .Reason = If(reader.GetNullableString("Reason"), String.Empty),
+                .Status = If(reader.GetNullableString("Status"), String.Empty),
+                .ConvertedToPOId = reader.GetNullableInt32("ConvertedToPOId"),
+                .RequestedBy = If(reader.GetNullableString("RequestedBy"), String.Empty),
+                .RequestedAt = reader.GetUtcDateTime("RequestedAt"),
+                .ReviewedBy = reader.GetNullableString("ReviewedBy"),
+                .ReviewedAt = reader.GetNullableUtcDateTime("ReviewedAt"),
+                .ReviewNotes = reader.GetNullableString("ReviewNotes"),
+                .RowVersion = reader.GetUInt64Safe("RowVersion")
+            }
         End Function
 
         Private Shared Sub AddVendorOption(grouped As Dictionary(Of Integer, List(Of CatalogVendorOptionDto)), reader As MySqlDataReader)
@@ -543,7 +927,7 @@ Namespace Repositories
                 .PreferredVendorId = reader.GetNullableInt32("PreferredVendorId"),
                 .PreferredVendorName = reader.GetNullableString("PreferredVendorName"),
                 .MinimumThreshold = reader.GetInt32Safe("MinimumThreshold"),
-                .SafetyStock = 0,
+                .SafetyStock = reader.GetInt32Safe("SafetyStock"),
                 .DefaultOrderQuantity = reader.GetInt32Safe("DefaultOrderQuantity"),
                 .LeadTimeDays = reader.GetInt32Safe("LeadTimeDays"),
                 .IsSeasonalItem = reader.GetBooleanSafe("IsSeasonalItem"),

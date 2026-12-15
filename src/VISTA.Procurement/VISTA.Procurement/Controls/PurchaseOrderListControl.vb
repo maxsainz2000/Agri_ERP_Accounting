@@ -14,9 +14,13 @@ Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class PurchaseOrderListControl
+    Public Event DataMutated As EventHandler
+
     Private ReadOnly _poService As PurchaseOrderService
     Private ReadOnly _vendorService As VendorService
     Private ReadOnly _catalogService As VendorProductService
+    Private ReadOnly _returnService As VendorReturnService
+    Private ReadOnly _receivingService As GoodsReceivingService
     Private _allOrders As List(Of PurchaseOrder) = New List(Of PurchaseOrder)()
     Private _displayedOrders As List(Of PurchaseOrder) = New List(Of PurchaseOrder)()
     Private _sortColumnName As String = "colOrderDate"
@@ -36,11 +40,19 @@ Public Class PurchaseOrderListControl
         InitializeSearchTimer()
     End Sub
 
-    Public Sub New(poService As PurchaseOrderService, vendorService As VendorService, catalogService As VendorProductService)
+    Public Sub New(
+        poService As PurchaseOrderService,
+        vendorService As VendorService,
+        catalogService As VendorProductService,
+        Optional returnService As VendorReturnService = Nothing,
+        Optional receivingService As GoodsReceivingService = Nothing)
+
         Me.New()
         _poService = poService
         _vendorService = vendorService
         _catalogService = catalogService
+        _returnService = returnService
+        _receivingService = receivingService
         ApplyRolePermissions(SessionContext.CurrentRole)
     End Sub
 
@@ -54,6 +66,8 @@ Public Class PurchaseOrderListControl
         btnSubmit.Visible = _canDraft
         btnVerify.Visible = _canApprove
         btnClosePo.Visible = _canApprove
+        btnCancelPo.Visible = _canApprove
+        btnReturnToSupplier.Visible = _canApprove
         btnDelete.Visible = _canApprove
     End Sub
 
@@ -66,10 +80,16 @@ Public Class PurchaseOrderListControl
 
         dgvOrders.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         VistaControlStyling.StylePrimaryButton(btnNew, UiDensityProfile.ErpOperational)
-        For Each btn As Button In {btnEdit, btnSubmit, btnVerify, btnClosePo, btnExportTools}
+        For Each btn As Button In {btnEdit, btnSubmit, btnVerify, btnClosePo, btnReturnToSupplier, btnExportTools}
             VistaControlStyling.StyleSecondaryButton(btn, UiDensityProfile.ErpOperational)
         Next
+        VistaControlStyling.StyleDangerButton(btnCancelPo, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleDangerButton(btnDelete, UiDensityProfile.ErpOperational)
+        For Each btn As Button In {btnEdit, btnSubmit, btnVerify, btnClosePo, btnCancelPo, btnReturnToSupplier, btnDelete, btnExportTools}
+            btn.AutoSizeMode = AutoSizeMode.GrowAndShrink
+            btn.MinimumSize = New System.Drawing.Size(0, VistaDpiHelper.ScalePx(30, Me))
+            btn.Padding = New Padding(VistaDpiHelper.ScalePx(5, Me), 0, VistaDpiHelper.ScalePx(5, Me), 0)
+        Next
     End Sub
 
     Private Sub ConfigureGrid()
@@ -104,6 +124,7 @@ Public Class PurchaseOrderListControl
         cboStatus.Items.Add(PurchaseOrderStatus.Received.ToString())
         cboStatus.Items.Add(PurchaseOrderStatus.Verified.ToString())
         cboStatus.Items.Add(PurchaseOrderStatus.Closed.ToString())
+        cboStatus.Items.Add(PurchaseOrderStatus.Cancelled.ToString())
         cboStatus.SelectedIndex = 0
     End Sub
 
@@ -323,6 +344,8 @@ Public Class PurchaseOrderListControl
                     tone = VistaStatusTone.Warning
                 Case PurchaseOrderStatus.Verified, PurchaseOrderStatus.Closed
                     tone = VistaStatusTone.Success
+                Case PurchaseOrderStatus.Cancelled
+                    tone = VistaStatusTone.Danger
                 Case Else
                     tone = VistaStatusTone.Info
             End Select
@@ -341,9 +364,10 @@ Public Class PurchaseOrderListControl
         If _poService Is Nothing OrElse _vendorService Is Nothing OrElse _catalogService Is Nothing Then Return
         Dim vendors = Await _vendorService.GetAllAsync(False)
         Dim products = Await _catalogService.GetActiveProductsLookupAsync()
-        Using dlg As New PurchaseOrderEditorDialog(_poService, vendors, products)
+        Using dlg As New PurchaseOrderEditorDialog(_poService, vendors, products, Nothing, _catalogService)
             If dlg.ShowDialog(FindForm()) = DialogResult.OK Then
                 Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -359,9 +383,10 @@ Public Class PurchaseOrderListControl
         Dim fullPo As PurchaseOrder = Await _poService.GetByIdAsync(selected.Id)
         Dim vendors = Await _vendorService.GetAllAsync(False)
         Dim products = Await _catalogService.GetActiveProductsLookupAsync()
-        Using dlg As New PurchaseOrderEditorDialog(_poService, vendors, products, fullPo)
+        Using dlg As New PurchaseOrderEditorDialog(_poService, vendors, products, fullPo, _catalogService)
             If dlg.ShowDialog(FindForm()) = DialogResult.OK Then
                 Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
     End Sub
@@ -384,6 +409,39 @@ Public Class PurchaseOrderListControl
         Await ExecutePoActionAsync(Function() _poService.CloseAsync(selected.Id, selected.RowVersion))
     End Sub
 
+    Private Async Sub btnCancelPo_Click(sender As Object, e As EventArgs) Handles btnCancelPo.Click
+        Dim selected As PurchaseOrder = GetSelectedOrder()
+        If selected Is Nothing OrElse _poService Is Nothing Then Return
+        If selected.Status <> PurchaseOrderStatus.Submitted Then
+            ProcurementShellHelper.ShowWarning(FindForm(), "Only Submitted purchase orders can be cancelled.")
+            Return
+        End If
+        Using dlg As New CancelPurchaseOrderDialog(_poService, selected)
+            Dim dr As DialogResult = dlg.ShowDialog(FindForm())
+            If dr = DialogResult.OK OrElse dr = DialogResult.Retry Then
+                Await RefreshDataAsync()
+                If dr = DialogResult.OK Then RaiseEvent DataMutated(Me, EventArgs.Empty)
+            End If
+        End Using
+    End Sub
+
+    Private Async Sub btnReturnToSupplier_Click(sender As Object, e As EventArgs) Handles btnReturnToSupplier.Click
+        Dim selected As PurchaseOrder = GetSelectedOrder()
+        If selected Is Nothing OrElse _returnService Is Nothing Then Return
+        If selected.Status <> PurchaseOrderStatus.Received AndAlso
+           selected.Status <> PurchaseOrderStatus.Verified AndAlso
+           selected.Status <> PurchaseOrderStatus.Closed Then
+            ProcurementShellHelper.ShowWarning(FindForm(), "Only Received, Verified, or Closed purchase orders can be returned to supplier.")
+            Return
+        End If
+        Using dlg As New VendorReturnDialog(_returnService, selected)
+            If dlg.ShowDialog(FindForm()) = DialogResult.OK Then
+                Await RefreshDataAsync()
+                RaiseEvent DataMutated(Me, EventArgs.Empty)
+            End If
+        End Using
+    End Sub
+
     Private Async Sub btnDelete_Click(sender As Object, e As EventArgs) Handles btnDelete.Click
         Dim selected As PurchaseOrder = GetSelectedOrder()
         If selected Is Nothing OrElse _poService Is Nothing Then Return
@@ -398,7 +456,12 @@ Public Class PurchaseOrderListControl
         ProcurementShellHelper.ShowToolsMenu(btnExportTools, {
             ("Print Selected PO...", hasSelected, Sub()
                                                       Dim t = ExportSelectedPoPdfAsync()
-                                                  End Sub)
+                                                  End Sub),
+            ("Supplier Returns...", _returnService IsNot Nothing, Sub()
+                                                                       Using dlg As New VendorReturnHistoryDialog(_returnService, _vendorService, _receivingService, SessionContext.CurrentRole)
+                                                                           dlg.ShowDialog(FindForm())
+                                                                       End Using
+                                                                   End Sub)
         })
     End Sub
 
@@ -408,7 +471,9 @@ Public Class PurchaseOrderListControl
         Try
             Dim fullPo As PurchaseOrder = Await _poService.GetByIdAsync(selected.Id)
             If fullPo Is Nothing Then fullPo = selected
-            Dim pdf As ReportPdfResult = ProcurementPdfReportExporter.GeneratePurchaseOrderPdf(fullPo)
+            Dim vendor As Vendor = If(_vendorService IsNot Nothing, Await _vendorService.GetByIdAsync(fullPo.VendorId), Nothing)
+            Dim vatCfg As VatConfigSnapshot = If(_receivingService IsNot Nothing, Await _receivingService.GetVatConfigurationAsync(), Nothing)
+            Dim pdf As ReportPdfResult = ProcurementPdfReportExporter.GeneratePurchaseOrderPdf(fullPo, vendor, vatCfg)
             Using dlg As New ReportPreviewDialog(pdf)
                 dlg.ShowDialog(FindForm())
             End Using
@@ -422,6 +487,7 @@ Public Class PurchaseOrderListControl
         Try
             Await action()
             Await RefreshDataAsync()
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
             Return
         Catch ex As ConcurrencyConflictException
             conflictEx = ex
