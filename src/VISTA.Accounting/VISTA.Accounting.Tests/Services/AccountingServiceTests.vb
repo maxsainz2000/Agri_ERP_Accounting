@@ -336,6 +336,7 @@ Namespace Services
             Implements IUserAdministrationStore
 
             Public Property AffectedRows As Integer = 1
+            Public ReadOnly ActivityLogs As New List(Of ActivityLogEntry)()
             Public Property Matrix As IReadOnlyList(Of RolePermissionMatrixRowDto) = New RolePermissionMatrixRowDto() {
                 New RolePermissionMatrixRowDto() With {.PermissionId = 21, .PermissionCode = PermissionCodes.ACC_VIEW, .IsAllowed = True},
                 New RolePermissionMatrixRowDto() With {.PermissionId = 23, .PermissionCode = PermissionCodes.ACC_EXPENSE_POST, .IsAllowed = False},
@@ -351,18 +352,22 @@ Namespace Services
             End Function
 
             Public Function CreateUserAsync(request As SaveUserAccountRequest, passwordHash As String, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.CreateUserAsync
+                If activityEntry IsNot Nothing Then ActivityLogs.Add(activityEntry)
                 Return Task.FromResult(10)
             End Function
 
             Public Function UpdateUserAsync(request As SaveUserAccountRequest, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UpdateUserAsync
+                If activityEntry IsNot Nothing Then ActivityLogs.Add(activityEntry)
                 Return Task.FromResult(AffectedRows)
             End Function
 
             Public Function ResetUserPasswordAsync(userId As Integer, expectedRowVersion As ULong, newPasswordHash As String, forcePasswordChange As Boolean, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.ResetUserPasswordAsync
+                If activityEntry IsNot Nothing Then ActivityLogs.Add(activityEntry)
                 Return Task.FromResult(AffectedRows)
             End Function
 
             Public Function UnlockUserAsync(userId As Integer, expectedRowVersion As ULong, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IUserAdministrationStore.UnlockUserAsync
+                If activityEntry IsNot Nothing Then ActivityLogs.Add(activityEntry)
                 Return Task.FromResult(AffectedRows)
             End Function
 
@@ -371,6 +376,7 @@ Namespace Services
             End Function
 
             Public Function UpsertRolePermissionsAsync(role As UserRole, grants As IReadOnlyDictionary(Of Integer, Boolean), modifiedBy As String, Optional activityEntry As ActivityLogEntry = Nothing, Optional ct As CancellationToken = Nothing) As Task Implements IUserAdministrationStore.UpsertRolePermissionsAsync
+                If activityEntry IsNot Nothing Then ActivityLogs.Add(activityEntry)
                 Return Task.CompletedTask
             End Function
         End Class
@@ -430,6 +436,7 @@ Namespace Services
 
             For Each blockedRole As UserRole In {UserRole.ProcurementClerk, UserRole.InventoryClerk, UserRole.Cashier}
                 SignInAs(blockedRole, 99, blockedRole.ToString())
+                Await Assert.ThrowsAsync(Of UnauthorizedAccessException)(Function() svc.GetAvailableFiscalYearsAsync())
                 Await Assert.ThrowsAsync(Of UnauthorizedAccessException)(Function() svc.GetIncomeStatementAsync(ReportPeriodScope.Monthly, 2026, 11))
                 Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() svc.RecordOperatingExpenseAsync(New RecordOperatingExpenseRequest() With {.RecordDateManila = New Date(2026, 11, 1), .Amount = 10D, .Description = "Test"}))
                 Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() svc.CreateFinancialPeriodAsync(New CreateFinancialPeriodRequest() With {.Year = 2031, .Month = 1}))
@@ -437,6 +444,8 @@ Namespace Services
             Next
 
             SignInAs(UserRole.Owner, 2, "owner")
+            Dim fiscalYears = Await svc.GetAvailableFiscalYearsAsync()
+            Assert.NotEmpty(fiscalYears)
             Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() svc.RecordOperatingExpenseAsync(New RecordOperatingExpenseRequest() With {.RecordDateManila = New Date(2026, 11, 1), .Amount = 10D, .Description = "Owner"}))
             Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() svc.CreateFinancialPeriodAsync(New CreateFinancialPeriodRequest() With {.Year = 2031, .Month = 1}))
             Dim annual = Await svc.GetIncomeStatementAsync(ReportPeriodScope.Annual, 2026, 99)
@@ -772,6 +781,8 @@ Namespace Services
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.SaveRolePermissionsAsync(UserRole.Owner, New Dictionary(Of Integer, Boolean) From {{23, True}}))
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.SaveRolePermissionsAsync(UserRole.SuperAdmin, New Dictionary(Of Integer, Boolean) From {{27, False}}))
             Await svc.SaveRolePermissionsAsync(UserRole.Owner, New Dictionary(Of Integer, Boolean) From {{21, True}})
+            Assert.NotEmpty(userStore.ActivityLogs)
+            Assert.All(userStore.ActivityLogs, Sub(a) Assert.Equal("VISTA.Accounting", a.SourceApp))
         End Function
 
         Private NotInheritable Class FakeActivityLogStore
@@ -870,12 +881,15 @@ Namespace Services
             Await Assert.ThrowsAsync(Of ArgumentException)(Function() backupSvc.ExecuteBackupAsync(""))
             Await Assert.ThrowsAsync(Of ArgumentException)(Function() backupSvc.ExecuteBackupAsync("relative_backup.sql"))
             Await Assert.ThrowsAsync(Of ArgumentException)(Function() backupSvc.ExecuteBackupAsync("C:\Temp\backup.txt"))
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() backupSvc.ExecuteBackupAsync("C:\Temp\bad*name.sql"))
+            Await Assert.ThrowsAsync(Of ArgumentException)(Function() backupSvc.ExecuteBackupAsync("C:\Temp\.sql"))
 
             Dim res = Await backupSvc.ExecuteBackupAsync("C:\Temp\vista_backup.sql", allowExternalDumpTool:=False)
             Assert.False(backupExec.LastAllowExternal)
             Assert.Equal("MySqlConnector", res.EngineUsed)
             Assert.Single(logStore.WrittenEntries)
             Assert.Equal(ActivityActionTypes.DB_BACKUP, logStore.WrittenEntries(0).ActionType)
+            Assert.Equal("DatabaseBackup", logStore.WrittenEntries(0).EntityType)
         End Function
 
         <Fact>

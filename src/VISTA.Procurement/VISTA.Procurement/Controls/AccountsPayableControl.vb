@@ -153,7 +153,7 @@ Public Class AccountsPayableControl
                 lblTotalOutstanding.Text = "Total Outstanding: ₱0.00"
                 stateOverlay.ShowEmpty(
                     "No accounts payable entries match these filters",
-                    "Reset the status or vendor filter to view all supplier invoices.",
+                    "Reset the status or supplier filter to view all supplier invoices.",
                     "Clear Filters",
                     AddressOf ClearFiltersAndReload)
             Case "error"
@@ -191,7 +191,7 @@ Public Class AccountsPayableControl
             dgvPayables.Visible = False
             stateOverlay.ShowEmpty(
                 "No accounts payable entries match these filters",
-                "Reset the status or vendor filter to view all supplier invoices.",
+                "Reset the status or supplier filter to view all supplier invoices.",
                 "Clear Filters",
                 AddressOf ClearFiltersAndReload)
             Return

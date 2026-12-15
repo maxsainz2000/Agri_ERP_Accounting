@@ -4,10 +4,10 @@
 DELIMITER $$
 
 BEGIN NOT ATOMIC
-    IF '__VISTA_PUR_USER__' LIKE '__VISTA_%'
-       OR '__VISTA_INV_USER__' LIKE '__VISTA_%'
-       OR '__VISTA_POS_USER__' LIKE '__VISTA_%'
-       OR '__VISTA_ACC_USER__' LIKE '__VISTA_%' THEN
+    IF '__VISTA_PUR_USER__' IN ('', CONCAT('__VISTA_', 'PUR_USER__'))
+       OR '__VISTA_INV_USER__' IN ('', CONCAT('__VISTA_', 'INV_USER__'))
+       OR '__VISTA_POS_USER__' IN ('', CONCAT('__VISTA_', 'POS_USER__'))
+       OR '__VISTA_ACC_USER__' IN ('', CONCAT('__VISTA_', 'ACC_USER__')) THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Unreplaced __VISTA_*_USER__ token in 07_activity_logs.sql. Run scripts/provision_db.ps1.';
     END IF;

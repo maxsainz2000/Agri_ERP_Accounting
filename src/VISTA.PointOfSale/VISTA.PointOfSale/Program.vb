@@ -123,11 +123,12 @@ Module Program
                     End Using
                 End Function
 
+            Dim activeUserId As Integer? = SessionContext.CurrentUserId
+            Dim activeUsername As String = SessionContext.CurrentUsername
+            Dim activeRole As UserRole = SessionContext.CurrentRole
+
             Using healthMonitor As New ConnectionHealthMonitor(factory),
                   idleMonitor As New WinFormsIdleMonitor()
-
-                Dim activeUsername As String = SessionContext.CurrentUsername
-                Dim activeRole As UserRole = SessionContext.CurrentRole
 
                 Using shell As Form = CreateRoleShell(
                     activeUsername,
@@ -145,35 +146,36 @@ Module Program
                 End Using
             End Using
 
-            If exitReason <> PosShellExitReason.SwitchUser AndAlso SessionContext.IsAuthenticated Then
-                Try
-                    Using cts As New System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(2))
-                        ActivityLogWriter.WriteAutocommitAsync(
-                            factory,
-                            New ActivityLogEntry() With {
-                                .SourceApp = "VISTA.PointOfSale",
-                                .UserId = SessionContext.CurrentUserId,
-                                .Username = SessionContext.CurrentUsername,
-                                .UserRole = CInt(SessionContext.CurrentRole),
-                                .ActionType = ActivityActionTypes.LOGOUT,
-                                .EntityType = "Sys_UserAccounts",
-                                .EntityId = SessionContext.CurrentUserId.ToString(),
-                                .Summary = $"User '{SessionContext.CurrentUsername}' signed out ({exitReason}).",
-                                .IsSuccess = True
-                            },
-                            cts.Token).GetAwaiter().GetResult()
-                    End Using
-                Catch
-                    ' Best-effort logout audit; never block app exit or sign-out
-                End Try
-            End If
+            Try
+                Using cts As New System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(2))
+                    ActivityLogWriter.WriteAutocommitAsync(
+                        factory,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.PointOfSale",
+                            .UserId = activeUserId,
+                            .Username = activeUsername,
+                            .UserRole = CInt(activeRole),
+                            .ActionType = ActivityActionTypes.LOGOUT,
+                            .EntityType = "Sys_UserAccounts",
+                            .EntityId = If(activeUserId.HasValue, activeUserId.Value.ToString(), Nothing),
+                            .Summary = $"Session ended ({exitReason}).",
+                            .OccurredAtUtc = ManilaBusinessClock.UtcNow(),
+                            .IsSuccess = True
+                        },
+                        cts.Token).GetAwaiter().GetResult()
+                End Using
+            Catch
+                ' Best-effort logout audit; never block app exit or sign-out
+            End Try
 
             Select Case exitReason
                 Case PosShellExitReason.SwitchUser
                     pendingSwitch = True
                 Case PosShellExitReason.SignOut
+                    SessionContext.ClearSession()
                     pendingSwitch = False
                 Case Else
+                    SessionContext.ClearSession()
                     Exit While
             End Select
         End While

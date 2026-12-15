@@ -228,8 +228,101 @@ Namespace Controls
                 ctrl.LoadPreviewSampleData(Nothing)
                 Dim colExpected As DataGridViewColumn = dgv.Columns("colExpected")
                 Assert.NotNull(colExpected)
-                Assert.True(dgv.Rows.Count > 0)
+                Assert.Equal(3, dgv.Rows.Count)
+
+                Dim clickSort = GetType(PurchaseOrderListControl).GetMethod("dgvOrders_ColumnHeaderMouseClick", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                Dim getSelected = GetType(PurchaseOrderListControl).GetMethod("GetSelectedOrder", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                Assert.NotNull(clickSort)
+                Assert.NotNull(getSelected)
+
+                ' Ascending: PO-2026-0003 (-2d), PO-2026-0002 (+3d), PO-2026-0001 (Nothing last)
+                clickSort.Invoke(ctrl, New Object() {dgv, New DataGridViewCellMouseEventArgs(colExpected.Index, -1, 0, 0, New MouseEventArgs(MouseButtons.Left, 1, 0, 0, 0))})
+                Assert.Equal(SortOrder.Ascending, colExpected.HeaderCell.SortGlyphDirection)
+                Assert.Equal("PO-2026-0003", Convert.ToString(dgv.Rows(0).Cells("colOrderNum").Value))
+                Assert.Equal("PO-2026-0002", Convert.ToString(dgv.Rows(1).Cells("colOrderNum").Value))
+                Assert.Equal("PO-2026-0001", Convert.ToString(dgv.Rows(2).Cells("colOrderNum").Value))
+
+                ' Descending: PO-2026-0002 (+3d), PO-2026-0003 (-2d), PO-2026-0001 (Nothing still last)
+                clickSort.Invoke(ctrl, New Object() {dgv, New DataGridViewCellMouseEventArgs(colExpected.Index, -1, 0, 0, New MouseEventArgs(MouseButtons.Left, 1, 0, 0, 0))})
+                Assert.Equal(SortOrder.Descending, colExpected.HeaderCell.SortGlyphDirection)
+                Assert.Equal("PO-2026-0002", Convert.ToString(dgv.Rows(0).Cells("colOrderNum").Value))
+                Assert.Equal("PO-2026-0003", Convert.ToString(dgv.Rows(1).Cells("colOrderNum").Value))
+                Assert.Equal("PO-2026-0001", Convert.ToString(dgv.Rows(2).Cells("colOrderNum").Value))
+
+                ' Supplier filter + GetSelectedOrder() alignment
+                Dim cboSup As ComboBox = DirectCast(ctrl.Controls.Find("cboSupplier", True)(0), ComboBox)
+                Dim farmFreshIdx As Integer = -1
+                For idx As Integer = 0 To cboSup.Items.Count - 1
+                    If String.Equals(cboSup.Items(idx).ToString(), "FarmFresh Seeds Corp.", StringComparison.Ordinal) Then
+                        farmFreshIdx = idx
+                        Exit For
+                    End If
+                Next
+                Assert.True(farmFreshIdx > 0)
+                cboSup.SelectedIndex = farmFreshIdx
+                Assert.Equal(1, dgv.Rows.Count)
+                dgv.CurrentCell = dgv.Rows(0).Cells(0)
+                Dim selectedPo = DirectCast(getSelected.Invoke(ctrl, Nothing), Domain.PurchaseOrder)
+                Assert.NotNull(selectedPo)
+                Assert.Equal("PO-2026-0002", selectedPo.OrderNumber)
             End Using
+
+            ' Owner shell redirects "Receiving" and "Goods Receiving" notifications to "Purchase Orders"
+            SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.PUR_VIEW})
+            Using ownerFrm As New ProcurementOwnerShellForm("owner", UserRole.Owner)
+                Dim bell = ownerFrm.Controls.Find("NotificationBellControl", True).OfType(Of NotificationBellControl)().FirstOrDefault()
+                If bell IsNot Nothing Then
+                    Dim onClickField = GetType(NotificationBellControl).GetField("_onItemClicked", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                    Dim handler = TryCast(onClickField?.GetValue(bell), Action(Of NotificationItemDto))
+                    If handler IsNot Nothing Then
+                        handler.Invoke(New NotificationItemDto() With {.Title = "Pending", .TargetTabKey = "Goods Receiving"})
+                        Dim lblTitle = DirectCast(ownerFrm.Controls.Find("lblHeaderTitle", True)(0), Label)
+                        Assert.Contains("Purchase Orders", lblTitle.Text, StringComparison.Ordinal)
+                    End If
+                End If
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub AllSevenProcurementControls_HaveNoRefreshButtonAndNoVisibleVendorLabels()
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
+            Dim controls As New List(Of UserControl) From {
+                New PurchasingDashboardControl(),
+                New PurchaseOrderListControl(),
+                New GoodsReceivingControl(),
+                New AccountsPayableControl(),
+                New VendorDirectoryControl(),
+                New VendorCatalogControl(),
+                New ReorderSuggestionsControl()
+            }
+            Try
+                For Each ctrl As UserControl In controls
+                    ctrl.CreateControl()
+                    ctrl.PerformLayout()
+                    Assert.Empty(ctrl.Controls.Find("btnRefresh", True))
+                    Dim stack As New Stack(Of Control)()
+                    stack.Push(ctrl)
+                    While stack.Count > 0
+                        Dim c As Control = stack.Pop()
+                        If TypeOf c Is Label OrElse TypeOf c Is Button OrElse TypeOf c Is CheckBox OrElse TypeOf c Is GroupBox Then
+                            Assert.DoesNotContain("Vendor", c.Text, StringComparison.Ordinal)
+                        End If
+                        Dim dgv As DataGridView = TryCast(c, DataGridView)
+                        If dgv IsNot Nothing Then
+                            For Each col As DataGridViewColumn In dgv.Columns
+                                Assert.DoesNotContain("Vendor", col.HeaderText, StringComparison.Ordinal)
+                            Next
+                        End If
+                        For Each child As Control In c.Controls
+                            stack.Push(child)
+                        Next
+                    End While
+                Next
+            Finally
+                For Each ctrl As UserControl In controls
+                    ctrl.Dispose()
+                Next
+            End Try
         End Sub
 
         <Fact>

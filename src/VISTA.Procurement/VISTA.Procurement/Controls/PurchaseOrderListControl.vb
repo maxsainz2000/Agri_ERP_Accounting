@@ -144,7 +144,7 @@ Public Class PurchaseOrderListControl
             New Vendor() With {.Id = 3, .Name = "Golden Feeds Trading"}
         })
         _allOrders = New List(Of PurchaseOrder) From {
-            New PurchaseOrder() With {.Id = 1, .OrderNumber = "PO-2026-0001", .VendorId = 1, .VendorName = "AgriChem Supplies", .Status = PurchaseOrderStatus.Draft, .OrderDate = nowUtc, .ExpectedDeliveryDate = nowUtc.AddDays(5), .TotalAmount = 10500D},
+            New PurchaseOrder() With {.Id = 1, .OrderNumber = "PO-2026-0001", .VendorId = 1, .VendorName = "AgriChem Supplies", .Status = PurchaseOrderStatus.Draft, .OrderDate = nowUtc, .ExpectedDeliveryDate = Nothing, .TotalAmount = 10500D},
             New PurchaseOrder() With {.Id = 2, .OrderNumber = "PO-2026-0002", .VendorId = 2, .VendorName = "FarmFresh Seeds Corp.", .Status = PurchaseOrderStatus.Submitted, .OrderDate = nowUtc.AddDays(-2), .ExpectedDeliveryDate = nowUtc.AddDays(3), .TotalAmount = 19200D},
             New PurchaseOrder() With {.Id = 3, .OrderNumber = "PO-2026-0003", .VendorId = 3, .VendorName = "Golden Feeds Trading", .Status = PurchaseOrderStatus.Verified, .OrderDate = nowUtc.AddDays(-7), .ExpectedDeliveryDate = nowUtc.AddDays(-2), .TotalAmount = 24800D}
         }
@@ -161,7 +161,7 @@ Public Class PurchaseOrderListControl
                 dgvOrders.Visible = False
                 stateOverlay.ShowEmpty(
                     "No purchase orders match these filters",
-                    "Clear the status filter or search box to view all purchase orders.",
+                    "Clear the status, supplier, or search filter to view all purchase orders.",
                     "Clear Filters",
                     AddressOf ClearFiltersAndReload)
             Case "error"

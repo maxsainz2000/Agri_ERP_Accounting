@@ -69,6 +69,9 @@ Public Class SalesCartControl
     Public Sub CancelPendingRefresh()
         If _searchDebounceTimer IsNot Nothing Then
             _searchDebounceTimer.Stop()
+            RemoveHandler _searchDebounceTimer.Tick, AddressOf OnSearchDebounceTick
+            _searchDebounceTimer.Dispose()
+            _searchDebounceTimer = Nothing
         End If
         If _searchCts IsNot Nothing Then
             Try
@@ -331,6 +334,7 @@ Public Class SalesCartControl
         If _cartLines.Count = 0 Then
             _lastCalc = Nothing
             _cartDiscountAmount = 0D
+            _cartDiscountCategory = "Manual"
             nudTendered.Value = 0D
             dgvCart.Rows.Clear()
             lblSubtotalVal.Text = "₱0.00"
@@ -483,12 +487,12 @@ Public Class SalesCartControl
 
         Try
             Dim items = Await _checkoutService.SearchCatalogAsync(txtSearch.Text, 100, searchCt)
-            If searchCt.IsCancellationRequested OrElse IsDisposed OrElse Disposing Then Return
+            If searchCt.IsCancellationRequested OrElse IsDisposed OrElse Disposing OrElse Not IsHandleCreated Then Return
             _catalogItems = items
             BindCatalogGrid()
         Catch ex As OperationCanceledException
         Catch ex As Exception
-            If Not IsDisposed Then ShowNotice(ex.Message, True)
+            If Not IsDisposed AndAlso IsHandleCreated Then ShowNotice(ex.Message, True)
         End Try
     End Sub
 

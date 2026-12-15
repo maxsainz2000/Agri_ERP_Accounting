@@ -905,7 +905,7 @@ Namespace Database
         End Function
 
         <Fact>
-        Public Async Function Cuj5_MirroredTaxSettings_ActivityLogs_And_BackupRestoreRoundTrip() As Task
+        Public Async Function Cuj6_MirroredTaxSettings_ActivityLogs_And_BackupRestoreRoundTrip() As Task
             Dim adminConn As String = RequireConn("VISTA_TEST_CONN_ADMIN")
             Dim accConn As String = RequireConn("VISTA_TEST_CONN_ACC")
             Dim factory As New DbConnectionFactory(accConn)
@@ -1030,6 +1030,23 @@ Namespace Database
                 Assert.Equal(liveAuditSummary.ChainBreakCount, auditSummary.ChainBreakCount)
                 Assert.Equal(liveAuditSummary.HashMismatchCount, auditSummary.HashMismatchCount)
                 Assert.Equal(liveAuditSummary.PayloadMismatchCount, auditSummary.PayloadMismatchCount)
+
+                ' Also restore the external-tool snapshot (when mysqldump was used) and verify the same invariants
+                If Not String.Equals(autoRes.EngineUsed, "MySqlConnector", StringComparison.OrdinalIgnoreCase) Then
+                    Using conn As New MySqlConnection(adminConn)
+                        Await conn.OpenAsync()
+                        Using cmd As MySqlCommand = conn.CreateCommand()
+                            cmd.CommandText = $"DROP DATABASE IF EXISTS `{scratchDb}`; CREATE DATABASE `{scratchDb}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+                            Await cmd.ExecuteNonQueryAsync()
+                        End Using
+                    End Using
+                    MySqlConnection.ClearAllPools()
+                    RunProcessWithStdin(mysqlExe, BuildMySqlArgs(adminCsb, scratchDb), File.ReadAllText(autoSqlPath, Encoding.UTF8))
+                    RunProcessWithStdin("powershell", psArgs, Nothing)
+                    Dim autoRestoreAudit = Await restoreAuditSvc.VerifyChainAndPersistTamperAsync()
+                    Assert.Equal(liveAuditSummary.TotalReceiptsScanned, autoRestoreAudit.TotalReceiptsScanned)
+                    Assert.Equal(liveAuditSummary.ValidCount, autoRestoreAudit.ValidCount)
+                End If
             Finally
                 Try
                     Using conn As New MySqlConnection(adminConn)

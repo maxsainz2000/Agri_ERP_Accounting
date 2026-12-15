@@ -227,7 +227,7 @@ Namespace Calculators
 
             ' Healthy / positive / zero-alert branches
             Dim healthySnap As New OperationalSnapshot() With {
-                .AsOfUtc = DateTime.UtcNow,
+                .AsOfUtc = New DateTime(2026, 11, 10, 4, 0, 0, DateTimeKind.Utc),
                 .UnpaidApBalance = 0D,
                 .OverdueApCount = 0,
                 .ApproachingApDueCount = 1,

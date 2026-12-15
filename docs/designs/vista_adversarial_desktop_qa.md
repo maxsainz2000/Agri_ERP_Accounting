@@ -156,7 +156,7 @@ Because `SalesCartControl.ExecuteCheckoutAsync()` and `ReceiptPreviewDialog` unc
 [scripts/qa/qa_probe.ps1](../../scripts/qa/qa_probe.ps1) implements all Zone B database probes and Zone C diagnostics. Every SQL invocation hardcodes `vista_test` and fails closed if `SELECT DATABASE() != 'vista_test'`.
 
 1. **Read-Only Parity Audits (`audit -Scope <procurement|inventory|pos|accounting|synergy> -OutDir <dir>`):**
-   * Connects exclusively with least-privilege `vista_test_acc` (which holds `SELECT` on all 47 tables and 3 views across [db/05_grants.sql](../../db/05_grants.sql) and [db/06_gl_and_shifts.sql](../../db/06_gl_and_shifts.sql)).
+   * Connects exclusively with least-privilege `vista_test_acc` (which holds `SELECT` on all 48 tables and 3 views across [db/05_grants.sql](../../db/05_grants.sql), [db/06_gl_and_shifts.sql](../../db/06_gl_and_shifts.sql), and [db/07_activity_logs.sql](../../db/07_activity_logs.sql)).
    * Exports deterministic JSON + Markdown snapshots verifying:
      * **Procurement:** PO header/line totals vs. `Pur_GoodsReceipts` received quantities, `Pur_AccountsPayable` balances, and 20% ex-VAT intake retail markup rules.
      * **Inventory:** `SUM(Inv_StockBatches.QuantityRemaining)` vs. `v_CurrentStock`, net `Inv_StockMovements` ledger sum, FIFO lot consumption order, and `Inv_ShrinkageRecords` write-off accuracy.
@@ -168,7 +168,7 @@ Because `SalesCartControl.ExecuteCheckoutAsync()` and `ReceiptPreviewDialog` unc
      * `bump-product-price -Id <id> -Delta <decimal>`: Updates `Inv_Products.RetailPrice` and increments `RowVersion` in `vista_test` (testing `CheckoutService` semantic quote parity and inline red `lblNoticeBanner` quote refresh on `SalesCartControl`).
      * `hold-lock -Table <table> -Id <id> -Seconds <2|7>`: Runs an uncommitted `BEGIN; SELECT * FROM <table> WHERE Id = <id> FOR UPDATE; SELECT SLEEP(<Seconds>); ROLLBACK;` transaction (`2s` to verify transparent `DeadlockRetryHelper` retry; `7s` to verify clean `1205` exhaustion error handling with zero partial commit).
      * `tamper-sale-line -LineId <id>`: Mutates one `Pos_SalesTransactionLines` row in `vista_test` to trigger a genuine canonical SHA-256 mismatch in `ReceiptPreviewDialog` and `TamperAuditControl` without altering or dropping [db/03_triggers.sql](../../db/03_triggers.sql).
-     * `probe-bir-triggers`: Attempts direct `UPDATE` and `DELETE` on `Pos_OfficialReceipts`, `Pos_ReceiptIntegrity`, `Acc_TamperAuditLog`, `Acc_JournalEntries`, `Acc_JournalEntryLines`, and `Acc_ChartOfAccounts` and asserts all 12 BIR/GL/CoA triggers reject with `SQLSTATE '45000'`.
+     * `probe-bir-triggers`: Attempts direct `UPDATE` and `DELETE` on `Pos_OfficialReceipts`, `Pos_ReceiptIntegrity`, `Acc_TamperAuditLog`, `Acc_JournalEntries`, `Acc_JournalEntryLines`, `Acc_ChartOfAccounts`, and `Sys_ActivityLogs` and asserts all 14 BIR/GL/CoA/`Sys_ActivityLogs` triggers reject with `SQLSTATE '45000'`.
      * `unlock-user -Username <name>`: Resets `FailedLoginAttempts = 0, LockedUntil = NULL` after Charter 1 lockout verification.
 3. **Process Teardown & Crash Harvesting (`teardown -Since <iso-timestamp> -OutDir <dir>`):**
    * Kills any remaining `artifacts\qa-stage\**\VISTA.*.exe` processes and checks MariaDB `SHOW PROCESSLIST` for leaked `vista_test_*` sessions.
@@ -289,7 +289,7 @@ To ensure both Antigravity (`cua-driver`) and standalone ZCode (with Antigravity
 
 *   Workspace governance and 5 verification gates: [GEMINI.md](../../GEMINI.md)
 *   System topology, RBAC, and `RowVersion` / `FOR UPDATE` rules: [vista_4app_architecture.md](vista_4app_architecture.md)
-*   Schema DDL, 47 tables, 12 BIR/GL/CoA triggers, and 4 DB accounts: [vista_schema_ddl.md](vista_schema_ddl.md)
+*   Schema DDL, 48 tables, 14 BIR/GL/CoA/`Sys_ActivityLogs` triggers, and 4 DB accounts: [vista_schema_ddl.md](vista_schema_ddl.md)
 *   Per-module specifications: [vista_procurement.md](vista_procurement.md), [vista_inventory.md](vista_inventory.md), [vista_pos.md](vista_pos.md), [vista_accounting.md](vista_accounting.md)
 *   WinForms DPI scaling and Layer-1/2 visual QA standards: [vista_design_system.md](vista_design_system.md) and [.agents/skills/vista-winforms-design/SKILL.md](../../.agents/skills/vista-winforms-design/SKILL.md)
 *   Existing automation scripts reused by this harness: [scripts/build_all.ps1](../../scripts/build_all.ps1), [scripts/provision_db.ps1](../../scripts/provision_db.ps1), [scripts/test_all.ps1](../../scripts/test_all.ps1), [scripts/preview_ui.ps1](../../scripts/preview_ui.ps1), [scripts/verify_docs_links.ps1](../../scripts/verify_docs_links.ps1)
@@ -350,7 +350,7 @@ All changes stay strictly outside production application code (`src/` and `share
 
 *   **Type / Scope**: PowerShell SQL Parity Auditor, Fault Injector & Crash Harvester
 *   **Rationale & Proposed Changes**: Provides all parent-orchestrated Zone B/C database and process verbs with zero extra MCP servers. Hardcodes `Database=vista_test` and aborts (`exit 1`) if `SELECT DATABASE() <> 'vista_test'`. Parameters: `-Mode <audit|inject|teardown>`, plus mode-specific options:
-    *   `audit -Scope <procurement|inventory|pos|accounting|synergy> [-Label <label>] -OutDir <dir>`: Connects strictly as least-privilege `vista_test_acc` (read-only across all 47 tables + 3 views), checks stock/FIFO/AP/AR/VAT/P&L/GL/BIR SHA-256 chain invariants, writes `<scope>[_<label>]_audit.json` and `<scope>[_<label>]_audit.md` without credentials, and exits `0` on pass or `2` when audit violations are detected.
+    *   `audit -Scope <procurement|inventory|pos|accounting|synergy> [-Label <label>] -OutDir <dir>`: Connects strictly as least-privilege `vista_test_acc` (read-only across all 48 tables + 3 views), checks stock/FIFO/AP/AR/VAT/P&L/GL/BIR SHA-256 chain invariants, writes `<scope>[_<label>]_audit.json` and `<scope>[_<label>]_audit.md` without credentials, and exits `0` on pass or `2` when audit violations are detected.
     *   `inject -Verb <bump-rowversion|bump-product-price|hold-lock|tamper-sale-line|probe-bir-triggers|unlock-user> [-Table <name>] [-Id <int>] [-Delta <decimal>] [-SeqKey <key>] [-TerminalId <id>] [-FiscalYear <year>] [-Seconds <2|7>] [-LineId <int>] [-Username <name>]`: Enforces a closed allowlist of the 20 `RowVersion` tables (and `FOR UPDATE` targets), runs the exact SQL perturbation on `vista_test`, and prints a machine-readable status marker (`INJECTED`, `LOCK_ACQUIRED`, `LOCK_RELEASED`, `TRIGGER_REJECTED_45000`, `USER_UNLOCKED`).
     *   `teardown -Since <iso-timestamp> -OutDir <dir>`: Terminates lingering staged `VISTA.*.exe` processes, verifies zero stray `vista_test_*` MariaDB sessions via `SHOW PROCESSLIST`, calls `scripts/qa/printer_ctl.ps1 -Action restore`, harvests Windows Event Viewer `Application` logs (`.NET Runtime` Event ID `1026`, `Application Error` Event ID `1000` since `-Since`) into `crash-events.log`, and checks `git status --porcelain`.
 

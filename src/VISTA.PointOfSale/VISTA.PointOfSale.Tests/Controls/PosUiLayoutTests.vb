@@ -113,11 +113,72 @@ Namespace Controls
         End Sub
 
         <Fact>
+        Public Sub CartDiscountDialog_PercentToPesoToggle_ConvertsAndRoundsToEven()
+            Using dlg As New CartDiscountDialog(1000D, 0D, "Manual")
+                Dim cbo As ComboBox = DirectCast(dlg.Controls.Find("cboCategory", True)(0), ComboBox)
+                Assert.Equal(5, cbo.Items.Count)
+                Dim rdoPct As RadioButton = DirectCast(dlg.Controls.Find("rdoPercent", True)(0), RadioButton)
+                Dim rdoAmt As RadioButton = DirectCast(dlg.Controls.Find("rdoAmount", True)(0), RadioButton)
+                Dim nud As NumericUpDown = DirectCast(dlg.Controls.Find("nudDiscount", True)(0), NumericUpDown)
+
+                rdoPct.Checked = True
+                nud.Value = 10D
+                Assert.Equal(100.00D, dlg.DiscountAmount)
+                rdoAmt.Checked = True
+                Assert.Equal(100.00D, nud.Value)
+                Assert.Equal(100.00D, dlg.DiscountAmount)
+                rdoPct.Checked = True
+                Assert.Equal(10.00D, nud.Value)
+            End Using
+
+            Using dlgEven As New CartDiscountDialog(10.01D, 0D, "Manual")
+                DirectCast(dlgEven.Controls.Find("rdoPercent", True)(0), RadioButton).Checked = True
+                DirectCast(dlgEven.Controls.Find("nudDiscount", True)(0), NumericUpDown).Value = 50D
+                Assert.Equal(5.00D, dlgEven.DiscountAmount)
+            End Using
+            Using dlgOdd As New CartDiscountDialog(10.03D, 0D, "Manual")
+                DirectCast(dlgOdd.Controls.Find("rdoPercent", True)(0), RadioButton).Checked = True
+                DirectCast(dlgOdd.Controls.Find("nudDiscount", True)(0), NumericUpDown).Value = 50D
+                Assert.Equal(5.02D, dlgOdd.DiscountAmount)
+            End Using
+        End Sub
+
+        <Fact>
         Public Sub CartQuantityPromptDialog_HandlesZeroAvailableStockDefensively()
             Using dlg As New CartQuantityPromptDialog("Test Item", 1, 0)
                 Dim nud As NumericUpDown = DirectCast(dlg.Controls.Find("nudQuantity", True)(0), NumericUpDown)
                 Assert.Equal(1D, nud.Maximum)
                 Assert.Equal(1, dlg.SelectedQuantity)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub SalesCartControl_ZeroStockDoubleClickShowsNotice_AndEmptyCartResetsDiscountCategory()
+            Using ctrl As New SalesCartControl(Nothing, Nothing, Nothing, Nothing, Nothing, "POS-01")
+                ctrl.LoadPreviewSampleData()
+                Dim dgvCart As DataGridView = DirectCast(ctrl.Controls.Find("dgvCart", True)(0), DataGridView)
+                Dim lblNotice As Label = DirectCast(ctrl.Controls.Find("lblNoticeBanner", True)(0), Label)
+                Dim line0 = DirectCast(dgvCart.Rows(0).Tag, CartLineState)
+                line0.AvailableStock = 0
+
+                Dim dblClickMethod = GetType(SalesCartControl).GetMethod("dgvCart_CellDoubleClick", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                Assert.NotNull(dblClickMethod)
+                dblClickMethod.Invoke(ctrl, New Object() {dgvCart, New DataGridViewCellEventArgs(0, 0)})
+                Assert.True(lblNotice.Visible)
+                Assert.Contains("0 available stock", lblNotice.Text, StringComparison.Ordinal)
+
+                Dim linesField = GetType(SalesCartControl).GetField("_cartLines", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                Dim discAmtField = GetType(SalesCartControl).GetField("_cartDiscountAmount", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                Dim discCatField = GetType(SalesCartControl).GetField("_cartDiscountCategory", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                Dim recalcMethod = GetType(SalesCartControl).GetMethod("RecalculateAndBindCart", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+
+                discAmtField.SetValue(ctrl, 50D)
+                discCatField.SetValue(ctrl, "Seasonal Promo")
+                DirectCast(linesField.GetValue(ctrl), List(Of CartLineState)).Clear()
+                recalcMethod.Invoke(ctrl, Nothing)
+
+                Assert.Equal(0D, DirectCast(discAmtField.GetValue(ctrl), Decimal))
+                Assert.Equal("Manual", DirectCast(discCatField.GetValue(ctrl), String))
             End Using
         End Sub
 

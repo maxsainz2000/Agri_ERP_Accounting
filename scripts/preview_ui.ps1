@@ -41,7 +41,7 @@ $targets = @(
             @{ Key = 'LoginForm'; States = @('idle', 'rotation', 'error'); DensityProfile = 'ErpOperational'; UserJob = 'Authenticate procurement user' },
             @{ Key = 'PurchaseOrderEditorDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Create or edit draft purchase order lines and delivery date' },
             @{ Key = 'VendorEditorDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Create or edit agricultural supplier profile and lead time' },
-            @{ Key = 'AddCatalogProductDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Link active product to vendor catalog with initial cost' },
+            @{ Key = 'AddCatalogProductDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Link active product to supplier catalog with initial cost' },
             @{ Key = 'RecordPaymentDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Record partial or full Net-30 accounts payable settlement' },
             @{ Key = 'ReorderConfigEditDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Configure product reorder threshold and seasonal multiplier' },
             @{ Key = 'PriceChangeAlertsDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Review and acknowledge supplier unit cost variance alerts' },

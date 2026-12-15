@@ -83,17 +83,26 @@ Public Class CartDiscountDialog
 
     Private Sub DiscountMode_CheckedChanged(sender As Object, e As EventArgs) Handles rdoAmount.CheckedChanged, rdoPercent.CheckedChanged
         If _isInitializing Then Return
-        If rdoPercent.Checked Then
-            Dim currentPeso As Decimal = Math.Min(_maxSubtotal, Math.Max(0D, nudDiscount.Value))
-            lblDiscount.Text = "Discount Percent (%):"
-            nudDiscount.Maximum = 100D
-            nudDiscount.Value = If(_maxSubtotal > 0D, Math.Min(100D, Math.Round((currentPeso * 100D) / _maxSubtotal, 2, MidpointRounding.ToEven)), 0D)
-        Else
-            Dim computedPeso As Decimal = ComputePesoDiscount()
-            lblDiscount.Text = "Discount Amount (₱):"
-            nudDiscount.Maximum = _maxSubtotal
-            nudDiscount.Value = Math.Min(_maxSubtotal, Math.Max(0D, computedPeso))
-        End If
+        Dim rdo As RadioButton = TryCast(sender, RadioButton)
+        If rdo Is Nothing OrElse Not rdo.Checked Then Return
+
+        _isInitializing = True
+        Try
+            If rdo Is rdoPercent Then
+                Dim currentPeso As Decimal = Math.Min(_maxSubtotal, Math.Max(0D, nudDiscount.Value))
+                lblDiscount.Text = "Discount Percent (%):"
+                nudDiscount.Maximum = 100D
+                nudDiscount.Value = If(_maxSubtotal > 0D, Math.Min(100D, Math.Round((currentPeso * 100D) / _maxSubtotal, 2, MidpointRounding.ToEven)), 0D)
+            Else
+                Dim pct As Decimal = Math.Min(100D, Math.Max(0D, nudDiscount.Value))
+                Dim computedPeso As Decimal = Math.Min(_maxSubtotal, Math.Max(0D, Math.Round(_maxSubtotal * (pct / 100D), 2, MidpointRounding.ToEven)))
+                lblDiscount.Text = "Discount Amount (₱):"
+                nudDiscount.Maximum = _maxSubtotal
+                nudDiscount.Value = computedPeso
+            End If
+        Finally
+            _isInitializing = False
+        End Try
         UpdateComputedLabel()
     End Sub
 

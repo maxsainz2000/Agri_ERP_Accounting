@@ -990,5 +990,36 @@ Namespace Services
                 }
             }))
         End Function
+
+        <Fact>
+        Public Async Function PaymentIntentService_RoundTripsDiscountCategoryThroughCartSnapshotJson() As Task
+            SignInCashier()
+            Dim rig = BuildRig()
+            Dim expectedCalc = VISTA.PointOfSale.Calculators.PosVatAndDiscountCalculator.ComputeCheckoutLines(
+                {New CheckoutCalculationInput() With {.ProductId = 1, .Quantity = 1, .UnitPrice = 1120D, .Treatment = VatTreatment.Vatable}},
+                120D,
+                rig.RecStore.VatConfig)
+
+            Dim intent = Await rig.IntentSvc.CreatePaymentIntentAsync(New CreatePaymentIntentRequest() With {
+                .CheckoutRequest = New CheckoutRequest() With {
+                    .TerminalId = "POS-01",
+                    .ShiftId = 1,
+                    .PaymentMethod = PaymentMethod.GCash,
+                    .CartDiscountAmount = 120D,
+                    .DiscountCategory = "Loyalty / Suki",
+                    .ExpectedIsVatRegistered = True,
+                    .ExpectedVatAmount = expectedCalc.VatAmount,
+                    .ExpectedGrandTotal = expectedCalc.GrandTotal,
+                    .Items = {New CheckoutItemRequest() With {.ProductId = 1, .Quantity = 1, .ExpectedUnitPrice = 1120D}}
+                }
+            })
+
+            Assert.Contains("""DiscountCategory"":""Loyalty / Suki""", intent.CartSnapshotJson, StringComparison.Ordinal)
+            rig.Gateway.NextStatusResult = New GatewaySessionStatusResult() With {.SessionId = intent.GatewaySessionId, .Status = PaymentIntentStatus.Paid, .PaymentId = "pr-cat-1"}
+            Dim rec = Await rig.IntentSvc.ReconcileTerminalIntentsAsync("POS-01", 1)
+            Assert.Equal(1, rec.CompletedCount)
+            Dim checkoutLog = rig.CatStore.ActivityLogs.Last(Function(l) l.ActionType = ActivityActionTypes.POS_CHECKOUT)
+            Assert.Contains("Loyalty / Suki", checkoutLog.Summary, StringComparison.Ordinal)
+        End Function
     End Class
 End Namespace

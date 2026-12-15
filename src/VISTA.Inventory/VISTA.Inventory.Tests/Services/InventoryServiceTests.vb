@@ -371,6 +371,8 @@ Namespace Services
         Public Property LastWindowEndUtcExclusive As DateTime?
         Public Property LastMovementCutoffUtc As DateTime?
         Public Property MonthlyShrinkageValue As Decimal
+        Public Property LastShrinkageFromUtc As DateTime?
+        Public Property LastShrinkageToUtcExclusive As DateTime?
 
         Public Function GetActiveDashboardSnapshotAsync(Optional ct As CancellationToken = Nothing) As Task(Of (Products As IReadOnlyList(Of Product), NonZeroBatches As IReadOnlyList(Of StockBatch), AlertConfigs As IReadOnlyDictionary(Of Integer, StockAlertConfig))) Implements IInventoryAnalyticsStore.GetActiveDashboardSnapshotAsync
             Return Task.FromResult((CType(Products, IReadOnlyList(Of Product)), CType(Batches, IReadOnlyList(Of StockBatch)), CType(AlertConfigs, IReadOnlyDictionary(Of Integer, StockAlertConfig))))
@@ -388,6 +390,8 @@ Namespace Services
         End Function
 
         Public Function GetTotalShrinkageValueAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IInventoryAnalyticsStore.GetTotalShrinkageValueAsync
+            LastShrinkageFromUtc = fromUtc
+            LastShrinkageToUtcExclusive = toUtcExclusive
             Return Task.FromResult(MonthlyShrinkageValue)
         End Function
     End Class
@@ -573,6 +577,7 @@ Namespace Services
             Assert.Equal(12, targRec.StockBatchId)
             Assert.Equal(3, (Await shrSvc.GetShrinkageHistoryAsync()).Count)
             Assert.Equal(1900D, Await shrSvc.GetTotalShrinkageValueAsync(todayStart, todayStart.AddDays(1)))
+            Assert.Contains(opsStore.ActivityLogs, Function(l) l.ActionType = VISTA.Shared.Security.ActivityActionTypes.SHRINKAGE_RECORDED AndAlso l.SourceApp = "VISTA.Inventory")
         End Function
 
         <Fact>
@@ -619,6 +624,7 @@ Namespace Services
             Assert.Equal(3, surplus.Variance)
             Assert.Equal(2, (Await svc.GetAuditHistoryAsync()).Count)
             Assert.Equal(2, (Await svc.GetLatestAuditPerProductAsync()).Count)
+            Assert.Contains(opsStore.ActivityLogs, Function(l) l.ActionType = VISTA.Shared.Security.ActivityActionTypes.INVENTORY_AUDIT_POSTED AndAlso l.SourceApp = "VISTA.Inventory")
         End Function
 
         <Fact>
@@ -640,6 +646,9 @@ Namespace Services
 
             Assert.Equal(2, dash.TotalActiveProducts)
             Assert.Equal(5000D, dash.TotalStockValue)
+            Dim expectedBounds = ManilaBusinessClock.GetMonthBoundsUtc(2026, 11)
+            Assert.Equal(expectedBounds.StartUtc, anaStore.LastShrinkageFromUtc)
+            Assert.Equal(expectedBounds.EndUtcExclusive, anaStore.LastShrinkageToUtcExclusive)
             Assert.Equal(1, dash.CriticalStockCount)
             Assert.Equal(0, dash.LowStockCount)
             Assert.Equal(1, dash.ExpiredBatchCount)
@@ -673,6 +682,9 @@ Namespace Services
             SignInClerk()
             Dim dash = Await svc.GetDashboardDataAsync()
 
+            Dim expectedBounds = ManilaBusinessClock.GetMonthBoundsUtc(2026, 11)
+            Assert.Equal(expectedBounds.StartUtc, anaStore.LastShrinkageFromUtc)
+            Assert.Equal(expectedBounds.EndUtcExclusive, anaStore.LastShrinkageToUtcExclusive)
             Assert.Equal(1, dash.CriticalStockCount)
             Assert.Equal(1, dash.LowStockCount)
             Assert.Equal(1850.50D, dash.MonthlyShrinkageValue)

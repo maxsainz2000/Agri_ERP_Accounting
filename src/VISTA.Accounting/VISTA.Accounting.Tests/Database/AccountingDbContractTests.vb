@@ -231,6 +231,11 @@ Namespace Database
                 Assert.Equal(4, roleCounts(6))
                 Assert.Equal(10, roleCounts(7))
 
+                Using posVatCmd As MySqlCommand = conn.CreateCommand()
+                    posVatCmd.CommandText = "SELECT COUNT(*) FROM Sys_RolePermissions rp INNER JOIN Sys_Permissions p ON p.Id = rp.PermissionId WHERE rp.Role = 7 AND p.PermissionCode = 'POS_VAT_CONFIG' AND rp.IsAllowed = 1;"
+                    Assert.Equal(1L, Convert.ToInt64(Await posVatCmd.ExecuteScalarAsync()))
+                End Using
+
                 ' 11. Server globals
                 Using varCmd As MySqlCommand = conn.CreateCommand()
                     varCmd.CommandText = "SELECT @@GLOBAL.innodb_lock_wait_timeout, @@GLOBAL.sql_mode;"
@@ -328,7 +333,9 @@ Namespace Database
                             "UPDATE Acc_JournalEntryLines SET Debit = 0;",
                             "DELETE FROM Acc_JournalEntryLines;",
                             "UPDATE Sys_ActivityLogs SET Summary = 'Tamper';",
-                            "DELETE FROM Sys_ActivityLogs;"
+                            "DELETE FROM Sys_ActivityLogs;",
+                            "DELETE FROM Pos_VatConfiguration;",
+                            "INSERT INTO Pos_VatConfiguration (Id, IsVatRegistered, VatRate, NonVatPercentageTaxRate, BusinessName, BusinessAddress) VALUES (2, 1, 0.1200, 0.0300, 'X', 'X');"
                         }
                         For Each sql As String In deniedSqls
                             Dim ex As MySqlException = Await Assert.ThrowsAsync(Of MySqlException)(

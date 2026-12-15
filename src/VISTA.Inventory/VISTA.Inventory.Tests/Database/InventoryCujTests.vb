@@ -108,14 +108,14 @@ Namespace Database
                 ' Auth & Manager Override DB Gate Checks
                 ' ====================================================================
                 Dim allowedRoles As UserRole() = {UserRole.Manager, UserRole.Owner, UserRole.SuperAdmin, UserRole.InventoryClerk}
-                Dim deniedRoleRes = Await authSvc.AuthenticateAsync("cashier", "Vista2026!", allowedRoles)
+                Dim deniedRoleRes = Await authSvc.AuthenticateAsync("cashier", "Vista2026!", allowedRoles, sourceApp:="VISTA.Inventory")
                 Assert.False(deniedRoleRes.Succeeded)
                 Assert.False(SessionContext.IsAuthenticated)
 
-                Dim unrotatedOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "Vista2026!")
+                Dim unrotatedOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "Vista2026!", sourceApp:="VISTA.Inventory")
                 Assert.False(unrotatedOverride.Authorized)
 
-                Dim clerkOverride = Await authSvc.VerifyManagerOverrideAsync("inv_clerk", "Vista2026!")
+                Dim clerkOverride = Await authSvc.VerifyManagerOverrideAsync("inv_clerk", "Vista2026!", sourceApp:="VISTA.Inventory")
                 Assert.False(clerkOverride.Authorized)
 
                 ' Rotate manager in DB so manager can authorize overrides
@@ -128,10 +128,10 @@ Namespace Database
                     End Using
                 End Using
 
-                Dim badPassOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "WrongPassword!")
+                Dim badPassOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "WrongPassword!", sourceApp:="VISTA.Inventory")
                 Assert.False(badPassOverride.Authorized)
 
-                Dim validOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "Vista2026!")
+                Dim validOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "Vista2026!", sourceApp:="VISTA.Inventory")
                 Assert.True(validOverride.Authorized)
                 Assert.Equal("manager", validOverride.ManagerUsername)
 
@@ -142,14 +142,14 @@ Namespace Database
                         cmd.CommandText = "UPDATE Sys_UserAccounts SET LockedUntil = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 15 MINUTE) WHERE Username = 'manager';"
                         Await cmd.ExecuteNonQueryAsync()
                     End Using
-                    Dim lockedOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "Vista2026!")
+                    Dim lockedOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "Vista2026!", sourceApp:="VISTA.Inventory")
                     Assert.False(lockedOverride.Authorized)
 
                     Using cmd As MySqlCommand = conn.CreateCommand()
                         cmd.CommandText = "UPDATE Sys_UserAccounts SET LockedUntil = NULL, IsActive = 0 WHERE Username = 'manager';"
                         Await cmd.ExecuteNonQueryAsync()
                     End Using
-                    Dim inactiveOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "Vista2026!")
+                    Dim inactiveOverride = Await authSvc.VerifyManagerOverrideAsync("manager", "Vista2026!", sourceApp:="VISTA.Inventory")
                     Assert.False(inactiveOverride.Authorized)
 
                     Using cmd As MySqlCommand = conn.CreateCommand()
@@ -160,7 +160,7 @@ Namespace Database
                     End Using
                 End Using
 
-                Dim superOverride = Await authSvc.VerifyManagerOverrideAsync("superadmin", "Vista2026!")
+                Dim superOverride = Await authSvc.VerifyManagerOverrideAsync("superadmin", "Vista2026!", sourceApp:="VISTA.Inventory")
                 Assert.True(superOverride.Authorized)
                 Assert.Equal("superadmin", superOverride.ManagerUsername)
 
@@ -475,6 +475,10 @@ Namespace Database
                         Assert.True(Convert.ToInt64(Await audActCmd.ExecuteScalarAsync()) >= 1L)
                     End Using
                 End Using
+
+                SignInClerk()
+                Dim dashAfter = Await dashSvc.GetDashboardDataAsync()
+                Assert.True(dashAfter.MonthlyShrinkageValue > 0D)
             Finally
                 CleanupBaseline(adminConn)
             End Try

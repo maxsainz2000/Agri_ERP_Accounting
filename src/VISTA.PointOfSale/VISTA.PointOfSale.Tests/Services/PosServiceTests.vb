@@ -776,6 +776,8 @@ Namespace Services
             Assert.False(h.Cred.Accounts(1).IsBlocked)
             Assert.False(h.Cred.LastCountAsPayment)
             Assert.Equal(res2.Transaction.TransactionDate, h.Cat.RevenueRecords.Last().RecordDate)
+            Assert.Contains(h.Cat.ActivityLogs, Function(l) l.ActionType = VISTA.Shared.Security.ActivityActionTypes.POS_RETURN AndAlso l.SourceApp = "VISTA.PointOfSale")
+            Assert.Contains(h.Cat.ActivityLogs, Function(l) l.ActionType = VISTA.Shared.Security.ActivityActionTypes.POS_VOID AndAlso l.SourceApp = "VISTA.PointOfSale")
 
             ' RowVersion-before-IsVoided precedence on already-voided transaction
             Await Assert.ThrowsAsync(Of ConcurrencyConflictException)(Function() voidSvc.VoidTransactionAsync(res2.Transaction.Id, 1UL, "Stale RV"))
@@ -809,6 +811,41 @@ Namespace Services
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() retSvc.ProcessReturnAsync(New ReturnRequest() With {.OriginalTransactionId = res3.Transaction.Id, .ProductId = 1, .QuantityReturned = 1, .Reason = "MissingBatch", .IsRestocked = True}))
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() voidSvc.VoidTransactionAsync(res3.Transaction.Id, 1UL, "MissingBatch"))
             h.Cat.Batches(10) = savedBatch
+        End Function
+
+        <Fact>
+        Public Async Function CheckoutService_LogsDiscountCategoryOnlyWhenDiscountApplied_AndSummaryExposesRecentReferences() As Task
+            Dim h = BuildHarness()
+            Dim chk As New CheckoutService(h.Runner, h.Cat, h.Cred, h.Rec)
+            SignInAs(UserRole.Cashier)
+
+            Await chk.CompleteCheckoutAsync(New CheckoutRequest() With {
+                .TerminalId = "POS-01", .PaymentMethod = PaymentMethod.Cash, .AmountTendered = 5000D,
+                .CartDiscountAmount = 100D, .DiscountCategory = "Seasonal Promo",
+                .ExpectedIsVatRegistered = True, .ExpectedVatAmount = 133.29D, .ExpectedGrandTotal = 1244D,
+                .Items = {New CheckoutItemRequest() With {.ProductId = 1, .Quantity = 1, .ExpectedUnitPrice = 1344D}}
+            })
+            Dim withDiscount = h.Cat.ActivityLogs.Last(Function(l) l.ActionType = VISTA.Shared.Security.ActivityActionTypes.POS_CHECKOUT)
+            Assert.Contains("Seasonal Promo", withDiscount.Summary, StringComparison.Ordinal)
+
+            Await chk.CompleteCheckoutAsync(New CheckoutRequest() With {
+                .TerminalId = "POS-01", .PaymentMethod = PaymentMethod.Cash, .AmountTendered = 5000D,
+                .CartDiscountAmount = 0D, .DiscountCategory = "Seasonal Promo",
+                .ExpectedIsVatRegistered = True, .ExpectedVatAmount = 144D, .ExpectedGrandTotal = 1344D,
+                .Items = {New CheckoutItemRequest() With {.ProductId = 1, .Quantity = 1, .ExpectedUnitPrice = 1344D}}
+            })
+            Dim noDiscount = h.Cat.ActivityLogs.Last(Function(l) l.ActionType = VISTA.Shared.Security.ActivityActionTypes.POS_CHECKOUT)
+            Assert.DoesNotContain("Seasonal Promo", noDiscount.Summary, StringComparison.Ordinal)
+            Assert.DoesNotContain("Discount:", noDiscount.Summary, StringComparison.Ordinal)
+
+            h.Cat.PeriodReferences.Add(New DailySummaryReferenceRowDto() With {.TransactionNumber = "TX-1", .ReceiptNumber = "OR-1", .PaymentMethod = PaymentMethod.Cash, .TotalAmount = 100D, .OccurredAtUtc = DateTime.UtcNow})
+            Dim sumSvc As New DailySummaryService(h.Cat)
+            Dim summary = Await sumSvc.GetDailySummaryAsync(New Date(2026, 12, 1))
+            Assert.Single(summary.RecentReferences)
+            Assert.Equal("TX-1", summary.RecentReferences(0).TransactionNumber)
+
+            Dim held As New HeldCartSnapshot() With {.CartDiscountCategory = "Loyalty / Suki"}
+            Assert.Equal("Loyalty / Suki", held.CartDiscountCategory)
         End Function
 
         <Fact>

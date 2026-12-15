@@ -43,6 +43,15 @@ Namespace Services
                 Throw New ArgumentException("Backup destination path must be a rooted path.", NameOf(outputPath))
             End If
 
+            Dim parentDir As String = Path.GetDirectoryName(trimmedPath)
+            Dim fileName As String = Path.GetFileName(trimmedPath)
+            If String.IsNullOrWhiteSpace(parentDir) OrElse String.IsNullOrWhiteSpace(fileName) OrElse String.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(fileName)) Then
+                Throw New ArgumentException("Backup destination must specify a valid rooted directory and file name.", NameOf(outputPath))
+            End If
+            If fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 Then
+                Throw New ArgumentException("Backup file name contains invalid characters.", NameOf(outputPath))
+            End If
+
             Dim ext As String = Path.GetExtension(trimmedPath)
             If Not String.Equals(ext, ".sql", StringComparison.OrdinalIgnoreCase) Then
                 Throw New ArgumentException("Backup destination file must have a .sql extension.", NameOf(outputPath))
@@ -58,7 +67,7 @@ Namespace Services
                     .Username = SessionContext.CurrentUsername,
                     .UserRole = CInt(SessionContext.CurrentRole),
                     .ActionType = ActivityActionTypes.DB_BACKUP,
-                    .EntityType = "Database",
+                    .EntityType = "DatabaseBackup",
                     .EntityId = Path.GetFileName(result.OutputPath),
                     .Summary = $"Exported SQL backup ({result.TableCount} base tables, {result.FileSizeBytes} bytes) via {result.EngineUsed}.",
                     .OccurredAtUtc = ManilaBusinessClock.UtcNow(),

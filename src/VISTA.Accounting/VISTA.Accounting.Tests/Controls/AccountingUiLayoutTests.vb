@@ -377,6 +377,13 @@ Namespace Controls
         End Class
 
         <Fact>
+        Public Sub ActivityLogsControl_RendersDatabaseBackupTargetAsDbBackup()
+            Dim m = GetType(ActivityLogsControl).GetMethod("FormatTargetDisplay", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Static)
+            Assert.NotNull(m)
+            Assert.Equal("DB Backup #snap.sql", Convert.ToString(m.Invoke(Nothing, New Object() {"DatabaseBackup", "snap.sql"})))
+        End Sub
+
+        <Fact>
         Public Sub NewReconciliationControls_UseDpiAutoScaleAndEnforceRoleVisibility()
             SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.ACC_VIEW})
             Using taxCtrl As New TaxSettingsControl(Nothing)
@@ -403,6 +410,49 @@ Namespace Controls
                 Dim btnExport = DirectCast(backupCtrlAdmin.Controls.Find("btnExportBackup", True)(0), Button)
                 Assert.True(btnExport.Visible)
             End Using
+        End Sub
+
+        <Fact>
+        Public Sub FinancialOverviewAndVatReturn_EnforceAutoRefreshRemovalDynamicBannerAndYearPreservation()
+            SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
+            Dim prevPreview As Boolean = UiPreviewContext.IsPreviewMode
+            Try
+                UiPreviewContext.IsPreviewMode = True
+                Using overview As New FinancialOverviewControl(Nothing)
+                    Assert.Empty(overview.Controls.Find("btnRefresh", True))
+                    Dim timerField = GetType(FinancialOverviewControl).GetField("_autoRefreshTimer", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                    Assert.Null(timerField.GetValue(overview))
+
+                    Dim bindMethod = GetType(FinancialOverviewControl).GetMethod("BindDto", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                    Dim lblBanner = DirectCast(overview.Controls.Find("lblPeriodBanner", True)(0), Label)
+
+                    bindMethod.Invoke(overview, New Object() {New FinancialOverviewDto() With {
+                        .PeriodLabel = "2026-11", .IsVatRegistered = True, .ActiveTaxRate = 0.12D, .CurrentPeriodIsClosed = False,
+                        .PlainLanguageSummary = "Ok", .PreviewTaxFormLabel = "2550M", .SixMonthTrend = Array.Empty(Of SixMonthTrendPointDto)(),
+                        .TopProducts = Array.Empty(Of TopProductSalesRowDto)(), .Alerts = Array.Empty(Of FinancialAlertDto)()
+                    }})
+                    Assert.Equal("Period: OPEN | VAT (12%)", lblBanner.Text)
+
+                    bindMethod.Invoke(overview, New Object() {New FinancialOverviewDto() With {
+                        .PeriodLabel = "2026-11", .IsVatRegistered = False, .ActiveTaxRate = 0.03D, .CurrentPeriodIsClosed = True,
+                        .PlainLanguageSummary = "Ok", .PreviewTaxFormLabel = "2551Q", .SixMonthTrend = Array.Empty(Of SixMonthTrendPointDto)(),
+                        .TopProducts = Array.Empty(Of TopProductSalesRowDto)(), .Alerts = Array.Empty(Of FinancialAlertDto)()
+                    }})
+                    Assert.Equal("Period: CLOSED | Non-VAT (3%)", lblBanner.Text)
+                End Using
+
+                Using vatCtrl As New VatReturnControl(Nothing)
+                    Dim cboYear = DirectCast(vatCtrl.Controls.Find("cboYear", True)(0), ComboBox)
+                    Assert.NotEmpty(cboYear.Items)
+                    Dim bindYears = GetType(VatReturnControl).GetMethod("BindYearOptions", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                    bindYears.Invoke(vatCtrl, New Object() {New Integer() {2025, 2026, 2027}, 2025})
+                    Assert.Equal(2025, Convert.ToInt32(cboYear.SelectedItem))
+                    bindYears.Invoke(vatCtrl, New Object() {New Integer() {2024, 2025, 2026}, 2025})
+                    Assert.Equal(2025, Convert.ToInt32(cboYear.SelectedItem))
+                End Using
+            Finally
+                UiPreviewContext.IsPreviewMode = prevPreview
+            End Try
         End Sub
     End Class
 End Namespace

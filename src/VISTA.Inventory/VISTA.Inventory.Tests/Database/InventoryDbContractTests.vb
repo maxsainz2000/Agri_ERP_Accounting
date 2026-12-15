@@ -25,6 +25,34 @@ Namespace Database
         End Function
 
         <Fact>
+        Public Async Function VistaInv_BlocksSelectedPosVatWritesAndShowCreateView() As Task
+            Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_INV"))
+            Using conn As MySqlConnection = Await factory.OpenConnectionAsync()
+                Using tx As MySqlTransaction = Await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted)
+                    Try
+                        For Each sql As String In {
+                            "UPDATE Pos_VatConfiguration SET VatRate = VatRate WHERE Id = 1;",
+                            "SHOW CREATE VIEW v_CurrentStock;",
+                            "SHOW CREATE VIEW v_ProductCatalog;",
+                            "SHOW CREATE VIEW v_InventoryValuation;"
+                        }
+                            Dim ex As MySqlException = Await Assert.ThrowsAsync(Of MySqlException)(
+                                Async Function() As Task
+                                    Using cmd As MySqlCommand = conn.CreateCommand()
+                                        cmd.Transaction = tx
+                                        cmd.CommandText = sql
+                                        Await cmd.ExecuteNonQueryAsync()
+                                    End Using
+                                End Function)
+                            Assert.Equal(1142, ex.Number)
+                        Next
+                    Finally
+                        tx.Rollback()
+                    End Try
+                End Using
+            End Using
+        End Function
+        <Fact>
         Public Async Function VistaInv_AllowsActivityLogInsertAndBlocksSelectUpdateDelete() As Task
             Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_INV"))
             Using conn As MySqlConnection = Await factory.OpenConnectionAsync()

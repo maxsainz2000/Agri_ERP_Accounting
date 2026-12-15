@@ -49,11 +49,37 @@ Namespace Controls
                 Assert.True(grid.Visible)
                 Assert.NotEmpty(ctrl.Controls.Find("pnlKpiCritical", True))
                 Assert.NotEmpty(ctrl.Controls.Find("pnlKpiShrinkage", True))
+                Dim row1 = DirectCast(ctrl.Controls.Find("tblKpiRow1", True)(0), TableLayoutPanel)
+                Dim row2 = DirectCast(ctrl.Controls.Find("tblKpiRow2", True)(0), TableLayoutPanel)
+                Assert.Equal(4, row1.ColumnStyles.Count)
+                Assert.All(row1.ColumnStyles.Cast(Of ColumnStyle)(), Sub(cs)
+                                                                         Assert.Equal(SizeType.Percent, cs.SizeType)
+                                                                         Assert.Equal(25.0!, cs.Width)
+                                                                     End Sub)
+                Assert.Equal(3, row2.ColumnStyles.Count)
+                Assert.All(row2.ColumnStyles.Cast(Of ColumnStyle)(), Sub(cs)
+                                                                         Assert.Equal(SizeType.Percent, cs.SizeType)
+                                                                         Assert.InRange(cs.Width, 33.3!, 33.4!)
+                                                                     End Sub)
+                Assert.Equal("Critical Stockout", DirectCast(ctrl.Controls.Find("lblKpiCriticalCap", True)(0), Label).Text)
+                Assert.Equal("Low-Stock Items", DirectCast(ctrl.Controls.Find("lblKpiLowCap", True)(0), Label).Text)
+                Assert.Equal("Monthly Shrinkage (PHT)", DirectCast(ctrl.Controls.Find("lblKpiShrinkageCap", True)(0), Label).Text)
                 Dim cboFilter As ComboBox = DirectCast(ctrl.Controls.Find("cboFilterMode", True)(0), ComboBox)
                 Assert.True(cboFilter.FormattingEnabled)
                 Assert.Contains(DashboardFilterMode.Critical, cboFilter.Items.Cast(Of DashboardFilterMode)())
+                Assert.Equal("Low Stock", cboFilter.GetItemText(DashboardFilterMode.LowOrOut))
+                Assert.Equal("Critical", cboFilter.GetItemText(DashboardFilterMode.Critical))
             End Using
         End Function
+
+        <Fact>
+        Public Sub ShrinkageControl_LabelsReasonAsStockOutShrinkage()
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
+            Using ctrl As New ShrinkageControl(Nothing, Nothing, Nothing, UserRole.Manager)
+                Dim lbl As Label = DirectCast(ctrl.Controls.Find("lblReason", True)(0), Label)
+                Assert.Equal("Stock Out / Shrinkage (Reason):", lbl.Text)
+            End Using
+        End Sub
 
         <Fact>
         Public Async Function ExpiryAndShrinkageCompositeControl_SupportsStockOutShrinkageAndLegacyAlias() As Task

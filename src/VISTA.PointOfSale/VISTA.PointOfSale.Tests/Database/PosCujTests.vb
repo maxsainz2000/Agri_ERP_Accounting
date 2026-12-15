@@ -174,6 +174,7 @@ Namespace Database
                     .PaymentMethod = PaymentMethod.Cash,
                     .AmountTendered = 3500.00D,
                     .CartDiscountAmount = 100.00D,
+                    .DiscountCategory = "Bulk / Wholesale",
                     .ExpectedIsVatRegistered = True,
                     .ExpectedVatAmount = expectedCalc.VatAmount,
                     .ExpectedGrandTotal = expectedCalc.GrandTotal,
@@ -357,6 +358,8 @@ Namespace Database
                 Dim cashAfter = todaySummary.PaymentBreakdown.First(Function(b) b.PaymentMethod = PaymentMethod.Cash)
                 Assert.Equal(cashBefore.TransactionCount, cashAfter.TransactionCount)
                 Assert.InRange(todaySummary.TopProducts.Count, 1, 5)
+                Assert.NotEmpty(todaySummary.RecentReferences)
+                Assert.Contains(todaySummary.RecentReferences, Function(r) r.TransactionNumber = tx1.TransactionNumber)
 
                 ' 7. Live 2027 Sequence Rollover via UpdateReceiptSequenceHeadAsync inside explicit RollbackAsync
                 Dim rolloverVerified As Boolean = False
@@ -439,7 +442,7 @@ Namespace Database
                         Assert.Equal(2, verifiedCount)
                     End Using
                     Using actCmd As MySqlCommand = verifyGlConn.CreateCommand()
-                        actCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.PointOfSale' AND ActionType = 'POS_CHECKOUT';"
+                        actCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.PointOfSale' AND ActionType = 'POS_CHECKOUT' AND Summary LIKE '%Bulk / Wholesale%';"
                         Assert.True(Convert.ToInt64(actCmd.ExecuteScalar()) >= 1L)
                     End Using
                     Using retActCmd As MySqlCommand = verifyGlConn.CreateCommand()
