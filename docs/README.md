@@ -54,6 +54,7 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 | Document | Primary Scope | Audience / Usage |
 | :--- | :--- | :--- |
 | [**`demo_deployment.md`**](plans/demo_deployment.md) | **Two-Laptop Defense Demo Deployment**<br>Host/client topology, `scripts/demo/prepare_demo_kit.ps1` kit build, self-contained publishes, `vista_central` dump/restore, `Host='%'` grants, Mobile Hotspot networking, TCP 3306 firewall rule, cross-machine smoke test, and contingency ladder. | Professor's 2026-12-15 system check; archive after the defense. |
+| [**`wave1_procurement_closed_loop.md`**](plans/wave1_procurement_closed_loop.md) | **Wave 1: Closed-Loop Procurement, Flexible Reorder, Return-to-Vendor & Supplier Traceability**<br>`db/08_procurement_closed_loop.sql`, `Pur_RestockRequests` (`VISTA.Inventory` -> `VISTA.Procurement`), velocity/lead-time/on-order/near-expiry `ReorderCalculator` + multi-line Draft PO builder, `NotificationBellControl` auto-refresh across all 4 apps, `PurchaseOrderStatus.Cancelled`, `Pur_VendorReturns` + GL/VAT/AP reconciliation sync, and enriched supplier boundary documents. | Fresh implementation session (next phase). |
 
 ---
 
