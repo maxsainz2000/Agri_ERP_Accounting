@@ -155,6 +155,45 @@ Namespace Controls
         End Sub
 
         <Fact>
+        Public Sub InventoryShellHelper_ShowToolsMenu_SurvivesKeyboardCloseAndDisposesWithAnchor()
+            Dim cms As ContextMenuStrip = Nothing
+            Using host As New Form()
+                host.FormBorderStyle = FormBorderStyle.None
+                host.ShowInTaskbar = False
+                host.StartPosition = FormStartPosition.Manual
+                host.Location = New Point(-10000, -10000)
+                host.ClientSize = New Size(240, 120)
+
+                Dim btn As New Button() With {.Name = "btnExportTools", .Text = "Tools"}
+                host.Controls.Add(btn)
+                host.Show()
+                Application.DoEvents()
+
+                InventoryShellHelper.ShowToolsMenu(btn, {("Export CSV", True, Sub()
+                                                                              End Sub)})
+                Application.DoEvents()
+
+                cms = InventoryShellHelper.TryGetToolsMenu(btn)
+                Assert.NotNull(cms)
+                Assert.False(cms.IsDisposed)
+
+                cms.Close(ToolStripDropDownCloseReason.Keyboard)
+                Application.DoEvents()
+                Assert.False(cms.IsDisposed)
+
+                InventoryShellHelper.ShowToolsMenu(btn, {("Export PDF", True, Sub()
+                                                                              End Sub)})
+                Application.DoEvents()
+
+                Assert.Same(cms, InventoryShellHelper.TryGetToolsMenu(btn))
+                Assert.Equal(1, cms.Items.Count)
+                Assert.Equal("Export PDF", cms.Items(0).Text)
+            End Using
+
+            Assert.True(cms.IsDisposed)
+        End Sub
+
+        <Fact>
         Public Sub InventoryShells_Use4TabsAndAttachNotificationBell()
             SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
             For Each frm As Form In New Form() {

@@ -42,10 +42,18 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 
 | Solution | App Build (`build_all.ps1`) | Offline Unit & Coverage (`test_all.ps1`) | UI Preview Targets (`preview_ui.ps1`) |
 | :--- | :--- | :--- | :--- |
-| `src/VISTA.Procurement/VISTA.Procurement.slnx` | `VISTA.Procurement.vbproj` (`Release`, 0 warnings) | `102/102` passed (`0` skipped), `>= 90%` / `>= 85%` | `11` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `8` modals + `4` `empty`/`error` states = `37` PNGs (`Strict`, Phase 3 UX + QuestPDF complete) |
-| `src/VISTA.Inventory/VISTA.Inventory.slnx` | `VISTA.Inventory.vbproj` (`Release`, 0 warnings) | `84/84` passed (`0` skipped), `>= 90%` / `>= 85%` | `9` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `8` modals + `4` `empty`/`error` states = `33` PNGs (`Strict`, Phase 3 UX + QuestPDF complete) |
-| `src/VISTA.PointOfSale/VISTA.PointOfSale.slnx` | `VISTA.PointOfSale.vbproj` (`Release`, 0 warnings) | `105/105` passed (`0` skipped), `>= 90%` / `>= 85%` | `9` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `14` modals + `5` state captures = `40` PNGs (`Strict`) |
-| `src/VISTA.Accounting/VISTA.Accounting.slnx` | `VISTA.Accounting.vbproj` (`Release`, 0 warnings) | `91/91` passed (`0` skipped), `>= 90%` / `>= 85%` | `20` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `12` modals + `4` `empty`/`error` states = `59` PNGs (`Strict`) |
+| `src/VISTA.Procurement/VISTA.Procurement.slnx` | `VISTA.Procurement.vbproj` (`Release`, 0 warnings) | `103/103` passed (`0` skipped), `>= 90%` / `>= 85%` | `11` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `8` modals + `4` `empty`/`error` states = `37` PNGs (`Strict`, Phase 3 UX + QuestPDF complete) |
+| `src/VISTA.Inventory/VISTA.Inventory.slnx` | `VISTA.Inventory.vbproj` (`Release`, 0 warnings) | `85/85` passed (`0` skipped), `>= 90%` / `>= 85%` | `9` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `8` modals + `4` `empty`/`error` states = `33` PNGs (`Strict`, Phase 3 UX + QuestPDF complete) |
+| `src/VISTA.PointOfSale/VISTA.PointOfSale.slnx` | `VISTA.PointOfSale.vbproj` (`Release`, 0 warnings) | `110/110` passed (`0` skipped), `>= 90%` / `>= 85%` | `9` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `14` modals + `5` state captures = `40` PNGs (`Strict`) |
+| `src/VISTA.Accounting/VISTA.Accounting.slnx` | `VISTA.Accounting.vbproj` (`Release`, 0 warnings) | `92/92` passed (`0` skipped), `>= 90%` / `>= 85%` | `20` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `12` modals + `4` `empty`/`error` states = `59` PNGs (`Strict`) |
+
+---
+
+## 4. Active Operational Plans (`docs/plans/`)
+
+| Document | Primary Scope | Audience / Usage |
+| :--- | :--- | :--- |
+| [**`demo_deployment.md`**](plans/demo_deployment.md) | **Two-Laptop Defense Demo Deployment**<br>Host/client topology, `scripts/demo/prepare_demo_kit.ps1` kit build, self-contained publishes, `vista_central` dump/restore, `Host='%'` grants, Mobile Hotspot networking, TCP 3306 firewall rule, cross-machine smoke test, and contingency ladder. | Professor's 2026-12-15 system check; archive after the defense. |
 
 ---
 

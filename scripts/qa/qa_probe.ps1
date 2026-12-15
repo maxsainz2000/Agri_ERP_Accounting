@@ -973,8 +973,8 @@ SELECT ROW_COUNT() AS Affected;
 
             'hold-lock' {
                 $target = Get-AllowlistedWhereClause -TargetTable $Table
-                if ($Seconds -lt 1 -or $Seconds -gt 15) {
-                    Write-Error "-Seconds must be between 1 and 15."
+                if ($Seconds -lt 1 -or $Seconds -gt 40) {
+                    Write-Error "-Seconds must be between 1 and 40."
                     exit 1
                 }
                 $guardSql = @'
@@ -1215,7 +1215,8 @@ WHERE Username = '$Username';
             if (-not (Test-Path $OutDir)) {
                 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
             }
-            $crashPath = Join-Path $OutDir 'crash-events.log'
+            $crashSuffix = if ([string]::IsNullOrWhiteSpace($Label)) { '' } else { "_$($Label -replace '[^A-Za-z0-9_-]', '_')" }
+            $crashPath = Join-Path $OutDir "crash-events${crashSuffix}.log"
             [System.IO.File]::WriteAllText($crashPath, ($crashLogLines -join "`r`n"), $utf8NoBom)
             Write-Output "Crash log written: $crashPath (events=$($crashEvents.Count))"
         } else {

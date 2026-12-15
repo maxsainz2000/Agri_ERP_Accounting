@@ -27,6 +27,7 @@ Partial Class CartDiscountDialog
     Friend WithEvents nudDiscount As System.Windows.Forms.NumericUpDown
     Friend WithEvents lblComputedAmount As System.Windows.Forms.Label
     Friend WithEvents lblMaxInfo As System.Windows.Forms.Label
+    Friend WithEvents lblValidationError As System.Windows.Forms.Label
     Friend WithEvents pnlSpacer As System.Windows.Forms.Panel
     Friend WithEvents flpButtons As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents btnApply As System.Windows.Forms.Button
@@ -47,6 +48,7 @@ Partial Class CartDiscountDialog
         Me.nudDiscount = New System.Windows.Forms.NumericUpDown()
         Me.lblComputedAmount = New System.Windows.Forms.Label()
         Me.lblMaxInfo = New System.Windows.Forms.Label()
+        Me.lblValidationError = New System.Windows.Forms.Label()
         Me.pnlSpacer = New System.Windows.Forms.Panel()
         Me.flpButtons = New System.Windows.Forms.FlowLayoutPanel()
         Me.btnApply = New System.Windows.Forms.Button()
@@ -62,7 +64,8 @@ Partial Class CartDiscountDialog
         Me.tlpRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.tlpRoot.Dock = System.Windows.Forms.DockStyle.Fill
         Me.tlpRoot.Name = "tlpRoot"
-        Me.tlpRoot.RowCount = 6
+        Me.tlpRoot.RowCount = 7
+        Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
@@ -73,8 +76,9 @@ Partial Class CartDiscountDialog
         Me.tlpRoot.Controls.Add(Me.tlpForm, 0, 1)
         Me.tlpRoot.Controls.Add(Me.lblComputedAmount, 0, 2)
         Me.tlpRoot.Controls.Add(Me.lblMaxInfo, 0, 3)
-        Me.tlpRoot.Controls.Add(Me.pnlSpacer, 0, 4)
-        Me.tlpRoot.Controls.Add(Me.flpButtons, 0, 5)
+        Me.tlpRoot.Controls.Add(Me.lblValidationError, 0, 4)
+        Me.tlpRoot.Controls.Add(Me.pnlSpacer, 0, 5)
+        Me.tlpRoot.Controls.Add(Me.flpButtons, 0, 6)
 
         Me.lblTitle.AutoSize = True
         Me.lblTitle.Margin = New System.Windows.Forms.Padding(0, 0, 0, 12)
@@ -150,6 +154,7 @@ Partial Class CartDiscountDialog
         Me.nudDiscount.Dock = System.Windows.Forms.DockStyle.Top
         Me.nudDiscount.Margin = New System.Windows.Forms.Padding(0)
         Me.nudDiscount.Maximum = New Decimal(New Integer() {9999999, 0, 0, 0})
+        Me.nudDiscount.Minimum = New Decimal(New Integer() {9999999, 0, 0, -2147483648})
         Me.nudDiscount.Name = "nudDiscount"
         Me.nudDiscount.TextAlign = System.Windows.Forms.HorizontalAlignment.Right
 
@@ -159,9 +164,16 @@ Partial Class CartDiscountDialog
         Me.lblComputedAmount.Text = "Computed Discount: ₱0.00"
 
         Me.lblMaxInfo.AutoSize = True
-        Me.lblMaxInfo.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
+        Me.lblMaxInfo.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
         Me.lblMaxInfo.Name = "lblMaxInfo"
         Me.lblMaxInfo.Text = "Maximum allowed discount: ₱0.00"
+
+        Me.lblValidationError.AutoSize = True
+        Me.lblValidationError.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
+        Me.lblValidationError.MaximumSize = New System.Drawing.Size(420, 0)
+        Me.lblValidationError.Name = "lblValidationError"
+        Me.lblValidationError.Text = ""
+        Me.lblValidationError.Visible = False
 
         Me.pnlSpacer.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlSpacer.Name = "pnlSpacer"
@@ -191,7 +203,7 @@ Partial Class CartDiscountDialog
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
         Me.AutoScroll = True
         Me.CancelButton = Me.btnCancel
-        Me.ClientSize = New System.Drawing.Size(460, 290)
+        Me.ClientSize = New System.Drawing.Size(460, 310)
         Me.Controls.Add(Me.tlpRoot)
         Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog
         Me.MaximizeBox = False

@@ -3,12 +3,15 @@ Option Explicit On
 Option Compare Binary
 
 Imports System.Drawing
+Imports System.Globalization
 Imports System.Windows.Forms
 Imports VISTA.Shared.UI
 
 Public Class CartDiscountDialog
     Private ReadOnly _maxSubtotal As Decimal
     Private _isInitializing As Boolean = True
+    Private _hasAcceptedDiscount As Boolean
+    Private _acceptedDiscount As Decimal
 
     Public Shared ReadOnly Categories As String() = {
         "Manual",
@@ -20,6 +23,9 @@ Public Class CartDiscountDialog
 
     Public ReadOnly Property DiscountAmount As Decimal
         Get
+            If _hasAcceptedDiscount Then
+                Return _acceptedDiscount
+            End If
             Return ComputePesoDiscount()
         End Get
     End Property
@@ -39,8 +45,9 @@ Public Class CartDiscountDialog
         cboCategory.SelectedIndex = If(catIdx >= 0, catIdx, 0)
 
         rdoAmount.Checked = True
-        nudDiscount.Maximum = _maxSubtotal
-        nudDiscount.Value = Math.Min(_maxSubtotal, Math.Max(0D, currentDiscount))
+        Dim initial As Decimal = Math.Min(_maxSubtotal, Math.Max(0D, currentDiscount))
+        nudDiscount.Value = initial
+        _acceptedDiscount = initial
         lblMaxInfo.Text = $"Maximum allowed discount: ₱{_maxSubtotal:N2}"
         _isInitializing = False
         UpdateComputedLabel()
@@ -77,8 +84,22 @@ Public Class CartDiscountDialog
         lblComputedAmount.ForeColor = UiThemePalette.Primary
         lblMaxInfo.Font = UiThemePalette.CaptionFont
         lblMaxInfo.ForeColor = UiThemePalette.Muted
+        lblValidationError.Font = UiThemePalette.CaptionFont
+        lblValidationError.ForeColor = UiThemePalette.DangerText
         VistaControlStyling.StylePrimaryButton(btnApply, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnCancel, UiDensityProfile.ErpOperational)
+    End Sub
+
+    Private Sub ShowValidationError(message As String)
+        lblValidationError.Text = message
+        lblValidationError.Visible = True
+    End Sub
+
+    Private Sub ClearValidationError()
+        If lblValidationError.Visible Then
+            lblValidationError.Visible = False
+            lblValidationError.Text = String.Empty
+        End If
     End Sub
 
     Private Sub DiscountMode_CheckedChanged(sender As Object, e As EventArgs) Handles rdoAmount.CheckedChanged, rdoPercent.CheckedChanged
@@ -91,37 +112,68 @@ Public Class CartDiscountDialog
             If rdo Is rdoPercent Then
                 Dim currentPeso As Decimal = Math.Min(_maxSubtotal, Math.Max(0D, nudDiscount.Value))
                 lblDiscount.Text = "Discount Percent (%):"
-                nudDiscount.Maximum = 100D
                 nudDiscount.Value = If(_maxSubtotal > 0D, Math.Min(100D, Math.Round((currentPeso * 100D) / _maxSubtotal, 2, MidpointRounding.ToEven)), 0D)
             Else
                 Dim pct As Decimal = Math.Min(100D, Math.Max(0D, nudDiscount.Value))
                 Dim computedPeso As Decimal = Math.Min(_maxSubtotal, Math.Max(0D, Math.Round(_maxSubtotal * (pct / 100D), 2, MidpointRounding.ToEven)))
                 lblDiscount.Text = "Discount Amount (₱):"
-                nudDiscount.Maximum = _maxSubtotal
                 nudDiscount.Value = computedPeso
             End If
         Finally
             _isInitializing = False
         End Try
+        ClearValidationError()
         UpdateComputedLabel()
+    End Sub
+
+    Private Sub nudDiscount_TextChanged(sender As Object, e As EventArgs) Handles nudDiscount.TextChanged
+        ClearValidationError()
+        If Not _isInitializing Then
+            UpdateComputedLabel()
+        End If
     End Sub
 
     Private Sub nudDiscount_ValueChanged(sender As Object, e As EventArgs) Handles nudDiscount.ValueChanged
-        If _isInitializing Then Return
-        UpdateComputedLabel()
+        ClearValidationError()
+        If Not _isInitializing Then
+            UpdateComputedLabel()
+        End If
     End Sub
 
     Private Sub btnApply_Click(sender As Object, e As EventArgs) Handles btnApply.Click
-        Dim val As Decimal = ComputePesoDiscount()
-        If Math.Round(val, 2, MidpointRounding.ToEven) <> val Then
-            UiPreviewContext.ShowWarning(Me, "Discount cannot exceed 2 decimal places.", "Cart Discount")
+        Dim rawText As String = If(nudDiscount.Text, String.Empty).Trim().Replace("₱", String.Empty).Replace("%", String.Empty).Trim()
+        Dim val As Decimal
+        If String.IsNullOrEmpty(rawText) OrElse
+           (Not Decimal.TryParse(rawText, NumberStyles.Number, CultureInfo.CurrentCulture, val) AndAlso
+            Not Decimal.TryParse(rawText, NumberStyles.Number, CultureInfo.InvariantCulture, val)) Then
+            ShowValidationError(If(rdoPercent.Checked, "Enter a valid discount percentage.", "Enter a valid discount amount."))
             Return
         End If
-        If val < 0D OrElse val > _maxSubtotal Then
-            UiPreviewContext.ShowWarning(Me, $"Discount must be between ₱0.00 and ₱{_maxSubtotal:N2}.", "Cart Discount")
+        If val < 0D Then
+            ShowValidationError("Discount cannot be negative.")
+            Return
+        End If
+        If Math.Round(val, 2, MidpointRounding.ToEven) <> val Then
+            ShowValidationError("Discount cannot exceed 2 decimal places.")
             Return
         End If
 
+        If rdoPercent.Checked Then
+            If val > 100D Then
+                ShowValidationError("Discount percentage cannot exceed 100%.")
+                Return
+            End If
+            _acceptedDiscount = Math.Min(_maxSubtotal, Math.Max(0D, Math.Round(_maxSubtotal * (val / 100D), 2, MidpointRounding.ToEven)))
+        Else
+            If val > _maxSubtotal Then
+                ShowValidationError($"Discount cannot exceed subtotal (₱{_maxSubtotal:N2}).")
+                Return
+            End If
+            _acceptedDiscount = val
+        End If
+
+        _hasAcceptedDiscount = True
+        ClearValidationError()
         DialogResult = DialogResult.OK
         Close()
     End Sub

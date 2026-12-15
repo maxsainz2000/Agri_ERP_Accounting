@@ -120,6 +120,45 @@ Namespace Controls
         End Sub
 
         <Fact>
+        Public Sub AccountingShellHelper_ShowToolsMenu_SurvivesKeyboardCloseAndDisposesWithAnchor()
+            Dim cms As ContextMenuStrip = Nothing
+            Using host As New Form()
+                host.FormBorderStyle = FormBorderStyle.None
+                host.ShowInTaskbar = False
+                host.StartPosition = FormStartPosition.Manual
+                host.Location = New Point(-10000, -10000)
+                host.ClientSize = New Size(240, 120)
+
+                Dim btn As New Button() With {.Name = "btnExportTools", .Text = "Tools"}
+                host.Controls.Add(btn)
+                host.Show()
+                Application.DoEvents()
+
+                AccountingShellHelper.ShowToolsMenu(btn, {("Export CSV", True, Sub()
+                                                                              End Sub)})
+                Application.DoEvents()
+
+                cms = AccountingShellHelper.TryGetToolsMenu(btn)
+                Assert.NotNull(cms)
+                Assert.False(cms.IsDisposed)
+
+                cms.Close(ToolStripDropDownCloseReason.Keyboard)
+                Application.DoEvents()
+                Assert.False(cms.IsDisposed)
+
+                AccountingShellHelper.ShowToolsMenu(btn, {("Export PDF", True, Sub()
+                                                                              End Sub)})
+                Application.DoEvents()
+
+                Assert.Same(cms, AccountingShellHelper.TryGetToolsMenu(btn))
+                Assert.Equal(1, cms.Items.Count)
+                Assert.Equal("Export PDF", cms.Items(0).Text)
+            End Using
+
+            Assert.True(cms.IsDisposed)
+        End Sub
+
+        <Fact>
         Public Async Function NotificationBellControl_WarningSeverity_UsesAccessibleWarningText() As Task
             Assert.True(VistaDpiHelper.MeetsTextContrast(UiThemePalette.WarningText, UiThemePalette.Surface))
             Using bell As New NotificationBellControl()
