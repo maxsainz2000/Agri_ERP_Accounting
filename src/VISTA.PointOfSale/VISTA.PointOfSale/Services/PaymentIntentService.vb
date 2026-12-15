@@ -190,6 +190,7 @@ Namespace Services
                         .Items = snapshotItems,
                         .CartDiscountAmount = chk.CartDiscountAmount,
                         .DiscountCategory = chk.DiscountCategory,
+                        .DiscountAuthorizedBy = chk.DiscountAuthorizedBy,
                         .ExpectedIsVatRegistered = vatConfig.IsVatRegistered,
                         .ExpectedVatAmount = calcResult.VatAmount,
                         .ExpectedGrandTotal = calcResult.GrandTotal,

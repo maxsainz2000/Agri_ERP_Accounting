@@ -35,6 +35,7 @@ Namespace Global.VISTA.Shared.Finance
         Public ReadOnly Property Lines As IReadOnlyList(Of JournalPostingLine)
         Public ReadOnly Property TotalDebit As Decimal
         Public ReadOnly Property TotalCredit As Decimal
+        Public ReadOnly Property ReversedJournalEntryId As Integer?
 
         Public Sub New(
             entryType As JournalEntryType,
@@ -46,7 +47,8 @@ Namespace Global.VISTA.Shared.Finance
             createdBy As String,
             lines As IReadOnlyList(Of JournalPostingLine),
             totalDebit As Decimal,
-            totalCredit As Decimal)
+            totalCredit As Decimal,
+            Optional reversedJournalEntryId As Integer? = Nothing)
 
             Me.EntryType = entryType
             Me.SourceApp = sourceApp
@@ -58,6 +60,7 @@ Namespace Global.VISTA.Shared.Finance
             Me.Lines = lines
             Me.TotalDebit = totalDebit
             Me.TotalCredit = totalCredit
+            Me.ReversedJournalEntryId = reversedJournalEntryId
         End Sub
     End Class
 
@@ -94,7 +97,8 @@ Namespace Global.VISTA.Shared.Finance
             periodId As Integer,
             entryDateUtc As DateTime,
             description As String,
-            createdBy As String) As JournalPostingDraft
+            createdBy As String,
+            Optional reversedJournalEntryId As Integer? = Nothing) As JournalPostingDraft
 
             If Not [Enum].IsDefined(GetType(JournalEntryType), entryType) Then
                 Throw New ArgumentOutOfRangeException(NameOf(entryType), "Invalid journal entry type.")
@@ -113,6 +117,9 @@ Namespace Global.VISTA.Shared.Finance
             End If
             If String.IsNullOrWhiteSpace(createdBy) Then
                 Throw New ArgumentException("CreatedBy is required.", NameOf(createdBy))
+            End If
+            If reversedJournalEntryId.HasValue AndAlso reversedJournalEntryId.Value <= 0 Then
+                Throw New ArgumentOutOfRangeException(NameOf(reversedJournalEntryId), "ReversedJournalEntryId must be positive.")
             End If
             If _lines.Count < 2 Then
                 Throw New InvalidOperationException("A balanced journal entry requires at least two lines.")
@@ -144,7 +151,8 @@ Namespace Global.VISTA.Shared.Finance
                 createdBy.Trim(),
                 _lines.ToArray(),
                 totalDebit,
-                totalCredit)
+                totalCredit,
+                reversedJournalEntryId)
         End Function
 
         Private Shared Function ValidateAccountCode(accountCode As String) As String

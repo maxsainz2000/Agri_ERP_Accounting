@@ -193,7 +193,8 @@ Public Class PosManagerShellForm
                         _services?.Printer,
                         termId,
                         _services?.CashierShift,
-                        _services?.PaymentIntent)
+                        _services?.PaymentIntent,
+                        _services?.Auth)
                     AddHandler _cachedSalesCart.DataMutated, Async Sub(s, ev) If _bell IsNot Nothing Then Await _bell.RefreshAsync()
                 End If
                 If isPreview Then _cachedSalesCart.SeedPreviewCart()
@@ -222,7 +223,8 @@ Public Class PosManagerShellForm
                     False,
                     _services?.PaymentIntent,
                     _services?.CashierShift,
-                    termId)
+                    termId,
+                    _services?.VatSettings)
                 AddHandler ctrl.DataMutated, Async Sub(s, ev) If _bell IsNot Nothing Then Await _bell.RefreshAsync()
                 If isPreview Then ctrl.LoadPreviewSampleData()
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
@@ -282,6 +284,10 @@ Public Class PosManagerShellForm
         Dim shiftCtrl As ShiftManagementControl = TryCast(created.Control, ShiftManagementControl)
         If shiftCtrl IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(subTabKey) Then
             Await shiftCtrl.SelectSubTabAsync(subTabKey)
+        End If
+        Dim credCtrl As CreditManagementControl = TryCast(created.Control, CreditManagementControl)
+        If credCtrl IsNot Nothing AndAlso String.Equals(subTabKey, "Aging", StringComparison.OrdinalIgnoreCase) Then
+            credCtrl.ApplyFilterPreset("Overdue")
         End If
         PosShellHelper.HostUserControl(pnlContentHost, created.Control, _cachedSalesCart)
         If Not isPreview Then

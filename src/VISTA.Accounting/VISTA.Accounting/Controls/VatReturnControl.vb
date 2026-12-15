@@ -255,13 +255,17 @@ Public Class VatReturnControl
             lblStatusBadge.ForeColor = UiThemePalette.WarningText
         End If
 
+        Dim refLine As String = If(
+            String.IsNullOrWhiteSpace(ret.ExternalFilingReference),
+            String.Empty,
+            $"{Environment.NewLine}External Filing Ref (eBIRForms / eFPS): {ret.ExternalFilingReference.Trim()}")
         lblSummary.Text =
             $"Vatable Sales: {AccountingShellHelper.FormatSignedPeso(ret.TotalVatableSales)}  |  " &
             $"Exempt Sales: {AccountingShellHelper.FormatSignedPeso(ret.TotalVatExemptSales)}  |  " &
             $"Output VAT: {AccountingShellHelper.FormatSignedPeso(ret.TotalOutputVat)}{Environment.NewLine}" &
             $"Vatable Purchases: {AccountingShellHelper.FormatSignedPeso(ret.TotalVatablePurchases)}  |  " &
             $"Input VAT: {AccountingShellHelper.FormatSignedPeso(ret.TotalInputVat)}  |  " &
-            $"Tax Payable: {AccountingShellHelper.FormatSignedPeso(ret.VatPayable)}"
+            $"Tax Payable: {AccountingShellHelper.FormatSignedPeso(ret.VatPayable)}{refLine}"
 
         If ret.Lines IsNot Nothing Then
             For Each ln As VatReturnLine In ret.Lines.Take(500)
@@ -438,11 +442,20 @@ Public Class VatReturnControl
 
     Private Async Sub btnFile_Click(sender As Object, e As EventArgs) Handles btnFile.Click
         If _vatService Is Nothing OrElse _currentReturn Is Nothing OrElse _currentReturn.Id <= 0 Then Return
+        Dim refPrompt = AccountingShellHelper.PromptForText(
+            FindForm(),
+            "File BIR Return",
+            "Optional eBIRForms / eFPS Confirmation Reference # (leave blank if not yet assigned):",
+            128,
+            required:=False)
+        If Not refPrompt.Confirmed Then Return
+
         Dim shouldReload As Boolean = False
         Try
             Await _vatService.FileReturnAsync(New FileVatReturnRequest() With {
                 .VatReturnId = _currentReturn.Id,
-                .ExpectedRowVersion = _currentReturn.RowVersion
+                .ExpectedRowVersion = _currentReturn.RowVersion,
+                .ExternalFilingReference = refPrompt.Value
             })
             shouldReload = True
         Catch ex As ConcurrencyConflictException
@@ -458,8 +471,19 @@ Public Class VatReturnControl
 
     Private Async Sub btnAmend_Click(sender As Object, e As EventArgs) Handles btnAmend.Click
         If _vatService Is Nothing OrElse _currentReturn Is Nothing OrElse _currentReturn.Id <= 0 Then Return
+        Dim refPrompt = AccountingShellHelper.PromptForText(
+            FindForm(),
+            "Amend BIR Return",
+            "Optional eBIRForms / eFPS Confirmation Reference # for this amendment:",
+            128,
+            required:=False)
+        If Not refPrompt.Confirmed Then Return
+
         Try
-            Await _vatService.AmendReturnAsync(New AmendVatReturnRequest() With {.SourceVatReturnId = _currentReturn.Id})
+            Await _vatService.AmendReturnAsync(New AmendVatReturnRequest() With {
+                .SourceVatReturnId = _currentReturn.Id,
+                .ExternalFilingReference = refPrompt.Value
+            })
             Await ReloadAsync(CancellationToken.None)
             RaiseEvent DataMutated(Me, EventArgs.Empty)
         Catch ex As Exception

@@ -314,8 +314,8 @@ Namespace Preview
                         .CurrentStock = 16,
                         .StockValue = 5760D,
                         .StockBatches = New StockBatch() {
-                            New StockBatch() With {.Id = 14, .QuantityReceived = 10, .QuantityRemaining = 4, .UnitCost = 360D, .ReceiptDate = nowUtc.AddDays(-20), .ExpiryDate = nowUtc.AddDays(12), .SourceApp = "VISTA.Procurement"},
-                            New StockBatch() With {.Id = 19, .QuantityReceived = 12, .QuantityRemaining = 12, .UnitCost = 360D, .ReceiptDate = nowUtc.AddDays(-5), .ExpiryDate = nowUtc.AddDays(90), .SourceApp = "VISTA.Procurement"}
+                            New StockBatch() With {.Id = 14, .QuantityReceived = 10, .QuantityRemaining = 4, .UnitCost = 360D, .ReceiptDate = nowUtc.AddDays(-20), .ExpiryDate = nowUtc.AddDays(12), .SourceApp = "VISTA.Procurement", .SourcePurchaseOrderId = 2, .SupplierLotNumber = "LOT-2026-M14"},
+                            New StockBatch() With {.Id = 19, .QuantityReceived = 12, .QuantityRemaining = 12, .UnitCost = 360D, .ReceiptDate = nowUtc.AddDays(-5), .ExpiryDate = nowUtc.AddDays(90), .SourceApp = "VISTA.Procurement", .SourcePurchaseOrderId = 4, .SupplierLotNumber = "LOT-2026-M19"}
                         },
                         .ShrinkageHistory = New ShrinkageRecord() {
                             New ShrinkageRecord() With {.RecordedDate = nowUtc.AddDays(-2), .StockBatchId = 14, .QuantityLost = 1, .TotalValue = 360D, .Reason = "Damage", .AuthorizedBy = "manager", .Notes = "Leaking cap during shelf transfer"}
@@ -366,6 +366,12 @@ Namespace Preview
                         .RowVersion = 1UL
                     }
                     Return New AlertConfigDialog(CreatePreviewCatalogService(), cfg)
+                Case "AuditPriorityDialog"
+                    Dim queue As IReadOnlyList(Of AuditPriorityItemDto) = New AuditPriorityItemDto() {
+                        New AuditPriorityItemDto() With {.ProductId = 1, .Sku = "FERT-001", .ProductName = "Complete Fertilizer 14-14-14", .LastAuditedAtUtc = Nothing, .VelocityTier = VelocityTier.Fast, .StockValue = 25000D, .PriorityScore = 95, .PriorityReason = "Never Audited (+50), Fast Velocity (+30), High Value >= ₱10,000 (+15)"},
+                        New AuditPriorityItemDto() With {.ProductId = 6, .Sku = "PEST-001", .ProductName = "Malathion 57 EC", .LastAuditedAtUtc = nowUtc.AddDays(-45), .DaysSinceLastAudit = 45, .VelocityTier = VelocityTier.Moderate, .StockValue = 5760D, .PriorityScore = 75, .PriorityReason = "Overdue >30d: 45d (+35), Moderate Velocity (+15), Recent Shrinkage 30d (+25)"}
+                    }
+                    Return New AuditPriorityDialog(queue)
                 Case "RequestRestockDialog"
                     Dim row As New ProductDashboardRowDto() With {
                         .ProductId = 1,

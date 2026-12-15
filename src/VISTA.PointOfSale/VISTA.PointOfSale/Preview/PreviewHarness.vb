@@ -156,7 +156,7 @@ Namespace Preview
                 Dim list As IReadOnlyList(Of PosProductCatalogItem) = New PosProductCatalogItem() {
                     New PosProductCatalogItem() With {.ProductId = 1, .Sku = "FERT-001", .ProductName = "Complete Fertilizer 14-14-14", .DefaultVatTreatment = VatTreatment.Vatable, .RetailPrice = 1344D, .AvailableStock = 40, .IsActive = True},
                     New PosProductCatalogItem() With {.ProductId = 11, .Sku = "SEED-001", .ProductName = "Hybrid Rice RC222", .DefaultVatTreatment = VatTreatment.Exempt, .RetailPrice = 656D, .AvailableStock = 25, .IsActive = True},
-                    New PosProductCatalogItem() With {.ProductId = 6, .Sku = "PEST-001", .ProductName = "Malathion 57 EC", .DefaultVatTreatment = VatTreatment.Vatable, .RetailPrice = 480D, .AvailableStock = 18, .IsActive = True}
+                    New PosProductCatalogItem() With {.ProductId = 6, .Sku = "PEST-001", .ProductName = "Malathion 57 EC", .DefaultVatTreatment = VatTreatment.Vatable, .RetailPrice = 480D, .AvailableStock = 5, .IsLowStock = True, .IsActive = True}
                 }
                 Return Task.FromResult(list)
             End Function
@@ -365,8 +365,16 @@ Namespace Preview
                 Return Task.FromResult(list)
             End Function
 
+            Public Function GetCreditReturnsByAccountAsync(creditAccountId As Integer, Optional limit As Integer = 100, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of CreditReturnHistoryItem)) Implements IPosCreditStore.GetCreditReturnsByAccountAsync
+                Dim list As IReadOnlyList(Of CreditReturnHistoryItem) = Array.Empty(Of CreditReturnHistoryItem)()
+                Return Task.FromResult(list)
+            End Function
+
             Public Function GetArAgingCandidatesAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ArAgingRowDto)) Implements IPosCreditStore.GetArAgingCandidatesAsync
-                Dim list As IReadOnlyList(Of ArAgingRowDto) = Array.Empty(Of ArAgingRowDto)()
+                Dim nowUtc As DateTime = ManilaBusinessClock.UtcNow()
+                Dim list As IReadOnlyList(Of ArAgingRowDto) = New ArAgingRowDto() {
+                    New ArAgingRowDto() With {.CreditAccountId = 2, .CustomerName = "Maria Santos", .Phone = "09189876543", .IsBlocked = True, .CurrentBalance = 1500D, .AnchorTransactionDateUtc = nowUtc.AddDays(-35)}
+                }
                 Return Task.FromResult(list)
             End Function
         End Class

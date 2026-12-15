@@ -40,25 +40,26 @@ Public Class ProductDetailDialog
 
     Private Sub ConfigureColumns()
         dgvBatches.Columns.Clear()
-        dgvBatches.AddNotSortableColumn("colBatchId", "Batch #", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
+        dgvBatches.AddNotSortableColumn("colBatchId", "Batch #", VistaDpiHelper.ScalePx(78, Me), VistaColumnKind.CriticalData)
 
-        Dim colRec = dgvBatches.AddNotSortableColumn("colReceived", "Received", VistaDpiHelper.ScalePx(90, Me), VistaColumnKind.CriticalData)
+        Dim colRec = dgvBatches.AddNotSortableColumn("colReceived", "Received", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
         colRec.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colRec.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        Dim colRem = dgvBatches.AddNotSortableColumn("colRemaining", "Remaining", VistaDpiHelper.ScalePx(95, Me), VistaColumnKind.CriticalData)
+        Dim colRem = dgvBatches.AddNotSortableColumn("colRemaining", "Remaining", VistaDpiHelper.ScalePx(92, Me), VistaColumnKind.CriticalData)
         colRem.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colRem.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        Dim colUnitCost = dgvBatches.AddNotSortableColumn("colUnitCost", "Unit Cost", VistaDpiHelper.ScalePx(105, Me), VistaColumnKind.CriticalData)
+        Dim colUnitCost = dgvBatches.AddNotSortableColumn("colUnitCost", "Unit Cost", VistaDpiHelper.ScalePx(98, Me), VistaColumnKind.CriticalData)
         colUnitCost.ApplyCurrencyColumn()
 
-        dgvBatches.AddNotSortableColumn("colReceiptDate", "Receipt Date", VistaDpiHelper.ScalePx(120, Me), VistaColumnKind.CriticalData)
-        dgvBatches.AddNotSortableColumn("colExpiryDate", "Expiry Date", VistaDpiHelper.ScalePx(120, Me), VistaColumnKind.CriticalData)
+        dgvBatches.AddNotSortableColumn("colReceiptDate", "Receipt Date", VistaDpiHelper.ScalePx(108, Me), VistaColumnKind.CriticalData)
+        dgvBatches.AddNotSortableColumn("colExpiryDate", "Expiry Date", VistaDpiHelper.ScalePx(106, Me), VistaColumnKind.CriticalData)
+        dgvBatches.AddNotSortableColumn("colLotNumber", "Lot #", VistaDpiHelper.ScalePx(96, Me), VistaColumnKind.EllipsizableText)
 
-        Dim colSource = dgvBatches.AddNotSortableColumn("colSource", "Source", 140, VistaColumnKind.EllipsizableText)
+        Dim colSource = dgvBatches.AddNotSortableColumn("colSource", "Source / PO", 120, VistaColumnKind.EllipsizableText)
         colSource.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colSource.MinimumWidth = VistaDpiHelper.ScalePx(140, Me)
+        colSource.MinimumWidth = VistaDpiHelper.ScalePx(120, Me)
 
         dgvShrinkage.Columns.Clear()
         dgvShrinkage.AddNotSortableColumn("colDate", "Date (PHT)", VistaDpiHelper.ScalePx(115, Me), VistaColumnKind.CriticalData)
@@ -101,6 +102,8 @@ Public Class ProductDetailDialog
         dgvBatches.Rows.Clear()
         For Each b In detail.StockBatches
             Dim expText As String = If(b.ExpiryDate.HasValue, InventoryDateNormalization.ToManilaDate(b.ExpiryDate.Value).ToString("yyyy-MM-dd"), "—")
+            Dim lotText As String = If(String.IsNullOrWhiteSpace(b.SupplierLotNumber), "—", b.SupplierLotNumber.Trim())
+            Dim sourceText As String = If(b.SourcePurchaseOrderId.HasValue, $"PO #{b.SourcePurchaseOrderId.Value}", b.SourceApp)
             dgvBatches.Rows.Add(
                 $"#{b.Id}",
                 b.QuantityReceived,
@@ -108,7 +111,8 @@ Public Class ProductDetailDialog
                 b.UnitCost,
                 InventoryDateNormalization.ToManilaDate(b.ReceiptDate).ToString("yyyy-MM-dd"),
                 expText,
-                b.SourceApp)
+                lotText,
+                sourceText)
         Next
 
         dgvShrinkage.Rows.Clear()

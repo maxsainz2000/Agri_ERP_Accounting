@@ -22,6 +22,7 @@ Partial Class GeneralLedgerControl
     Friend WithEvents flpSegmented As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents flpActions As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents btnAdjustingEntry As System.Windows.Forms.Button
+    Friend WithEvents btnReverseEntry As System.Windows.Forms.Button
     Friend WithEvents btnExportTools As System.Windows.Forms.Button
     Friend WithEvents pnlFilters As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents flpFilters As System.Windows.Forms.FlowLayoutPanel
@@ -53,6 +54,7 @@ Partial Class GeneralLedgerControl
         Me.flpSegmented = New System.Windows.Forms.FlowLayoutPanel()
         Me.flpActions = New System.Windows.Forms.FlowLayoutPanel()
         Me.btnAdjustingEntry = New System.Windows.Forms.Button()
+        Me.btnReverseEntry = New System.Windows.Forms.Button()
         Me.btnExportTools = New System.Windows.Forms.Button()
         Me.pnlFilters = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.flpFilters = New System.Windows.Forms.FlowLayoutPanel()
@@ -129,12 +131,18 @@ Partial Class GeneralLedgerControl
         Me.flpActions.Name = "flpActions"
         Me.flpActions.WrapContents = False
         Me.flpActions.Controls.Add(Me.btnAdjustingEntry)
+        Me.flpActions.Controls.Add(Me.btnReverseEntry)
         Me.flpActions.Controls.Add(Me.btnExportTools)
 
         Me.btnAdjustingEntry.AutoSize = True
         Me.btnAdjustingEntry.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
         Me.btnAdjustingEntry.Name = "btnAdjustingEntry"
         Me.btnAdjustingEntry.Text = "+ Adjusting Entry..."
+
+        Me.btnReverseEntry.AutoSize = True
+        Me.btnReverseEntry.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnReverseEntry.Name = "btnReverseEntry"
+        Me.btnReverseEntry.Text = "Reverse Selected JE..."
 
         Me.btnExportTools.AutoSize = True
         Me.btnExportTools.Margin = New System.Windows.Forms.Padding(0)

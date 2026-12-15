@@ -7,6 +7,7 @@ Imports System.Globalization
 Imports System.Threading
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Domain
+Imports VISTA.PointOfSale.Exporting
 Imports VISTA.PointOfSale.Printing
 Imports VISTA.PointOfSale.Services
 Imports VISTA.Shared.Data
@@ -28,6 +29,7 @@ Public Class TransactionHistoryControl
     Private ReadOnly _paymentIntentService As PaymentIntentService
     Private ReadOnly _shiftService As CashierShiftService
     Private ReadOnly _terminalId As String
+    Private ReadOnly _vatService As VatSettingsService
 
     Private _refreshCts As CancellationTokenSource
     Private _nextCursorDateUtc As DateTime?
@@ -47,7 +49,8 @@ Public Class TransactionHistoryControl
         isReadOnly As Boolean,
         Optional paymentIntentService As PaymentIntentService = Nothing,
         Optional shiftService As CashierShiftService = Nothing,
-        Optional terminalId As String = "POS-01")
+        Optional terminalId As String = "POS-01",
+        Optional vatService As VatSettingsService = Nothing)
 
         InitializeComponent()
         _checkoutService = checkoutService
@@ -58,6 +61,10 @@ Public Class TransactionHistoryControl
         _printer = printer
         _role = role
         _isReadOnly = isReadOnly
+        _paymentIntentService = paymentIntentService
+        _shiftService = shiftService
+        _terminalId = terminalId
+        _vatService = vatService
         _paymentIntentService = paymentIntentService
         _shiftService = shiftService
         _terminalId = If(String.IsNullOrWhiteSpace(terminalId), "POS-01", terminalId.Trim())
@@ -250,7 +257,7 @@ Public Class TransactionHistoryControl
         VistaControlStyling.StyleDangerButton(btnVoid, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleDangerButton(btnOverrideCancel, UiDensityProfile.ErpOperational)
 
-        For Each b As Button In {btnLoadMore, btnPreview, btnVerifyHash, btnReturn, btnGatewayRefund, btnCashRefund}
+        For Each b As Button In {btnLoadMore, btnPreview, btnVerifyHash, btnReturn, btnPrintReturnSlip, btnGatewayRefund, btnCashRefund}
             VistaControlStyling.StyleSecondaryButton(b, UiDensityProfile.ErpOperational)
         Next
         PosShellHelper.HighlightSegmentedButtons(_segButtons, "Sales")
@@ -435,6 +442,7 @@ Public Class TransactionHistoryControl
         btnPreview.Visible = Not _showingIntents
         btnVerifyHash.Visible = Not _showingIntents
         btnReturn.Visible = (Not _showingIntents) AndAlso (Not _isReadOnly)
+        btnPrintReturnSlip.Visible = Not _showingIntents
         btnVoid.Visible = (Not _showingIntents) AndAlso (Not _isReadOnly) AndAlso (_role <> UserRole.Cashier)
 
         btnRetryIntent.Visible = _showingIntents AndAlso (Not _isReadOnly)
@@ -459,6 +467,7 @@ Public Class TransactionHistoryControl
         btnPreview.Enabled = hasSel AndAlso sel.ReceiptId > 0
         btnVerifyHash.Enabled = hasSel AndAlso sel.ReceiptId > 0
         btnReturn.Enabled = (Not _isReadOnly) AndAlso hasSel AndAlso Not sel.IsVoided
+        btnPrintReturnSlip.Enabled = hasSel AndAlso sel.HasReturns
         btnVoid.Enabled = (Not _isReadOnly) AndAlso (_role = UserRole.Manager OrElse _role = UserRole.SuperAdmin) AndAlso hasSel AndAlso Not sel.IsVoided AndAlso Not sel.HasReturns
     End Sub
 
@@ -529,12 +538,49 @@ Public Class TransactionHistoryControl
             UiPreviewContext.ShowWarning(Me, "Open a cashier shift on this terminal before processing a sales return.", "Shift Required")
             Return
         End If
-        Using dlg As New SalesReturnDialog(_checkoutService, _returnService, _authService, sel.Id, _role, shiftId)
+        Using dlg As New SalesReturnDialog(_checkoutService, _returnService, _authService, sel.Id, _role, shiftId, _vatService)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
                 Await RefreshDataAsync()
                 RaiseEvent DataMutated(Me, EventArgs.Empty)
             End If
         End Using
+    End Sub
+
+    Private Async Sub btnPrintReturnSlip_Click(sender As Object, e As EventArgs) Handles btnPrintReturnSlip.Click
+        Dim sel As TransactionSummaryRow = SelectedRow()
+        If sel Is Nothing OrElse Not sel.HasReturns OrElse _checkoutService Is Nothing Then Return
+        Try
+            Dim detail = Await _checkoutService.GetTransactionDetailAsync(sel.Id)
+            If detail.Transaction Is Nothing OrElse detail.Returns Is Nothing OrElse detail.Returns.Count = 0 Then
+                UiPreviewContext.ShowWarning(Me, "No sales return records found for this transaction.", "Print Return Slip")
+                Return
+            End If
+            Dim vatCfg As VatConfiguration = If(_vatService IsNot Nothing, Await _vatService.GetCurrentAsync(), Nothing)
+            Dim latestRet = detail.Returns.OrderByDescending(Function(r) r.Id).First()
+            Dim slip As New SalesReturnSlipDto() With {
+                .TransactionNumber = detail.Transaction.TransactionNumber,
+                .ReceiptNumber = If(detail.Receipt IsNot Nothing, detail.Receipt.ReceiptNumber, String.Empty),
+                .ReturnDate = latestRet.ReturnDate,
+                .CustomerName = detail.Transaction.CustomerName,
+                .RefundMethod = If(latestRet.RefundPaymentMethod.HasValue, latestRet.RefundPaymentMethod.Value.ToString(), detail.Transaction.PaymentMethod.ToString()),
+                .ProcessedBy = latestRet.CreatedBy,
+                .Lines = detail.Returns.Select(Function(r) New SalesReturnSlipLineDto() With {
+                    .ProductName = r.ProductName,
+                    .QuantityReturned = r.QuantityReturned,
+                    .UnitPrice = r.UnitPrice,
+                    .RefundAmount = r.RefundAmount,
+                    .IsRestocked = r.IsRestocked,
+                    .Reason = r.Reason,
+                    .AuthorizedBy = r.AuthorizedBy
+                }).ToArray()
+            }
+            Dim pdf = PosPdfReportExporter.GenerateSalesReturnSlipPdf(slip, vatCfg)
+            Using dlg As New ReportPreviewDialog(pdf)
+                dlg.ShowDialog(Me)
+            End Using
+        Catch ex As Exception
+            UiPreviewContext.ShowWarning(Me, ex.Message, "Print Return Slip")
+        End Try
     End Sub
 
     Private Async Sub btnVoid_Click(sender As Object, e As EventArgs) Handles btnVoid.Click

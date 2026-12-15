@@ -80,6 +80,7 @@ Namespace Domain
         Public Property ExpiryDate As DateTime?
         Public Property SourceApp As String = String.Empty
         Public Property SourcePurchaseOrderId As Integer?
+        Public Property SupplierLotNumber As String
         Public Property CreatedBy As String = String.Empty
         Public Property CreatedAt As DateTime
         Public Property ModifiedBy As String

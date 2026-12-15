@@ -140,6 +140,7 @@ Namespace Controls
                 New ProductEditorDialog(catSvc, Nothing, Array.Empty(Of ProductCategory)(), Nothing),
                 New CategoryEditorDialog(catSvc, UserRole.Manager),
                 New AlertConfigDialog(catSvc, cfg),
+                New AuditPriorityDialog(Array.Empty(Of AuditPriorityItemDto)()),
                 New RequestRestockDialog(restockSvc, Nothing, UserRole.InventoryClerk, False),
                 New ManagerOverrideDialog("Authorize write-off"),
                 New ConcurrencyConflictForm(),
@@ -445,6 +446,10 @@ Namespace Controls
 
             Public Function GetTotalShrinkageValueAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IInventoryAnalyticsStore.GetTotalShrinkageValueAsync
                 Return Task.FromResult(0D)
+            End Function
+
+            Public Function GetProductIdsWithShrinkageAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlySet(Of Integer)) Implements IInventoryAnalyticsStore.GetProductIdsWithShrinkageAsync
+                Return Task.FromResult(Of IReadOnlySet(Of Integer))(New HashSet(Of Integer)())
             End Function
         End Class
 

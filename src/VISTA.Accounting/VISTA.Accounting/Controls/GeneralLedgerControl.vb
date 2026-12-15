@@ -80,6 +80,7 @@ Public Class GeneralLedgerControl
         Next
 
         VistaControlStyling.StylePrimaryButton(btnAdjustingEntry, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnReverseEntry, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnExportTools, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnApplyFilter, UiDensityProfile.ErpOperational)
         dgvEntries.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
@@ -93,6 +94,19 @@ Public Class GeneralLedgerControl
     Public Sub ApplyRoleAccess() Implements IAccountingModuleControl.ApplyRoleAccess
         Dim canPost As Boolean = SessionContext.HasPermission(PermissionCodes.ACC_GL_POST) AndAlso SessionContext.CurrentRole <> UserRole.Owner
         btnAdjustingEntry.Visible = canPost
+        UpdateReverseButtonState()
+    End Sub
+
+    Private Sub UpdateReverseButtonState()
+        Dim canPost As Boolean = SessionContext.HasPermission(PermissionCodes.ACC_GL_POST) AndAlso SessionContext.CurrentRole <> UserRole.Owner
+        Dim isJournal As Boolean = String.Equals(_activeSubTab, "Journal Entries", StringComparison.Ordinal)
+        btnReverseEntry.Visible = canPost AndAlso isJournal
+        If Not btnReverseEntry.Visible OrElse dgvEntries.SelectedRows.Count = 0 Then
+            btnReverseEntry.Enabled = False
+            Return
+        End If
+        Dim je = TryCast(dgvEntries.SelectedRows(0).Tag, JournalEntry)
+        btnReverseEntry.Enabled = (je IsNot Nothing AndAlso je.EntryType = JournalEntryType.Adjusting AndAlso Not je.IsReversed AndAlso Not je.ReversedJournalEntryId.HasValue)
     End Sub
 
     Public Sub CancelPendingRefresh() Implements IAccountingModuleControl.CancelPendingRefresh
@@ -134,6 +148,7 @@ Public Class GeneralLedgerControl
 
         tlpJournalSplit.Visible = isJournal
         pnlSingleCard.Visible = Not isJournal
+        UpdateReverseButtonState()
     End Sub
 
     Public Async Function ReloadAsync(ct As CancellationToken) As Task Implements IAccountingModuleControl.ReloadAsync
@@ -274,15 +289,22 @@ Public Class GeneralLedgerControl
             Dim idx As Integer = dgvEntries.Rows.Add(je.JournalNumber, dtPht, je.EntryType.ToString(), je.SourceReference, je.Description, je.TotalDebit)
             dgvEntries.Rows(idx).Tag = je
         Next
-        lblStatusSummary.Text = $"{_currentEntries.Count} journal entry(ies) loaded."
-        lblStatusSummary.ForeColor = UiThemePalette.Primary
+        If _currentEntries.Count = 0 Then
+            lblStatusSummary.Text = $"No journal entries found for {dtpFrom.Value:yyyy-MM-dd} to {dtpTo.Value:yyyy-MM-dd}. Widen the From/To date range or select All Types and click Load."
+            lblStatusSummary.ForeColor = UiThemePalette.Muted
+        Else
+            lblStatusSummary.Text = $"{_currentEntries.Count} journal entry(ies) loaded."
+            lblStatusSummary.ForeColor = UiThemePalette.Primary
+        End If
         If dgvEntries.Rows.Count > 0 Then
             dgvEntries.Rows(0).Selected = True
             BindSelectedEntryLines()
         End If
+        UpdateReverseButtonState()
     End Sub
 
     Private Async Sub dgvEntries_SelectionChanged(sender As Object, e As EventArgs) Handles dgvEntries.SelectionChanged
+        UpdateReverseButtonState()
         If dgvEntries.SelectedRows.Count = 0 Then Return
         Dim je = TryCast(dgvEntries.SelectedRows(0).Tag, JournalEntry)
         If je Is Nothing Then Return
@@ -422,6 +444,36 @@ Public Class GeneralLedgerControl
             ("Close Fiscal Year...", canCloseYr, Sub() CloseSelectedFiscalYearAsync()),
             ("Export Current View PDF...", (_activeSubTab = "Trial Balance" AndAlso _currentTrialBalance IsNot Nothing) OrElse (_activeSubTab = "Account Ledger" AndAlso _currentLedger IsNot Nothing), Sub() ExportCurrentPdfAsync())
         })
+    End Sub
+
+    Private Async Sub btnReverseEntry_Click(sender As Object, e As EventArgs) Handles btnReverseEntry.Click
+        If _glService Is Nothing OrElse dgvEntries.SelectedRows.Count = 0 Then Return
+        Dim selected = TryCast(dgvEntries.SelectedRows(0).Tag, JournalEntry)
+        If selected Is Nothing Then Return
+
+        Dim prompt = AccountingShellHelper.PromptForText(
+            FindForm(),
+            "Reverse Adjusting Journal Entry",
+            $"Enter mandatory reversal reason for {selected.JournalNumber} (<= 300 chars):",
+            300,
+            required:=True)
+        If Not prompt.Confirmed Then Return
+
+        btnReverseEntry.Enabled = False
+        Try
+            Dim reversed = Await _glService.ReverseJournalEntryAsync(selected.Id, prompt.Value)
+            MessageBox.Show(
+                FindForm(),
+                $"Posted reversal journal entry {reversed.JournalNumber} for {selected.JournalNumber}.",
+                "Journal Entry Reversed",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information)
+            Await ReloadAsync(CancellationToken.None)
+            RaiseEvent DataMutated(Me, EventArgs.Empty)
+        Catch ex As Exception
+            UiPreviewContext.ShowWarning(FindForm(), ex.Message, "Reverse Journal Entry")
+            UpdateReverseButtonState()
+        End Try
     End Sub
 
     Private Async Sub OpenTaxRemittance()

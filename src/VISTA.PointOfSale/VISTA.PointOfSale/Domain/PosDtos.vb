@@ -36,6 +36,7 @@ Namespace Domain
     Public NotInheritable Class HeldCartSnapshot
         Public Property CartDiscountAmount As Decimal
         Public Property CartDiscountCategory As String = "Manual"
+        Public Property DiscountAuthorizedBy As String
         Public Property SelectedCustomerId As Integer?
         Public Property SelectedCustomerName As String
         Public Property Lines As IReadOnlyList(Of CartLineState) = Array.Empty(Of CartLineState)()
@@ -59,6 +60,7 @@ Namespace Domain
         Public Property Items As IReadOnlyList(Of CheckoutItemRequest) = Array.Empty(Of CheckoutItemRequest)()
         Public Property CartDiscountAmount As Decimal
         Public Property DiscountCategory As String
+        Public Property DiscountAuthorizedBy As String
         Public Property ExpectedIsVatRegistered As Boolean
         Public Property ExpectedVatAmount As Decimal
         Public Property ExpectedGrandTotal As Decimal
@@ -511,5 +513,46 @@ Namespace Domain
         Public Property UnreachablePendingCount As Integer
         Public Property StillPendingRecoveryCount As Integer
         Public Property UnreconciledIntents As IReadOnlyList(Of PaymentIntent) = Array.Empty(Of PaymentIntent)()
+    End Class
+
+    Public NotInheritable Class CreditReturnHistoryItem
+        Public Property ReturnDate As DateTime
+        Public Property TransactionNumber As String = String.Empty
+        Public Property ProductName As String = String.Empty
+        Public Property QuantityReturned As Integer
+        Public Property RefundAmount As Decimal
+        Public Property AuthorizedBy As String = String.Empty
+    End Class
+
+    Public NotInheritable Class SalesReturnSlipLineDto
+        Public Property ProductName As String = String.Empty
+        Public Property QuantityReturned As Integer
+        Public Property UnitPrice As Decimal
+        Public Property RefundAmount As Decimal
+        Public Property IsRestocked As Boolean
+        Public Property Reason As String = String.Empty
+        Public Property AuthorizedBy As String = String.Empty
+    End Class
+
+    Public NotInheritable Class SalesReturnSlipDto
+        Public Property TransactionNumber As String = String.Empty
+        Public Property ReceiptNumber As String = String.Empty
+        Public Property ReturnDate As DateTime
+        Public Property CustomerName As String = String.Empty
+        Public Property RefundMethod As String = String.Empty
+        Public Property ProcessedBy As String = String.Empty
+        Public Property Lines As IReadOnlyList(Of SalesReturnSlipLineDto) = Array.Empty(Of SalesReturnSlipLineDto)()
+    End Class
+
+    Public NotInheritable Class CreditPaymentReceiptDto
+        Public Property PaymentId As Integer
+        Public Property CustomerName As String = String.Empty
+        Public Property PaymentDate As DateTime
+        Public Property PaymentMethod As PaymentMethod
+        Public Property PaymentAmount As Decimal
+        Public Property PreviousBalance As Decimal?
+        Public Property NewBalance As Decimal
+        Public Property ReceivedBy As String = String.Empty
+        Public Property Notes As String
     End Class
 End Namespace

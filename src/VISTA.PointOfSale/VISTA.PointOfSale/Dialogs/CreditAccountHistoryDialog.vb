@@ -6,12 +6,14 @@ Imports System.Globalization
 Imports System.Threading
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Domain
+Imports VISTA.PointOfSale.Exporting
 Imports VISTA.PointOfSale.Services
 Imports VISTA.Shared.UI
 
 Public Class CreditAccountHistoryDialog
     Private ReadOnly _creditService As CreditManagementService
     Private ReadOnly _account As CreditAccount
+    Private ReadOnly _vatService As VatSettingsService
     Private _loadCts As CancellationTokenSource
     Private _initialLoadTask As Task = Task.CompletedTask
 
@@ -21,10 +23,15 @@ Public Class CreditAccountHistoryDialog
         End Get
     End Property
 
-    Public Sub New(creditService As CreditManagementService, account As CreditAccount)
+    Public Sub New(
+        creditService As CreditManagementService,
+        account As CreditAccount,
+        Optional vatService As VatSettingsService = Nothing)
+
         InitializeComponent()
         _creditService = creditService
         _account = account
+        _vatService = vatService
 
         If account IsNot Nothing Then
             lblTitle.Text = $"Credit Account History — {account.CustomerName}"
@@ -48,7 +55,15 @@ Public Class CreditAccountHistoryDialog
         dgvPayments.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         dgvTransactions.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         dgvTransactions.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        VistaControlStyling.StyleSecondaryButton(btnPrintReceipt, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnClose, UiDensityProfile.ErpOperational)
+        UpdatePrintReceiptButton()
+    End Sub
+
+    Private Sub UpdatePrintReceiptButton()
+        Dim onPaymentsTab As Boolean = (tabHistory.SelectedTab Is tabPayments)
+        btnPrintReceipt.Visible = onPaymentsTab
+        btnPrintReceipt.Enabled = onPaymentsTab AndAlso dgvPayments.SelectedRows.Count > 0 AndAlso TryCast(dgvPayments.SelectedRows(0).Tag, CreditPayment) IsNot Nothing
     End Sub
 
     Private Sub ConfigureGrids()
@@ -118,8 +133,10 @@ Public Class CreditAccountHistoryDialog
             dgvPayments.Rows.Clear()
             For Each p As CreditPayment In payments
                 Dim dtStr As String = PosDateNormalization.ToManilaDateTime(p.PaymentDate).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-                dgvPayments.Rows.Add(dtStr, p.PaymentMethod.ToString(), p.PaymentAmount, p.ReceivedBy, If(String.IsNullOrWhiteSpace(p.Notes), "-", p.Notes))
+                Dim rowIdx As Integer = dgvPayments.Rows.Add(dtStr, p.PaymentMethod.ToString(), p.PaymentAmount, p.ReceivedBy, If(String.IsNullOrWhiteSpace(p.Notes), "-", p.Notes))
+                dgvPayments.Rows(rowIdx).Tag = p
             Next
+            UpdatePrintReceiptButton()
 
             Dim txs = Await _creditService.GetCreditTransactionsAsync(_account.Id, ct)
             dgvTransactions.Rows.Clear()
@@ -135,6 +152,40 @@ Public Class CreditAccountHistoryDialog
             End If
         End Try
     End Function
+
+    Private Sub dgvPayments_SelectionChanged(sender As Object, e As EventArgs) Handles dgvPayments.SelectionChanged
+        UpdatePrintReceiptButton()
+    End Sub
+
+    Private Sub tabHistory_SelectedIndexChanged(sender As Object, e As EventArgs) Handles tabHistory.SelectedIndexChanged
+        UpdatePrintReceiptButton()
+    End Sub
+
+    Private Async Sub btnPrintReceipt_Click(sender As Object, e As EventArgs) Handles btnPrintReceipt.Click
+        If _account Is Nothing OrElse dgvPayments.SelectedRows.Count = 0 Then Return
+        Dim payment = TryCast(dgvPayments.SelectedRows(0).Tag, CreditPayment)
+        If payment Is Nothing Then Return
+        Try
+            Dim vatCfg As VatConfiguration = If(_vatService IsNot Nothing, Await _vatService.GetCurrentAsync(), Nothing)
+            Dim receiptDto As New CreditPaymentReceiptDto() With {
+                .PaymentId = payment.Id,
+                .CustomerName = _account.CustomerName,
+                .PaymentDate = payment.PaymentDate,
+                .PaymentMethod = payment.PaymentMethod,
+                .PaymentAmount = payment.PaymentAmount,
+                .PreviousBalance = Nothing,
+                .NewBalance = _account.CurrentBalance,
+                .ReceivedBy = payment.ReceivedBy,
+                .Notes = payment.Notes
+            }
+            Dim pdf = PosPdfReportExporter.GenerateCreditPaymentReceiptPdf(receiptDto, vatCfg)
+            Using dlg As New ReportPreviewDialog(pdf)
+                dlg.ShowDialog(Me)
+            End Using
+        Catch ex As Exception
+            UiPreviewContext.ShowWarning(Me, ex.Message, "Utang Payment Receipt")
+        End Try
+    End Sub
 
     Private Sub btnClose_Click(sender As Object, e As EventArgs) Handles btnClose.Click
         Close()

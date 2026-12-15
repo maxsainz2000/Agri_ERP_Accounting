@@ -47,7 +47,10 @@ Namespace Services
             Return _creditStore.GetAccountByIdAsync(id, Nothing, RowLockMode.None, ct)
         End Function
 
-        Public Function GetCreditSummaryStats(accounts As IReadOnlyList(Of CreditAccount)) As CreditAccountSummaryStats
+        Public Function GetCreditSummaryStats(
+            accounts As IReadOnlyList(Of CreditAccount),
+            Optional overdueAccountIds As IReadOnlyCollection(Of Integer) = Nothing) As CreditAccountSummaryStats
+
             If accounts Is Nothing Then Throw New ArgumentNullException(NameOf(accounts))
 
             Dim overdueCutoffUtc As DateTime = PosDateNormalization.GetManila30DaysAgoStartUtc()
@@ -59,7 +62,11 @@ Namespace Services
                 If acc.IsDeleted Then Continue For
                 totalOutstanding += acc.CurrentBalance
                 If acc.IsBlocked Then blockedCount += 1
-                If acc.CurrentBalance > 0D AndAlso (Not acc.LastTransactionDate.HasValue OrElse acc.LastTransactionDate.Value < overdueCutoffUtc) Then
+                Dim isOverdue As Boolean = If(
+                    overdueAccountIds IsNot Nothing,
+                    acc.CurrentBalance > 0D AndAlso overdueAccountIds.Contains(acc.Id),
+                    acc.CurrentBalance > 0D AndAlso (Not acc.LastTransactionDate.HasValue OrElse acc.LastTransactionDate.Value < overdueCutoffUtc))
+                If isOverdue Then
                     overdueCount += 1
                 End If
             Next
@@ -69,6 +76,14 @@ Namespace Services
                 .BlockedCount = blockedCount,
                 .OverdueCount = overdueCount
             }
+        End Function
+
+        Public Function GetCreditReturnsByAccountAsync(
+            creditAccountId As Integer,
+            Optional limit As Integer = 100,
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of CreditReturnHistoryItem))
+
+            Return _creditStore.GetCreditReturnsByAccountAsync(creditAccountId, limit, ct)
         End Function
 
         Public Function GetPaymentHistoryAsync(
@@ -249,7 +264,7 @@ Namespace Services
 
         Public Async Function RecordPaymentAsync(
             request As RecordCreditPaymentRequest,
-            Optional ct As CancellationToken = Nothing) As Task
+            Optional ct As CancellationToken = Nothing) As Task(Of Integer)
 
             SessionWriteGuard.AssertCanWriteWithPermission(
                 PermissionCodes.POS_CREDIT_MANAGE,
@@ -274,8 +289,8 @@ Namespace Services
             Dim notes As String = If(String.IsNullOrWhiteSpace(request.Notes), Nothing, request.Notes.Trim())
             Dim currentUser As String = SessionContext.CurrentUsername
 
-            Await _txRunner.RunInTransactionAsync(
-                Async Function(tx As IPosTransaction, attemptCt As CancellationToken) As Task
+            Return Await _txRunner.RunInTransactionAsync(
+                Async Function(tx As IPosTransaction, attemptCt As CancellationToken) As Task(Of Integer)
                     Dim utcNow As DateTime = PosDateNormalization.TruncateToMicroseconds(ManilaBusinessClock.UtcNow())
 
                     ' 1. Acc_FinancialPeriods (LOCK IN SHARE MODE)
@@ -355,6 +370,7 @@ Namespace Services
                             $"Utang collection from {existing.CustomerName} ({request.PaymentMethod})",
                             currentUser)
                     Await _catalogStore.InsertJournalEntryAsync(tx, glDraft, attemptCt).ConfigureAwait(False)
+                    Return paymentId
                 End Function,
                 ct).ConfigureAwait(False)
         End Function

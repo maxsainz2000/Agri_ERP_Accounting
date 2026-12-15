@@ -207,7 +207,7 @@ Friend Module InventoryShellHelper
                 If isPreview Then ctrl.LoadPreviewSampleData(role)
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Expiry Monitor"
-                Dim ctrl As New ExpiryMonitorControl(services?.Expiry, services?.Auth, role)
+                Dim ctrl As New ExpiryMonitorControl(services?.Expiry, services?.Auth, role, services?.Shrinkage)
                 If onDataMutated IsNot Nothing Then AddHandler ctrl.DataMutated, Async Sub(s, e) Await onDataMutated.Invoke()
                 If isPreview Then
                     ctrl.LoadPreviewSampleData(role)

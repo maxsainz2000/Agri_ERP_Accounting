@@ -390,7 +390,7 @@ Because SDK-style `.vbproj` files set `<RootNamespace>VISTA.<Module></RootNamesp
 
 ### Rollout, Schema Compatibility & Backup Governance
 
-*   **Standalone DDL Handshake:** Client binaries enforce read-only validation against `__SchemaMigrations` via hardcoded `AppMinRequiredScript = "07_activity_logs.sql"` (`MinRequiredMigrationCount = 7`), calling `Environment.Exit(2)` on missing tables (`1146`) or version skew before showing `LoginForm`. Out-of-band execution of [`db/01_schema.sql`](../../db/01_schema.sql)–[`db/07_activity_logs.sql`](../../db/07_activity_logs.sql) is the sole DDL mechanism.
+*   **Standalone DDL Handshake:** Client binaries enforce read-only validation against `__SchemaMigrations` via hardcoded `AppMinRequiredScript = "09_cross_module_hardening.sql"` (`MinRequiredMigrationCount = 9`), calling `Environment.Exit(2)` on missing tables (`1146`) or version skew before showing `LoginForm`. Out-of-band execution of [`db/01_schema.sql`](../../db/01_schema.sql)–[`db/09_cross_module_hardening.sql`](../../db/09_cross_module_hardening.sql) is the sole DDL mechanism.
 *   **Incremental Migrations & Backups:** Expand-and-contract DDL prevents breaking active LAN executables; `log_bin` plus scheduled off-host `mysqldump --single-transaction --triggers --routines` protect against single-server XAMPP host loss.
 
 --------------------------------------------------------------------------------
@@ -528,3 +528,12 @@ Delivered by [`db/08_procurement_closed_loop.sql`](../../db/08_procurement_close
 
 *   **Schema & Migrations:** `51` base tables (`Pur_RestockRequests`, `Pur_VendorReturns`, `Pur_VendorReturnLines`), `22` `RowVersion` tables, `45` `ON DELETE RESTRICT` FKs, `17` immutability triggers (`trg_Pur_VendorReturns_NoDelete`, `trg_Pur_VendorReturnLines_NoUpdate`, `trg_Pur_VendorReturnLines_NoDelete`), and `8` migrations registered in `__SchemaMigrations` via [`shared-primitives/Data/SchemaVersionVerifier.vb`](../../shared-primitives/Data/SchemaVersionVerifier.vb).
 *   **Shared Primitives (`35` files):** Adds `MovementType.VendorReturn` in [`shared-primitives/Enums/MovementType.vb`](../../shared-primitives/Enums/MovementType.vb), `PO_CANCELLED`, `VENDOR_RETURN_POSTED`, `RESTOCK_REQUESTED`, and `RESTOCK_REQUEST_RESOLVED` in [`shared-primitives/Security/ActivityLogWriter.vb`](../../shared-primitives/Security/ActivityLogWriter.vb), and 60-second `StartAutoRefresh`/`StopAutoRefresh` (with re-entrancy guard and `Dispose` cleanup) in [`shared-primitives/UI/NotificationBellControl.vb`](../../shared-primitives/UI/NotificationBellControl.vb), wired to `F5` and post-mutation `DataMutated` events across all four apps.
+
+---
+
+## Wave 2 Cross-Module Hardening Addendum (2026-12-15)
+
+Delivered by [`db/09_cross_module_hardening.sql`](../../db/09_cross_module_hardening.sql) and verified across all four modules (`424` unit tests + `40` CUJ tests, `175` Strict preview PNGs):
+
+*   **Schema & Migration Gate:** Adds `4` nullable columns (`Acc_VatReturns.ExternalFilingReference`, `Pur_GoodsReceiptLines.SupplierLotNumber`, `Inv_StockBatches.SupplierLotNumber`, `Acc_JournalEntries.ReversedJournalEntryId` + `IX_Acc_JournalEntries_ReversedJournalEntryId`) and bumps [`shared-primitives/Data/SchemaVersionVerifier.vb`](../../shared-primitives/Data/SchemaVersionVerifier.vb) to `AppMinRequiredScript = "09_cross_module_hardening.sql"` (`MinRequiredMigrationCount = 9`). Zero new tables, triggers, or DB grants required.
+*   **Shared Primitives (`35` files):** Adds `9` Accounting constants (`GL_ADJUSTING_POSTED`, `GL_REVERSAL_POSTED`, `GL_OPENING_POSTED`, `PERIOD_CLOSED`, `FISCAL_YEAR_CLOSED`, `VAT_RETURN_GENERATED`, `VAT_RETURN_FILED`, `VAT_RETURN_AMENDED`, `EXPENSE_RECORDED`) in [`shared-primitives/Security/ActivityLogWriter.vb`](../../shared-primitives/Security/ActivityLogWriter.vb) and `ReversedJournalEntryId As Integer?` on `JournalPostingDraft` in [`shared-primitives/Finance/JournalPostingBuilder.vb`](../../shared-primitives/Finance/JournalPostingBuilder.vb).

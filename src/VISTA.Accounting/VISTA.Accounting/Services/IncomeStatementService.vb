@@ -248,6 +248,20 @@ Namespace Services
                         currentUser)
                     Await _glStore.InsertJournalEntryAsync(tx, draft, token).ConfigureAwait(False)
 
+                    Await _glStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Accounting",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.EXPENSE_POSTED,
+                            .EntityType = "ExpenseRecord",
+                            .EntityId = expenseId.ToString(CultureInfo.InvariantCulture),
+                            .Summary = $"Posted {entity.Category} expense '{desc}' for ₱{request.Amount:N2} via {request.PaymentMethod}."
+                        },
+                        token).ConfigureAwait(False)
+
                     Return expenseId
                 End Function,
                 ct).ConfigureAwait(False)
@@ -289,6 +303,42 @@ Namespace Services
                 ct).ConfigureAwait(False)
         End Function
 
+        Public Async Function GetPeriodCloseReadinessAsync(
+            periodId As Integer,
+            Optional ct As CancellationToken = Nothing) As Task(Of PeriodCloseReadinessDto)
+
+            AccountingRoleGuard.AssertCanRead()
+            If periodId <= 0 Then Throw New ArgumentOutOfRangeException(NameOf(periodId))
+
+            Dim period As FinancialPeriod = Await _ledgerStore.GetFinancialPeriodByIdAsync(periodId, Nothing, RowLockMode.None, ct).ConfigureAwait(False)
+            If period Is Nothing Then
+                Throw New InvalidOperationException($"Financial period #{periodId} was not found.")
+            End If
+
+            Dim manilaStart As Date = AccountingDateNormalization.ToManilaDate(period.StartDate)
+            Dim periodLabel As String = $"{manilaStart:yyyy-MM} (PHT)"
+            Dim raw As PeriodCloseReadinessRawData = Await _glStore.GetPeriodCloseReadinessRawAsync(
+                period.StartDate,
+                period.EndDate,
+                Nothing,
+                ct).ConfigureAwait(False)
+            Dim recon As SubLedgerReconciliationSummary = FinancialStatementArticulationCalculator.BuildSubLedgerReconciliation(
+                periodLabel,
+                period.EndDate,
+                raw.ReconciliationRaw)
+
+            Return PeriodCloseReadinessCalculator.Evaluate(New PeriodCloseReadinessInput() With {
+                .PeriodLabel = periodLabel,
+                .AsOfUtcExclusive = period.EndDate,
+                .OpenCashierShiftCount = raw.OpenCashierShiftCount,
+                .UnresolvedPaymentIntentCount = raw.UnresolvedPaymentIntentCount,
+                .PendingPaymentIntentCount = raw.PendingPaymentIntentCount,
+                .UnverifiedReceivedPoCount = raw.UnverifiedReceivedPoCount,
+                .UncoveredBirPeriodCount = raw.UncoveredBirPeriodCount,
+                .Reconciliation = recon
+            })
+        End Function
+
         Public Async Function CloseFinancialPeriodAsync(
             request As CloseFinancialPeriodRequest,
             Optional ct As CancellationToken = Nothing) As Task(Of FinancialPeriod)
@@ -316,6 +366,31 @@ Namespace Services
                         Throw New InvalidOperationException($"Financial period #{request.PeriodId} is already closed.")
                     End If
 
+                    Dim manilaStart As Date = AccountingDateNormalization.ToManilaDate(locked.StartDate)
+                    Dim periodLabel As String = $"{manilaStart:yyyy-MM} (PHT)"
+                    Dim raw As PeriodCloseReadinessRawData = Await _glStore.GetPeriodCloseReadinessRawAsync(
+                        locked.StartDate,
+                        locked.EndDate,
+                        tx,
+                        token).ConfigureAwait(False)
+                    Dim recon As SubLedgerReconciliationSummary = FinancialStatementArticulationCalculator.BuildSubLedgerReconciliation(
+                        periodLabel,
+                        locked.EndDate,
+                        raw.ReconciliationRaw)
+                    Dim readiness As PeriodCloseReadinessDto = PeriodCloseReadinessCalculator.Evaluate(New PeriodCloseReadinessInput() With {
+                        .PeriodLabel = periodLabel,
+                        .AsOfUtcExclusive = locked.EndDate,
+                        .OpenCashierShiftCount = raw.OpenCashierShiftCount,
+                        .UnresolvedPaymentIntentCount = raw.UnresolvedPaymentIntentCount,
+                        .PendingPaymentIntentCount = raw.PendingPaymentIntentCount,
+                        .UnverifiedReceivedPoCount = raw.UnverifiedReceivedPoCount,
+                        .UncoveredBirPeriodCount = raw.UncoveredBirPeriodCount,
+                        .Reconciliation = recon
+                    })
+                    If Not readiness.CanClose Then
+                        Throw New InvalidOperationException($"Cannot close period {periodLabel}: {String.Join(" ", readiness.Blockers)}")
+                    End If
+
                     Dim affected As Integer = Await _ledgerStore.CloseFinancialPeriodAsync(
                         tx,
                         locked.Id,
@@ -326,6 +401,20 @@ Namespace Services
                     If affected <> 1 Then
                         Throw New ConcurrencyConflictException("FinancialPeriod", request.PeriodId.ToString(), $"Financial period #{request.PeriodId} was modified concurrently.")
                     End If
+
+                    Await _glStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Accounting",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.PERIOD_CLOSED,
+                            .EntityType = "FinancialPeriod",
+                            .EntityId = locked.Id.ToString(CultureInfo.InvariantCulture),
+                            .Summary = $"Closed financial period {periodLabel} (#{locked.Id})."
+                        },
+                        token).ConfigureAwait(False)
 
                     Return Await _ledgerStore.GetFinancialPeriodByIdAsync(locked.Id, tx, RowLockMode.None, token).ConfigureAwait(False)
                 End Function,

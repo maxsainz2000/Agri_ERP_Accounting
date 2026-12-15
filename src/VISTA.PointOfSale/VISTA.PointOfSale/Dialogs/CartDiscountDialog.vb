@@ -5,13 +5,18 @@ Option Compare Binary
 Imports System.Drawing
 Imports System.Globalization
 Imports System.Windows.Forms
+Imports VISTA.PointOfSale.Services
+Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class CartDiscountDialog
     Private ReadOnly _maxSubtotal As Decimal
+    Private ReadOnly _authService As AuthenticationService
     Private _isInitializing As Boolean = True
     Private _hasAcceptedDiscount As Boolean
     Private _acceptedDiscount As Decimal
+    Private _discountAuthorizedBy As String
 
     Public Shared ReadOnly Categories As String() = {
         "Manual",
@@ -37,9 +42,21 @@ Public Class CartDiscountDialog
         End Get
     End Property
 
-    Public Sub New(maxSubtotal As Decimal, currentDiscount As Decimal, Optional currentCategory As String = "Manual")
+    Public ReadOnly Property DiscountAuthorizedBy As String
+        Get
+            Return _discountAuthorizedBy
+        End Get
+    End Property
+
+    Public Sub New(
+        maxSubtotal As Decimal,
+        currentDiscount As Decimal,
+        Optional currentCategory As String = "Manual",
+        Optional authService As AuthenticationService = Nothing)
+
         InitializeComponent()
         _maxSubtotal = Math.Max(0D, maxSubtotal)
+        _authService = authService
         cboCategory.Items.AddRange(Categories)
         Dim catIdx As Integer = Array.FindIndex(Categories, Function(c) String.Equals(c, If(currentCategory, String.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
         cboCategory.SelectedIndex = If(catIdx >= 0, catIdx, 0)
@@ -170,6 +187,27 @@ Public Class CartDiscountDialog
                 Return
             End If
             _acceptedDiscount = val
+        End If
+
+        If SessionContext.IsAuthenticated AndAlso SessionContext.CurrentRole = UserRole.Cashier Then
+            Dim maxCashierDiscount As Decimal = Math.Round(_maxSubtotal * 0.20D, 2, MidpointRounding.ToEven)
+            If _acceptedDiscount > maxCashierDiscount Then
+                Using mgrDlg As New ManagerOverrideDialog(
+                    $"Authorize cashier cart discount of ₱{_acceptedDiscount:N2} (> 20% of ₱{_maxSubtotal:N2})",
+                    _authService)
+                    If mgrDlg.ShowDialog(Me) <> DialogResult.OK OrElse mgrDlg.OverrideResult Is Nothing OrElse Not mgrDlg.OverrideResult.Authorized Then
+                        _hasAcceptedDiscount = False
+                        _discountAuthorizedBy = Nothing
+                        ShowValidationError("Manager override is required for cashier discounts exceeding 20%.")
+                        Return
+                    End If
+                    _discountAuthorizedBy = mgrDlg.OverrideResult.ManagerUsername
+                End Using
+            Else
+                _discountAuthorizedBy = Nothing
+            End If
+        Else
+            _discountAuthorizedBy = Nothing
         End If
 
         _hasAcceptedDiscount = True

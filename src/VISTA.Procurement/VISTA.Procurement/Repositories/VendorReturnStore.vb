@@ -205,7 +205,7 @@ Namespace Repositories
             Using lineCmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
                 lineCmd.Transaction = mysqlTx.Transaction
                 lineCmd.CommandText =
-                    "SELECT Id, GoodsReceiptId, ProductId, ProductName, QuantityOrdered, QuantityReceived, UnitCost, ExpiryDate, " &
+                    "SELECT Id, GoodsReceiptId, ProductId, ProductName, QuantityOrdered, QuantityReceived, UnitCost, ExpiryDate, SupplierLotNumber, " &
                     "HasDiscrepancy, DiscrepancyNotes, VatClassification, VatableSales, VatAmount, CreatedBy, CreatedAt " &
                     "FROM Pur_GoodsReceiptLines WHERE GoodsReceiptId = @grId ORDER BY Id ASC LOCK IN SHARE MODE;"
                 lineCmd.Parameters.AddWithValue("@grId", gr.Id)
@@ -220,6 +220,7 @@ Namespace Repositories
                             .QuantityReceived = reader.GetInt32Safe("QuantityReceived"),
                             .UnitCost = reader.GetDecimalSafe("UnitCost"),
                             .ExpiryDate = reader.GetNullableUtcDateTime("ExpiryDate"),
+                            .SupplierLotNumber = reader.GetNullableString("SupplierLotNumber"),
                             .HasDiscrepancy = reader.GetBooleanSafe("HasDiscrepancy"),
                             .DiscrepancyNotes = reader.GetNullableString("DiscrepancyNotes"),
                             .VatClassification = CType(reader.GetInt32Safe("VatClassification"), VatTreatment),

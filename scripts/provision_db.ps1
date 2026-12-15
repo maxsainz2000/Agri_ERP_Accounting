@@ -328,6 +328,16 @@ if ($PostRestore) {
     Write-Output "Applying 08_procurement_closed_loop.sql to $Database..."
     $wave1Sql = Replace-VistaTokens -SqlText ([System.IO.File]::ReadAllText($wave1Path, $utf8NoBom))
     [void](Invoke-MariaDbSql -SqlContent $wave1Sql -TargetDatabase $Database)
+
+    # 3e. Apply 09_cross_module_hardening.sql (additive columns & index only; zero triggers/grants)
+    $wave2Path = Join-Path $dbDir '09_cross_module_hardening.sql'
+    if (-not (Test-Path $wave2Path)) {
+        Write-Error "Missing SQL script: $wave2Path"
+        exit 1
+    }
+    Write-Output "Applying 09_cross_module_hardening.sql to $Database..."
+    $wave2Sql = [System.IO.File]::ReadAllText($wave2Path, $utf8NoBom)
+    [void](Invoke-MariaDbSql -SqlContent $wave2Sql -TargetDatabase $Database)
 }
 
 # 4. Post-apply server variable verification

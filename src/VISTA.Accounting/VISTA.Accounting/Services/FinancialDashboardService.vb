@@ -193,5 +193,16 @@ Namespace Services
                 approachingApDueEndUtc,
                 periodLabel)
         End Function
+
+        Public Async Function GetTamperIncidentCountAsync(Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+            AccountingRoleGuard.AssertCanRead()
+            Return Await _ledgerStore.GetTamperIncidentCountAsync(ct).ConfigureAwait(False)
+        End Function
+
+        Public Async Function GetUnclosedPriorMonthlyPeriodCountAsync(Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+            AccountingRoleGuard.AssertCanRead()
+            Dim manilaTodayStartUtc As DateTime = ManilaBusinessClock.GetDayBoundsUtc(ManilaBusinessClock.TodayManila()).StartUtc
+            Return Await _ledgerStore.GetUnclosedPriorMonthlyPeriodCountAsync(manilaTodayStartUtc, ct).ConfigureAwait(False)
+        End Function
     End Class
 End Namespace

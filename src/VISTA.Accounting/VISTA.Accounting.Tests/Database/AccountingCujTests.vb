@@ -115,6 +115,8 @@ Namespace Database
                     "DELETE FROM Acc_VatReturns;",
                     "DELETE FROM Acc_ExpenseRecords;",
                     "DELETE FROM Acc_RevenueRecords;",
+                    "DELETE FROM Pos_PaymentIntents;",
+                    "DELETE FROM Pos_CashierShifts;",
                     "DELETE FROM Pur_RestockRequests;",
                     "DELETE FROM Pur_GoodsReceiptLines;",
                     "DELETE FROM Pur_GoodsReceipts;",
@@ -190,6 +192,32 @@ Namespace Database
                             fpCmd.CommandText = "SELECT Id FROM Acc_FinancialPeriods WHERE PeriodType = 'Monthly' AND StartDate <= @dt AND EndDate > @dt LIMIT 1;"
                             fpCmd.Parameters.Add("@dt", MySqlDbType.DateTime).Value = novUtc
                             Dim novPid As Integer = Convert.ToInt32(fpCmd.ExecuteScalar())
+
+                            Using jeOpenCmd As MySqlCommand = conn.CreateCommand()
+                                jeOpenCmd.CommandText =
+                                    "INSERT INTO Acc_JournalEntries (JournalNumber, EntryType, SourceApp, SourceReference, PeriodId, EntryDateUtc, Description, CreatedBy, CreatedAt) " &
+                                    "VALUES ('JE-ACC-2026-9000', 1, 'VISTA.Accounting', 'OPEN-CUJ1', @pid, @dt, 'CUJ1 Opening Inventory', 'accountant', @dt); SELECT LAST_INSERT_ID();"
+                                jeOpenCmd.Parameters.AddWithValue("@pid", novPid)
+                                jeOpenCmd.Parameters.Add("@dt", MySqlDbType.DateTime).Value = novUtc
+                                Dim openJeId As Integer = Convert.ToInt32(jeOpenCmd.ExecuteScalar())
+
+                                Using jlOpenCmd As MySqlCommand = conn.CreateCommand()
+                                    jlOpenCmd.CommandText =
+                                        "INSERT INTO Acc_JournalEntryLines (JournalEntryId, AccountCode, Debit, Credit, LineMemo) VALUES " &
+                                        "(@jeId, '1200', 2000.00, 0.00, 'Opening Inventory'), " &
+                                        "(@jeId, '3010', 0.00, 2000.00, 'Owner Capital');"
+                                    jlOpenCmd.Parameters.AddWithValue("@jeId", openJeId)
+                                    jlOpenCmd.ExecuteNonQuery()
+                                End Using
+                            End Using
+
+                            Using batchCmd As MySqlCommand = conn.CreateCommand()
+                                batchCmd.CommandText =
+                                    "INSERT INTO Inv_StockBatches (ProductId, QuantityReceived, QuantityRemaining, UnitCost, InitialGlCost, RemainingGlCost, ReceiptDate, SourceApp, CreatedBy, CreatedAt, RowVersion) " &
+                                    "VALUES (11, 4, 1, 900.0000, 2000.00, 900.00, @dt, 'VISTA.Procurement', 'p_clerk', @dt, 1);"
+                                batchCmd.Parameters.Add("@dt", MySqlDbType.DateTime).Value = novUtc
+                                batchCmd.ExecuteNonQuery()
+                            End Using
 
                             Using jeCmd As MySqlCommand = conn.CreateCommand()
                                 jeCmd.CommandText =

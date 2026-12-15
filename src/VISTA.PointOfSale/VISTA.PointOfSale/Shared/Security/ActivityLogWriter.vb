@@ -36,6 +36,15 @@ Namespace Global.VISTA.Shared.Security
         Public Const POS_CHECKOUT As String = "POS_CHECKOUT"
         Public Const POS_RETURN As String = "POS_RETURN"
         Public Const POS_VOID As String = "POS_VOID"
+        Public Const GL_ADJUSTING_POSTED As String = "GL_ADJUSTING_POSTED"
+        Public Const GL_REVERSAL_POSTED As String = "GL_REVERSAL_POSTED"
+        Public Const GL_OPENING_POSTED As String = "GL_OPENING_POSTED"
+        Public Const TAX_REMITTANCE_POSTED As String = "TAX_REMITTANCE_POSTED"
+        Public Const EXPENSE_POSTED As String = "EXPENSE_POSTED"
+        Public Const PERIOD_CLOSED As String = "PERIOD_CLOSED"
+        Public Const FISCAL_YEAR_CLOSED As String = "FISCAL_YEAR_CLOSED"
+        Public Const VAT_RETURN_FILED As String = "VAT_RETURN_FILED"
+        Public Const VAT_RETURN_AMENDED As String = "VAT_RETURN_AMENDED"
     End Module
 
     Public NotInheritable Class ActivityLogEntry

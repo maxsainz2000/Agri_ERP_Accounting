@@ -43,6 +43,7 @@ Public Class FinancialPeriodsDialog
         lblMonth.ForeColor = UiThemePalette.Muted
         pnlGridCard.CardPaddingLogical = 1
         VistaControlStyling.StylePrimaryButton(btnCreateMonth, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnCheckReadiness, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnCloseSelected, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnDone, UiDensityProfile.ErpOperational)
     End Sub
@@ -110,6 +111,54 @@ Public Class FinancialPeriodsDialog
         End Try
     End Sub
 
+    Private Async Sub btnCheckReadiness_Click(sender As Object, e As EventArgs) Handles btnCheckReadiness.Click
+        If _incomeService Is Nothing OrElse dgvPeriods.SelectedRows.Count = 0 Then Return
+        Dim selected As FinancialPeriod = TryCast(dgvPeriods.SelectedRows(0).Tag, FinancialPeriod)
+        If selected Is Nothing Then Return
+
+        btnCheckReadiness.Enabled = False
+        Try
+            Dim readiness As PeriodCloseReadinessDto = Await _incomeService.GetPeriodCloseReadinessAsync(selected.Id)
+            ShowReadinessSummary(readiness)
+        Catch ex As Exception
+            UiPreviewContext.ShowWarning(Me, ex.Message, "Period Close Readiness")
+        Finally
+            btnCheckReadiness.Enabled = True
+        End Try
+    End Sub
+
+    Private Sub ShowReadinessSummary(readiness As PeriodCloseReadinessDto)
+        Dim lines As New List(Of String) From {
+            $"Period: {readiness.PeriodLabel}",
+            If(readiness.CanClose, "Status: READY TO CLOSE", "Status: BLOCKED (cannot close)")
+        }
+        If readiness.Blockers.Count > 0 Then
+            lines.Add(String.Empty)
+            lines.Add("Hard Blockers:")
+            For Each b As String In readiness.Blockers
+                lines.Add($"• {b}")
+            Next
+        End If
+        If readiness.Warnings.Count > 0 Then
+            lines.Add(String.Empty)
+            lines.Add("Advisory Warnings:")
+            For Each w As String In readiness.Warnings
+                lines.Add($"• {w}")
+            Next
+        End If
+        If readiness.Blockers.Count = 0 AndAlso readiness.Warnings.Count = 0 Then
+            lines.Add(String.Empty)
+            lines.Add("All pre-close checks passed with zero blockers or warnings.")
+        End If
+
+        MessageBox.Show(
+            Me,
+            String.Join(Environment.NewLine, lines),
+            "Period Close Readiness",
+            MessageBoxButtons.OK,
+            If(readiness.CanClose, If(readiness.Warnings.Count > 0, MessageBoxIcon.Warning, MessageBoxIcon.Information), MessageBoxIcon.Error))
+    End Sub
+
     Private Async Sub btnCloseSelected_Click(sender As Object, e As EventArgs) Handles btnCloseSelected.Click
         If _incomeService Is Nothing OrElse dgvPeriods.SelectedRows.Count = 0 Then Return
         Dim selected As FinancialPeriod = TryCast(dgvPeriods.SelectedRows(0).Tag, FinancialPeriod)
@@ -120,15 +169,42 @@ Public Class FinancialPeriodsDialog
             Return
         End If
 
+        btnCloseSelected.Enabled = False
+        btnCheckReadiness.Enabled = False
+        Dim readiness As PeriodCloseReadinessDto = Nothing
+        Try
+            readiness = Await _incomeService.GetPeriodCloseReadinessAsync(selected.Id)
+        Catch ex As Exception
+            UiPreviewContext.ShowWarning(Me, ex.Message, "Close Period Readiness")
+            btnCloseSelected.Enabled = True
+            btnCheckReadiness.Enabled = True
+            Return
+        End Try
+
+        If Not readiness.CanClose Then
+            ShowReadinessSummary(readiness)
+            btnCloseSelected.Enabled = True
+            btnCheckReadiness.Enabled = True
+            Return
+        End If
+
+        Dim warningNote As String = If(
+            readiness.Warnings.Count > 0,
+            Environment.NewLine & Environment.NewLine & "Advisory Warnings:" & Environment.NewLine & String.Join(Environment.NewLine, readiness.Warnings.Select(Function(w) $"• {w}")),
+            String.Empty)
+
         Dim confirm = MessageBox.Show(
             Me,
-            $"Close financial period {AccountingDateNormalization.ToManilaDateTime(selected.StartDate):yyyy-MM}? Closed periods block all future operational postings.",
+            $"Close financial period {AccountingDateNormalization.ToManilaDateTime(selected.StartDate):yyyy-MM}? Closed periods block all future operational postings.{warningNote}",
             "Confirm Period Close",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning)
-        If confirm <> DialogResult.Yes Then Return
+        If confirm <> DialogResult.Yes Then
+            btnCloseSelected.Enabled = True
+            btnCheckReadiness.Enabled = True
+            Return
+        End If
 
-        btnCloseSelected.Enabled = False
         Dim shouldReload As Boolean = False
         Try
             Await _incomeService.CloseFinancialPeriodAsync(New CloseFinancialPeriodRequest() With {
@@ -142,6 +218,7 @@ Public Class FinancialPeriodsDialog
             UiPreviewContext.ShowWarning(Me, ex.Message, "Close Period")
         Finally
             btnCloseSelected.Enabled = True
+            btnCheckReadiness.Enabled = True
         End Try
         If shouldReload Then
             Await LoadPeriodsAsync()

@@ -5,23 +5,28 @@ Option Compare Binary
 Imports System.Drawing
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Domain
+Imports VISTA.PointOfSale.Exporting
 Imports VISTA.PointOfSale.Services
 Imports VISTA.Shared.Data
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class RecordCreditPaymentDialog
     Private ReadOnly _creditService As CreditManagementService
     Private ReadOnly _account As CreditAccount
     Private ReadOnly _currentShiftId As Integer?
+    Private ReadOnly _vatService As VatSettingsService
 
     Public Sub New(creditService As CreditManagementService,
                    account As CreditAccount,
-                   Optional currentShiftId As Integer? = Nothing)
+                   Optional currentShiftId As Integer? = Nothing,
+                   Optional vatService As VatSettingsService = Nothing)
         InitializeComponent()
         _creditService = creditService
         _account = account
         _currentShiftId = currentShiftId
+        _vatService = vatService
 
         cboMethod.Items.AddRange(New Object() {"Cash", "GCash", "Bank Transfer"})
         cboMethod.SelectedIndex = 0
@@ -77,7 +82,35 @@ Public Class RecordCreditPaymentDialog
                 .PaymentMethod = SelectedMethod(),
                 .Notes = txtNotes.Text
             }
-            Await _creditService.RecordPaymentAsync(req)
+            Dim paymentId As Integer = Await _creditService.RecordPaymentAsync(req)
+            If Not UiPreviewContext.IsPreviewMode Then
+                Dim printAns = MessageBox.Show(
+                    Me,
+                    "Payment recorded. Print Utang Payment Receipt PDF?",
+                    "Utang Payment Receipt",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question)
+                If printAns = DialogResult.Yes Then
+                    Dim vatCfg As VatConfiguration = If(_vatService IsNot Nothing, Await _vatService.GetCurrentAsync(), Nothing)
+                    Dim prevBal As Decimal = _account.CurrentBalance
+                    Dim newBal As Decimal = Math.Max(0D, Math.Round(prevBal - req.Amount, 2, MidpointRounding.ToEven))
+                    Dim receiptDto As New CreditPaymentReceiptDto() With {
+                        .PaymentId = paymentId,
+                        .CustomerName = _account.CustomerName,
+                        .PaymentDate = ManilaBusinessClock.UtcNow(),
+                        .PaymentMethod = req.PaymentMethod,
+                        .PaymentAmount = req.Amount,
+                        .PreviousBalance = prevBal,
+                        .NewBalance = newBal,
+                        .ReceivedBy = SessionContext.CurrentUsername,
+                        .Notes = req.Notes
+                    }
+                    Dim pdf = PosPdfReportExporter.GenerateCreditPaymentReceiptPdf(receiptDto, vatCfg)
+                    Using previewDlg As New ReportPreviewDialog(pdf)
+                        previewDlg.ShowDialog(Me)
+                    End Using
+                End If
+            End If
             DialogResult = DialogResult.OK
             Close()
         Catch ex As ConcurrencyConflictException

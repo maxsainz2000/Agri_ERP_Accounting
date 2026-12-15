@@ -236,6 +236,7 @@ Namespace Services
                 UserRole.Accountant, UserRole.Manager, UserRole.SuperAdmin)
 
             If request Is Nothing Then Throw New ArgumentNullException(NameOf(request))
+            Dim extRef As String = NormalizeExternalFilingReference(request.ExternalFilingReference)
 
             Dim preRead As VatReturn = Await _vatStore.GetVatReturnByIdAsync(request.VatReturnId, Nothing, RowLockMode.None, ct).ConfigureAwait(False)
             If preRead Is Nothing Then
@@ -293,6 +294,7 @@ Namespace Services
                     computed.FilingStatus = VatFilingStatus.Filed
                     computed.FiledAt = utcNow
                     computed.FiledBy = currentUser
+                    computed.ExternalFilingReference = extRef
                     computed.GeneratedAt = locked.GeneratedAt
                     computed.CreatedBy = locked.CreatedBy
                     computed.CreatedAt = locked.CreatedAt
@@ -311,6 +313,21 @@ Namespace Services
                     Dim baseRef As String = BuildTaxSourceReference(computed.FormType, computed.Year, computed.Period)
                     Await PostBirTaxClearingGlAsync(tx, computed, postingPeriod, baseRef, currentUser, token).ConfigureAwait(False)
 
+                    Dim refSuffix As String = If(String.IsNullOrWhiteSpace(extRef), String.Empty, $" (Ref: {extRef})")
+                    Await _vatStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Accounting",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.VAT_RETURN_FILED,
+                            .EntityType = "VatReturn",
+                            .EntityId = computed.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            .Summary = $"Filed {computed.FormType} for {computed.Year}-{computed.Period}{refSuffix}."
+                        },
+                        token).ConfigureAwait(False)
+
                     Return computed
                 End Function,
                 ct).ConfigureAwait(False)
@@ -325,6 +342,7 @@ Namespace Services
                 UserRole.Accountant, UserRole.Manager, UserRole.SuperAdmin)
 
             If request Is Nothing Then Throw New ArgumentNullException(NameOf(request))
+            Dim extRef As String = NormalizeExternalFilingReference(request.ExternalFilingReference)
 
             Dim preRead As VatReturn = Await _vatStore.GetVatReturnByIdAsync(request.SourceVatReturnId, Nothing, RowLockMode.None, ct).ConfigureAwait(False)
             If preRead Is Nothing Then
@@ -381,6 +399,7 @@ Namespace Services
                     computed.FilingStatus = VatFilingStatus.Amended
                     computed.FiledAt = utcNow
                     computed.FiledBy = currentUser
+                    computed.ExternalFilingReference = extRef
                     computed.GeneratedAt = utcNow
                     computed.CreatedBy = currentUser
                     computed.CreatedAt = utcNow
@@ -420,9 +439,35 @@ Namespace Services
 
                     Await PostBirTaxClearingGlAsync(tx, computed, postingPeriod, $"{baseRef}-A{nextAmend}", currentUser, token).ConfigureAwait(False)
 
+                    Dim refSuffix As String = If(String.IsNullOrWhiteSpace(extRef), String.Empty, $" (Ref: {extRef})")
+                    Await _vatStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Accounting",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.VAT_RETURN_AMENDED,
+                            .EntityType = "VatReturn",
+                            .EntityId = computed.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            .Summary = $"Filed Amendment #{nextAmend} of {computed.FormType} for {computed.Year}-{computed.Period}{refSuffix}."
+                        },
+                        token).ConfigureAwait(False)
+
                     Return computed
                 End Function,
                 ct).ConfigureAwait(False)
+        End Function
+
+        Private Shared Function NormalizeExternalFilingReference(raw As String) As String
+            If String.IsNullOrWhiteSpace(raw) Then
+                Return Nothing
+            End If
+            Dim trimmed As String = raw.Trim()
+            If trimmed.Length > 128 Then
+                Throw New ArgumentException("External filing reference cannot exceed 128 characters.", NameOf(raw))
+            End If
+            Return trimmed
         End Function
 
         Private Async Function PostBirTaxClearingGlAsync(

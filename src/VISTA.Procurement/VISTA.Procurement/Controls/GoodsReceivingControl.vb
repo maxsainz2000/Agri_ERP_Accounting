@@ -52,44 +52,50 @@ Public Class GoodsReceivingControl
 
     Private Sub ConfigureGrid()
         dgvIntake.Columns.Clear()
-        Dim colProduct = dgvIntake.AddNotSortableColumn("colProduct", "Product", 185, VistaColumnKind.EllipsizableText)
+        Dim colProduct = dgvIntake.AddNotSortableColumn("colProduct", "Product", 145, VistaColumnKind.EllipsizableText)
         colProduct.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colProduct.MinimumWidth = VistaDpiHelper.ScalePx(185, Me)
+        colProduct.FillWeight = 65.0F
+        colProduct.MinimumWidth = VistaDpiHelper.ScalePx(145, Me)
         colProduct.ReadOnly = True
 
-        Dim colOrdered = dgvIntake.AddNotSortableColumn("colOrdered", "Ordered", VistaDpiHelper.ScalePx(76, Me), VistaColumnKind.CriticalData)
+        Dim colOrdered = dgvIntake.AddNotSortableColumn("colOrdered", "Ordered", VistaDpiHelper.ScalePx(66, Me), VistaColumnKind.CriticalData)
         colOrdered.ReadOnly = True
         colOrdered.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colOrdered.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        Dim colReceived = dgvIntake.AddNotSortableColumn("colReceived", "Received", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
+        Dim colReceived = dgvIntake.AddNotSortableColumn("colReceived", "Received", VistaDpiHelper.ScalePx(72, Me), VistaColumnKind.CriticalData)
         colReceived.ReadOnly = False
         colReceived.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colReceived.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        Dim colCost = dgvIntake.AddNotSortableColumn("colCost", "Unit Cost", VistaDpiHelper.ScalePx(104, Me), VistaColumnKind.CriticalData)
+        Dim colCost = dgvIntake.AddNotSortableColumn("colCost", "Unit Cost", VistaDpiHelper.ScalePx(92, Me), VistaColumnKind.CriticalData)
         colCost.ApplyCurrencyColumn()
         colCost.ReadOnly = False
 
-        Dim colExpiry = dgvIntake.AddNotSortableColumn("colExpiry", "Expiry Date", VistaDpiHelper.ScalePx(108, Me), VistaColumnKind.CriticalData)
+        Dim colLotNumber = TryCast(dgvIntake.AddNotSortableColumn("colLotNumber", "Lot #", VistaDpiHelper.ScalePx(130, Me), VistaColumnKind.EllipsizableText), DataGridViewTextBoxColumn)
+        colLotNumber.ReadOnly = False
+        colLotNumber.MaxInputLength = 64
+
+        Dim colExpiry = dgvIntake.AddNotSortableColumn("colExpiry", "Expiry Date", VistaDpiHelper.ScalePx(96, Me), VistaColumnKind.CriticalData)
         colExpiry.ReadOnly = False
 
         Dim vatCol As New DataGridViewComboBoxColumn() With {
             .Name = "colVat",
             .HeaderText = "VAT Class",
-            .Width = VistaDpiHelper.ScalePx(110, Me),
+            .Width = VistaDpiHelper.ScalePx(96, Me),
             .ReadOnly = False
         }
         vatCol.Items.AddRange(VatTreatment.Vatable.ToString(), VatTreatment.Exempt.ToString(), VatTreatment.ZeroRated.ToString())
         dgvIntake.AddNotSortableColumn(vatCol, VistaColumnKind.CriticalData)
 
-        Dim colVatAmt = dgvIntake.AddNotSortableColumn("colVatAmt", "VAT Amt", VistaDpiHelper.ScalePx(96, Me), VistaColumnKind.CriticalData)
+        Dim colVatAmt = dgvIntake.AddNotSortableColumn("colVatAmt", "VAT Amt", VistaDpiHelper.ScalePx(83, Me), VistaColumnKind.CriticalData)
         colVatAmt.ApplyCurrencyColumn()
         colVatAmt.ReadOnly = True
 
-        Dim colDisc = dgvIntake.AddNotSortableColumn("colDiscrepancy", "Discrepancy Notes", 180, VistaColumnKind.EllipsizableText)
+        Dim colDisc = dgvIntake.AddNotSortableColumn("colDiscrepancy", "Discrepancy Notes", 115, VistaColumnKind.EllipsizableText)
         colDisc.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colDisc.MinimumWidth = VistaDpiHelper.ScalePx(180, Me)
+        colDisc.FillWeight = 35.0F
+        colDisc.MinimumWidth = VistaDpiHelper.ScalePx(115, Me)
         colDisc.ReadOnly = False
     End Sub
 
@@ -121,7 +127,9 @@ Public Class GoodsReceivingControl
         _submittedOrders = New List(Of PurchaseOrder) From {po}
         BindSubmittedSelector()
         BindOrderLines(po)
+        dgvIntake.Rows(0).Cells("colLotNumber").Value = "LOT-2026-A1"
         dgvIntake.Rows(1).Cells("colReceived").Value = "8"
+        dgvIntake.Rows(1).Cells("colLotNumber").Value = "LOT-RC222-09"
         dgvIntake.Rows(1).Cells("colExpiry").Value = "2027-06-30"
         dgvIntake.Rows(1).Cells("colDiscrepancy").Value = "2 kg torn sacks rejected"
         UpdateRowVisuals(1)
@@ -152,6 +160,7 @@ Public Class GoodsReceivingControl
                     l.QuantityOrdered,
                     l.QuantityOrdered.ToString(CultureInfo.InvariantCulture),
                     l.UnitCost.ToString("0.00", CultureInfo.InvariantCulture),
+                    String.Empty,
                     If(l.HasExpiry, ManilaBusinessClock.TodayManila().AddMonths(6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), String.Empty),
                     vatClass.ToString(),
                     "0.00",
@@ -244,6 +253,7 @@ Public Class GoodsReceivingControl
                     .QuantityReceived = qtyRec,
                     .UnitCost = cost,
                     .ExpiryDate = expiryDate,
+                    .SupplierLotNumber = Convert.ToString(row.Cells("colLotNumber").Value, CultureInfo.InvariantCulture),
                     .DiscrepancyNotes = Convert.ToString(row.Cells("colDiscrepancy").Value, CultureInfo.InvariantCulture),
                     .VatClassification = vatClass
                 })

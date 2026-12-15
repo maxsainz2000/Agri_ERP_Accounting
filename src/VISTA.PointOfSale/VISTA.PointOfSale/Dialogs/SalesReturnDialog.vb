@@ -6,6 +6,7 @@ Imports System.Drawing
 Imports System.Threading
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Domain
+Imports VISTA.PointOfSale.Exporting
 Imports VISTA.PointOfSale.Services
 Imports VISTA.Shared.Enums
 Imports VISTA.Shared.Security
@@ -18,6 +19,7 @@ Public Class SalesReturnDialog
     Private ReadOnly _transactionId As Integer
     Private ReadOnly _role As UserRole
     Private ReadOnly _currentShiftId As Integer?
+    Private ReadOnly _vatService As VatSettingsService
 
     Private _loadCts As CancellationTokenSource
     Private _lines As IReadOnlyList(Of SalesTransactionLine) = Array.Empty(Of SalesTransactionLine)()
@@ -37,7 +39,8 @@ Public Class SalesReturnDialog
         authService As AuthenticationService,
         transactionId As Integer,
         role As UserRole,
-        Optional currentShiftId As Integer? = Nothing)
+        Optional currentShiftId As Integer? = Nothing,
+        Optional vatService As VatSettingsService = Nothing)
 
         InitializeComponent()
         _checkoutService = checkoutService
@@ -46,6 +49,7 @@ Public Class SalesReturnDialog
         _transactionId = transactionId
         _role = role
         _currentShiftId = currentShiftId
+        _vatService = vatService
 
         ApplyTheme()
         ConfigureGrid()
@@ -230,7 +234,45 @@ Public Class SalesReturnDialog
                 .IsRestocked = chkRestock.Checked,
                 .AuthorizedBy = authorizedBy
             }
-            Await _returnService.ProcessReturnAsync(req)
+            Dim returnId As Integer = Await _returnService.ProcessReturnAsync(req)
+            If Not UiPreviewContext.IsPreviewMode Then
+                Dim printAns = MessageBox.Show(
+                    Me,
+                    "Sales return processed. Print Sales Return Slip / Credit Memo PDF?",
+                    "Sales Return Slip",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question)
+                If printAns = DialogResult.Yes Then
+                    Dim detail = Await _checkoutService.GetTransactionDetailAsync(_transactionId)
+                    Dim retRecord = If(detail.Returns IsNot Nothing, detail.Returns.FirstOrDefault(Function(r) r.Id = returnId), Nothing)
+                    If detail.Transaction IsNot Nothing AndAlso retRecord IsNot Nothing Then
+                        Dim vatCfg As VatConfiguration = If(_vatService IsNot Nothing, Await _vatService.GetCurrentAsync(), Nothing)
+                        Dim slip As New SalesReturnSlipDto() With {
+                            .TransactionNumber = detail.Transaction.TransactionNumber,
+                            .ReceiptNumber = If(detail.Receipt IsNot Nothing, detail.Receipt.ReceiptNumber, String.Empty),
+                            .ReturnDate = retRecord.ReturnDate,
+                            .CustomerName = detail.Transaction.CustomerName,
+                            .RefundMethod = If(retRecord.RefundPaymentMethod.HasValue, retRecord.RefundPaymentMethod.Value.ToString(), detail.Transaction.PaymentMethod.ToString()),
+                            .ProcessedBy = retRecord.CreatedBy,
+                            .Lines = New SalesReturnSlipLineDto() {
+                                New SalesReturnSlipLineDto() With {
+                                    .ProductName = retRecord.ProductName,
+                                    .QuantityReturned = retRecord.QuantityReturned,
+                                    .UnitPrice = retRecord.UnitPrice,
+                                    .RefundAmount = retRecord.RefundAmount,
+                                    .IsRestocked = retRecord.IsRestocked,
+                                    .Reason = retRecord.Reason,
+                                    .AuthorizedBy = retRecord.AuthorizedBy
+                                }
+                            }
+                        }
+                        Dim pdf = PosPdfReportExporter.GenerateSalesReturnSlipPdf(slip, vatCfg)
+                        Using previewDlg As New ReportPreviewDialog(pdf)
+                            previewDlg.ShowDialog(Me)
+                        End Using
+                    End If
+                End If
+            End If
             DialogResult = DialogResult.OK
             Close()
         Catch ex As Exception

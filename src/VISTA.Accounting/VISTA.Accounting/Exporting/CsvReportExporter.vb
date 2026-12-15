@@ -102,7 +102,7 @@ Namespace Exporting
                         $"{vatReturn.Year}-Q{vatReturn.Period}")
 
                     WriteSellerHeader(writer, $"BIR {vatReturn.FormType}", periodText, sellerConfig)
-                    WriteRow(writer, "FormType", "Year", "Period", "AmendmentNumber", "FilingStatus", "FiledAt (PHT)", "FiledBy")
+                    WriteRow(writer, "FormType", "Year", "Period", "AmendmentNumber", "FilingStatus", "FiledAt (PHT)", "FiledBy", "ExternalFilingReference")
                     WriteCells(
                         writer,
                         CsvCell.Text(vatReturn.FormType.ToString()),
@@ -111,7 +111,8 @@ Namespace Exporting
                         CsvCell.Raw(vatReturn.AmendmentNumber.ToString(CultureInfo.InvariantCulture)),
                         CsvCell.Text(vatReturn.FilingStatus.ToString()),
                         CsvCell.Raw(If(vatReturn.FiledAt.HasValue, FormatManilaTimestamp(vatReturn.FiledAt.Value), String.Empty)),
-                        CsvCell.Text(If(vatReturn.FiledBy, String.Empty)))
+                        CsvCell.Text(If(vatReturn.FiledBy, String.Empty)),
+                        CsvCell.Text(If(vatReturn.ExternalFilingReference, String.Empty)))
                     writer.WriteLine()
 
                     WriteRow(writer, "BIR TOTALS")

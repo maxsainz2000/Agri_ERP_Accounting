@@ -133,7 +133,7 @@ Namespace Repositories
                 cmd.Transaction = tx
                 cmd.CommandText =
                     "SELECT Id, ProductId, QuantityReceived, QuantityRemaining, UnitCost, InitialGlCost, RemainingGlCost, ReceiptDate, ExpiryDate, " &
-                    "SourceApp, SourcePurchaseOrderId, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
+                    "SourceApp, SourcePurchaseOrderId, SupplierLotNumber, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                     "FROM Inv_StockBatches " &
                     "WHERE ProductId = @productId" &
                     If(includeZeroRemaining, String.Empty, " AND QuantityRemaining > 0") &
@@ -182,7 +182,7 @@ Namespace Repositories
                 cmd.Transaction = tx
                 cmd.CommandText =
                     "SELECT Id, ProductId, QuantityReceived, QuantityRemaining, UnitCost, InitialGlCost, RemainingGlCost, ReceiptDate, ExpiryDate, " &
-                    "SourceApp, SourcePurchaseOrderId, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
+                    "SourceApp, SourcePurchaseOrderId, SupplierLotNumber, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                     "FROM Inv_StockBatches WHERE Id = @batchId LIMIT 1" &
                     InventoryStoreSqlHelper.LockClause(lockMode) & ";"
                 cmd.Parameters.AddWithValue("@batchId", batchId)
@@ -684,7 +684,7 @@ Namespace Repositories
                 Using cmd As MySqlCommand = conn.CreateCommand()
                     cmd.CommandText =
                         "SELECT b.Id AS BatchId, b.ProductId, p.Name AS ProductName, p.Sku, COALESCE(p.Unit, '') AS Unit, " &
-                        "b.QuantityRemaining, b.UnitCost, b.ReceiptDate, b.ExpiryDate, b.SourcePurchaseOrderId, b.RowVersion " &
+                        "b.QuantityRemaining, b.UnitCost, b.ReceiptDate, b.ExpiryDate, b.SourcePurchaseOrderId, b.SupplierLotNumber, b.RowVersion " &
                         "FROM Inv_StockBatches b " &
                         "INNER JOIN Inv_Products p ON p.Id = b.ProductId " &
                         "WHERE p.IsDeleted = 0 " &
@@ -711,6 +711,7 @@ Namespace Repositories
                                 .ReceiptDate = reader.GetUtcDateTime("ReceiptDate"),
                                 .ExpiryDate = reader.GetUtcDateTime("ExpiryDate"),
                                 .SourcePurchaseOrderId = reader.GetNullableInt32("SourcePurchaseOrderId"),
+                                .SupplierLotNumber = reader.GetNullableString("SupplierLotNumber"),
                                 .RowVersion = reader.GetUInt64Safe("RowVersion")
                             })
                         End While
@@ -734,6 +735,7 @@ Namespace Repositories
                 .ExpiryDate = reader.GetNullableUtcDateTime("ExpiryDate"),
                 .SourceApp = If(reader.GetNullableString("SourceApp"), String.Empty),
                 .SourcePurchaseOrderId = reader.GetNullableInt32("SourcePurchaseOrderId"),
+                .SupplierLotNumber = reader.GetNullableString("SupplierLotNumber"),
                 .CreatedBy = If(reader.GetNullableString("CreatedBy"), String.Empty),
                 .CreatedAt = reader.GetUtcDateTime("CreatedAt"),
                 .ModifiedBy = reader.GetNullableString("ModifiedBy"),

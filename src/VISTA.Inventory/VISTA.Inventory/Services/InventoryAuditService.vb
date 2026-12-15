@@ -3,6 +3,7 @@ Option Explicit On
 Option Compare Binary
 
 Imports System.Threading
+Imports VISTA.Inventory.Calculators
 Imports VISTA.Inventory.Domain
 Imports VISTA.Inventory.Repositories
 Imports VISTA.Shared.Data
@@ -15,11 +16,13 @@ Namespace Services
         Private ReadOnly _txRunner As IInventoryTransactionRunner
         Private ReadOnly _catalogStore As IInventoryCatalogStore
         Private ReadOnly _operationsStore As IStockOperationsStore
+        Private ReadOnly _analyticsStore As IInventoryAnalyticsStore
 
         Public Sub New(
             txRunner As IInventoryTransactionRunner,
             catalogStore As IInventoryCatalogStore,
-            operationsStore As IStockOperationsStore)
+            operationsStore As IStockOperationsStore,
+            Optional analyticsStore As IInventoryAnalyticsStore = Nothing)
 
             If txRunner Is Nothing Then Throw New ArgumentNullException(NameOf(txRunner))
             If catalogStore Is Nothing Then Throw New ArgumentNullException(NameOf(catalogStore))
@@ -27,6 +30,7 @@ Namespace Services
             _txRunner = txRunner
             _catalogStore = catalogStore
             _operationsStore = operationsStore
+            _analyticsStore = analyticsStore
         End Sub
 
         Public Async Function GetAuditPreparationAsync(
@@ -262,6 +266,71 @@ Namespace Services
 
             InventoryAccessGuard.AssertCanView()
             Return _operationsStore.GetLatestAuditPerProductAsync(ct)
+        End Function
+
+        Public Async Function GetAuditPriorityQueueAsync(
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of AuditPriorityItemDto))
+
+            InventoryAccessGuard.AssertCanView()
+            If _analyticsStore Is Nothing Then
+                Throw New InvalidOperationException("Analytics store is required to compute the smart cycle-count priority queue.")
+            End If
+
+            Dim manilaToday As Date = InventoryDateNormalization.ManilaToday()
+            Dim manilaTodayStartUtc As DateTime = InventoryDateNormalization.GetManilaTodayStartUtc()
+            Dim lookbackStartUtc As DateTime = manilaTodayStartUtc.AddDays(-30)
+            Dim lookbackEndUtc As DateTime = manilaTodayStartUtc.AddDays(1)
+
+            Dim snapshot = Await _analyticsStore.GetActiveDashboardSnapshotAsync(ct).ConfigureAwait(False)
+            Dim netSalesByProduct = Await _analyticsStore.GetNetPosSalesByProductAsync(lookbackStartUtc, lookbackEndUtc, Nothing, ct).ConfigureAwait(False)
+            Dim shrinkageProductIds = Await _analyticsStore.GetProductIdsWithShrinkageAsync(lookbackStartUtc, lookbackEndUtc, ct).ConfigureAwait(False)
+            Dim latestAudits = Await _operationsStore.GetLatestAuditPerProductAsync(ct).ConfigureAwait(False)
+
+            Dim auditByProduct As New Dictionary(Of Integer, DateTime)()
+            For Each a As StockAuditRecord In latestAudits
+                auditByProduct(a.ProductId) = a.AuditedAt
+            Next
+
+            Dim batchesByProduct As New Dictionary(Of Integer, List(Of StockBatch))()
+            For Each b As StockBatch In snapshot.NonZeroBatches
+                Dim list As List(Of StockBatch) = Nothing
+                If Not batchesByProduct.TryGetValue(b.ProductId, list) Then
+                    list = New List(Of StockBatch)()
+                    batchesByProduct(b.ProductId) = list
+                End If
+                list.Add(b)
+            Next
+
+            Dim inputs As New List(Of AuditPriorityInputItem)(snapshot.Products.Count)
+            For Each p As Product In snapshot.Products
+                Dim prodBatches As List(Of StockBatch) = Nothing
+                If Not batchesByProduct.TryGetValue(p.Id, prodBatches) Then
+                    prodBatches = New List(Of StockBatch)()
+                End If
+                Dim valuation As StockValuationResult = StockValuationCalculator.ComputeValuation(prodBatches, manilaTodayStartUtc)
+
+                Dim netUnits As Integer = 0
+                netSalesByProduct.TryGetValue(p.Id, netUnits)
+                Dim vel As VelocityClassificationResult = VelocityAndStockoutCalculator.ComputeVelocity(netUnits, 30)
+
+                Dim lastAuditUtc As DateTime? = Nothing
+                Dim dt As DateTime
+                If auditByProduct.TryGetValue(p.Id, dt) Then
+                    lastAuditUtc = dt
+                End If
+
+                inputs.Add(New AuditPriorityInputItem() With {
+                    .ProductId = p.Id,
+                    .Sku = p.Sku,
+                    .ProductName = p.Name,
+                    .LastAuditedAtUtc = lastAuditUtc,
+                    .VelocityTier = vel.Tier,
+                    .HasRecentShrinkage30d = shrinkageProductIds.Contains(p.Id),
+                    .StockValue = valuation.TotalStockValue
+                })
+            Next
+
+            Return AuditPriorityCalculator.ComputeQueue(inputs, manilaToday)
         End Function
     End Class
 End Namespace

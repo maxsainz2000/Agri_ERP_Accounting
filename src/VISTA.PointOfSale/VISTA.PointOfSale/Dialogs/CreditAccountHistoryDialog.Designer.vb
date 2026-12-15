@@ -22,6 +22,8 @@ Partial Class CreditAccountHistoryDialog
     Friend WithEvents dgvPayments As System.Windows.Forms.DataGridView
     Friend WithEvents tabSales As System.Windows.Forms.TabPage
     Friend WithEvents dgvTransactions As System.Windows.Forms.DataGridView
+    Friend WithEvents flpButtons As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents btnPrintReceipt As System.Windows.Forms.Button
     Friend WithEvents btnClose As System.Windows.Forms.Button
 
     <System.Diagnostics.DebuggerStepThrough()>
@@ -34,6 +36,8 @@ Partial Class CreditAccountHistoryDialog
         Me.dgvPayments = New System.Windows.Forms.DataGridView()
         Me.tabSales = New System.Windows.Forms.TabPage()
         Me.dgvTransactions = New System.Windows.Forms.DataGridView()
+        Me.flpButtons = New System.Windows.Forms.FlowLayoutPanel()
+        Me.btnPrintReceipt = New System.Windows.Forms.Button()
         Me.btnClose = New System.Windows.Forms.Button()
         Me.tlpRoot.SuspendLayout()
         Me.tabHistory.SuspendLayout()
@@ -41,6 +45,7 @@ Partial Class CreditAccountHistoryDialog
         CType(Me.dgvPayments, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tabSales.SuspendLayout()
         CType(Me.dgvTransactions, System.ComponentModel.ISupportInitialize).BeginInit()
+        Me.flpButtons.SuspendLayout()
         Me.SuspendLayout()
 
         Me.tlpRoot.ColumnCount = 1
@@ -55,7 +60,7 @@ Partial Class CreditAccountHistoryDialog
         Me.tlpRoot.Controls.Add(Me.lblTitle, 0, 0)
         Me.tlpRoot.Controls.Add(Me.lblSummary, 0, 1)
         Me.tlpRoot.Controls.Add(Me.tabHistory, 0, 2)
-        Me.tlpRoot.Controls.Add(Me.btnClose, 0, 3)
+        Me.tlpRoot.Controls.Add(Me.flpButtons, 0, 3)
 
         Me.lblTitle.AutoSize = True
         Me.lblTitle.Margin = New System.Windows.Forms.Padding(0, 0, 0, 4)
@@ -90,7 +95,21 @@ Partial Class CreditAccountHistoryDialog
         Me.dgvTransactions.Dock = System.Windows.Forms.DockStyle.Fill
         Me.dgvTransactions.Name = "dgvTransactions"
 
-        Me.btnClose.Anchor = System.Windows.Forms.AnchorStyles.Right
+        Me.flpButtons.AutoSize = True
+        Me.flpButtons.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.flpButtons.Dock = System.Windows.Forms.DockStyle.Right
+        Me.flpButtons.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
+        Me.flpButtons.Margin = New System.Windows.Forms.Padding(0)
+        Me.flpButtons.Name = "flpButtons"
+        Me.flpButtons.WrapContents = False
+        Me.flpButtons.Controls.Add(Me.btnPrintReceipt)
+        Me.flpButtons.Controls.Add(Me.btnClose)
+
+        Me.btnPrintReceipt.AutoSize = True
+        Me.btnPrintReceipt.Margin = New System.Windows.Forms.Padding(0, 0, 8, 0)
+        Me.btnPrintReceipt.Name = "btnPrintReceipt"
+        Me.btnPrintReceipt.Text = "Print Receipt..."
+
         Me.btnClose.Margin = New System.Windows.Forms.Padding(0)
         Me.btnClose.Name = "btnClose"
         Me.btnClose.Size = New System.Drawing.Size(96, 32)
@@ -116,6 +135,8 @@ Partial Class CreditAccountHistoryDialog
         CType(Me.dgvPayments, System.ComponentModel.ISupportInitialize).EndInit()
         Me.tabSales.ResumeLayout(False)
         CType(Me.dgvTransactions, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.flpButtons.ResumeLayout(False)
+        Me.flpButtons.PerformLayout()
         Me.ResumeLayout(False)
     End Sub
 End Class

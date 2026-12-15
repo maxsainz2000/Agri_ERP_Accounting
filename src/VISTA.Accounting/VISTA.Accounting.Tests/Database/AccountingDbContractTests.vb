@@ -21,8 +21,8 @@ Namespace Database
             Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_ACC"))
             Dim result = Await SchemaVersionVerifier.VerifyAsync(factory)
             Assert.True(result.IsValid, result.Message)
-            Assert.True(result.AppliedCount >= 8)
-            Assert.Equal("08_procurement_closed_loop.sql", result.LatestScript)
+            Assert.True(result.AppliedCount >= 9)
+            Assert.Equal("09_cross_module_hardening.sql", result.LatestScript)
         End Function
 
         <Fact>
@@ -143,7 +143,7 @@ Namespace Database
                 Assert.Equal(1L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pos_VatConfiguration WHERE Id = 1 AND IsVatRegistered = 0;"))
                 Assert.Equal(8L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pos_TransactionSequences WHERE FiscalYear IN (2026, 2027);"))
                 Assert.Equal(4L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Pur_OrderSequences;"))
-                Assert.Equal(8L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM __SchemaMigrations;"))
+                Assert.Equal(9L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM __SchemaMigrations;"))
                 Assert.Equal(25L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_ChartOfAccounts WHERE IsSystem = 1;"))
                 Assert.Equal(3L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_ChartOfAccounts WHERE AllowManualEntry = 0 AND AccountCode IN ('1120','1200','2010');"))
                 Assert.Equal(20L, Await ScalarCountAsync(conn, "SELECT COUNT(*) FROM Acc_JournalSequences WHERE FiscalYear BETWEEN 2026 AND 2030;"))
@@ -160,7 +160,7 @@ Namespace Database
 
                 Using migCmd As MySqlCommand = conn.CreateCommand()
                     migCmd.CommandText = "SELECT MAX(ScriptName) FROM __SchemaMigrations;"
-                    Assert.Equal("08_procurement_closed_loop.sql", Convert.ToString(Await migCmd.ExecuteScalarAsync()))
+                    Assert.Equal("09_cross_module_hardening.sql", Convert.ToString(Await migCmd.ExecuteScalarAsync()))
                 End Using
 
                 ' 8. 60 monthly Acc_FinancialPeriods matching ManilaBusinessClock

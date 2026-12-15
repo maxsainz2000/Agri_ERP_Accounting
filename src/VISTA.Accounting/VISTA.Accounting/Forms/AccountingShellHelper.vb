@@ -465,4 +465,104 @@ Friend Module AccountingShellHelper
         Next
         cms.Show(anchor, New Point(0, anchor.Height))
     End Sub
+
+    Public Function PromptForText(
+        owner As IWin32Window,
+        title As String,
+        promptText As String,
+        maxLength As Integer,
+        required As Boolean,
+        Optional initialValue As String = "") As (Confirmed As Boolean, Value As String)
+
+        Using dlg As New Form()
+            dlg.Text = title
+            dlg.FormBorderStyle = FormBorderStyle.FixedDialog
+            dlg.MaximizeBox = False
+            dlg.MinimizeBox = False
+            dlg.StartPosition = FormStartPosition.CenterParent
+            dlg.AutoScaleDimensions = New SizeF(96.0F, 96.0F)
+            dlg.AutoScaleMode = AutoScaleMode.Dpi
+            dlg.ClientSize = New Size(460, 175)
+            dlg.Padding = New Padding(16)
+            dlg.BackColor = UiThemePalette.Bg
+
+            Dim tlp As New TableLayoutPanel() With {
+                .Dock = DockStyle.Fill,
+                .ColumnCount = 1,
+                .RowCount = 3,
+                .Name = "tlpPromptRoot"
+            }
+            tlp.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100.0F))
+            tlp.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+            tlp.RowStyles.Add(New RowStyle(SizeType.Percent, 100.0F))
+            tlp.RowStyles.Add(New RowStyle(SizeType.AutoSize))
+
+            Dim lbl As New Label() With {
+                .Name = "lblPrompt",
+                .Text = promptText,
+                .AutoSize = True,
+                .Font = UiThemePalette.BodyFont,
+                .ForeColor = UiThemePalette.Text,
+                .Margin = New Padding(0, 0, 0, 8)
+            }
+
+            Dim txt As New TextBox() With {
+                .Name = "txtPromptInput",
+                .Dock = DockStyle.Top,
+                .MaxLength = Math.Max(1, maxLength),
+                .Text = If(initialValue, String.Empty),
+                .Font = UiThemePalette.BodyFont
+            }
+
+            Dim flpBtns As New FlowLayoutPanel() With {
+                .Name = "flpPromptButtons",
+                .Dock = DockStyle.Right,
+                .AutoSize = True,
+                .WrapContents = False,
+                .FlowDirection = FlowDirection.LeftToRight,
+                .Margin = New Padding(0, 10, 0, 0)
+            }
+
+            Dim btnCancel As New Button() With {
+                .Name = "btnPromptCancel",
+                .Text = "Cancel",
+                .AutoSize = True,
+                .DialogResult = DialogResult.Cancel,
+                .Margin = New Padding(0, 0, 8, 0)
+            }
+            Dim btnOk As New Button() With {
+                .Name = "btnPromptOk",
+                .Text = "Confirm",
+                .AutoSize = True
+            }
+            VistaControlStyling.StyleSecondaryButton(btnCancel, UiDensityProfile.ErpOperational)
+            VistaControlStyling.StylePrimaryButton(btnOk, UiDensityProfile.ErpOperational)
+
+            AddHandler btnOk.Click,
+                Sub(s, e)
+                    Dim val As String = txt.Text.Trim()
+                    If required AndAlso String.IsNullOrWhiteSpace(val) Then
+                        UiPreviewContext.ShowWarning(dlg, "A value is required to continue.", title)
+                        txt.Focus()
+                        Return
+                    End If
+                    dlg.DialogResult = DialogResult.OK
+                    dlg.Close()
+                End Sub
+
+            flpBtns.Controls.Add(btnCancel)
+            flpBtns.Controls.Add(btnOk)
+            tlp.Controls.Add(lbl, 0, 0)
+            tlp.Controls.Add(txt, 0, 1)
+            tlp.Controls.Add(flpBtns, 0, 2)
+            dlg.Controls.Add(tlp)
+            dlg.AcceptButton = btnOk
+            dlg.CancelButton = btnCancel
+
+            If dlg.ShowDialog(owner) = DialogResult.OK Then
+                Return (True, txt.Text.Trim())
+            End If
+            Return (False, String.Empty)
+        End Using
+    End Function
 End Module

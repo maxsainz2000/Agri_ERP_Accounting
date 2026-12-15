@@ -671,6 +671,30 @@ Namespace Repositories
             End Using
         End Function
 
+        Public Async Function GetTamperIncidentCountAsync(Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.GetTamperIncidentCountAsync
+            Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText = "SELECT COUNT(*) FROM Acc_TamperAuditLog;"
+                    Return Convert.ToInt32(Await cmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+                End Using
+            End Using
+        End Function
+
+        Public Async Function GetUnclosedPriorMonthlyPeriodCountAsync(
+            manilaTodayStartUtc As DateTime,
+            Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.GetUnclosedPriorMonthlyPeriodCountAsync
+
+            Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText =
+                        "SELECT COUNT(*) FROM Acc_FinancialPeriods " &
+                        "WHERE PeriodType = 'Monthly' AND IsClosed = 0 AND EndDate <= @cutoffUtc;"
+                    AddUtcDateTimeParam(cmd, "@cutoffUtc", manilaTodayStartUtc)
+                    Return Convert.ToInt32(Await cmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+                End Using
+            End Using
+        End Function
+
         Friend Shared Function MapFinancialPeriod(reader As MySqlDataReader) As FinancialPeriod
             Return New FinancialPeriod() With {
                 .Id = reader.GetInt32Safe("Id"),

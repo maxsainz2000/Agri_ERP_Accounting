@@ -6,6 +6,7 @@ Imports System.Drawing
 Imports System.Threading
 Imports System.Windows.Forms
 Imports VISTA.Inventory.Domain
+Imports VISTA.Inventory.Exporting
 Imports VISTA.Inventory.Services
 Imports VISTA.Shared.Data
 Imports VISTA.Shared.Enums
@@ -17,13 +18,20 @@ Public Class ExpiryMonitorControl
 
     Private ReadOnly _expiryService As ExpiryTrackingService
     Private ReadOnly _authService As AuthenticationService
+    Private ReadOnly _shrinkageService As ShrinkageService
     Private ReadOnly _role As UserRole
     Private _refreshCts As CancellationTokenSource
 
-    Public Sub New(expiryService As ExpiryTrackingService, authService As AuthenticationService, role As UserRole)
+    Public Sub New(
+        expiryService As ExpiryTrackingService,
+        authService As AuthenticationService,
+        role As UserRole,
+        Optional shrinkageService As ShrinkageService = Nothing)
+
         InitializeComponent()
         _expiryService = expiryService
         _authService = authService
+        _shrinkageService = shrinkageService
         _role = role
 
         ApplyTheme()
@@ -48,35 +56,38 @@ Public Class ExpiryMonitorControl
 
         VistaControlStyling.StyleDangerButton(btnWriteOff, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnExportTools, UiDensityProfile.ErpOperational)
 
         dgvExpiry.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
     End Sub
 
     Private Sub ConfigureGrid()
         dgvExpiry.Columns.Clear()
-        dgvExpiry.AddNotSortableColumn("colBatch", "Batch #", VistaDpiHelper.ScalePx(80, Me), VistaColumnKind.CriticalData)
+        dgvExpiry.AddNotSortableColumn("colBatch", "Batch #", VistaDpiHelper.ScalePx(78, Me), VistaColumnKind.CriticalData)
 
-        Dim colProduct = dgvExpiry.AddNotSortableColumn("colProduct", "Product", 200, VistaColumnKind.EllipsizableText)
+        Dim colProduct = dgvExpiry.AddNotSortableColumn("colProduct", "Product", 100, VistaColumnKind.EllipsizableText)
         colProduct.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colProduct.MinimumWidth = VistaDpiHelper.ScalePx(200, Me)
+        colProduct.MinimumWidth = VistaDpiHelper.ScalePx(100, Me)
 
-        Dim colQtyRem = dgvExpiry.AddNotSortableColumn("colQtyRem", "Qty Rem.", VistaDpiHelper.ScalePx(90, Me), VistaColumnKind.CriticalData)
+        dgvExpiry.AddNotSortableColumn("colPoLot", "PO / Lot", VistaDpiHelper.ScalePx(155, Me), VistaColumnKind.EllipsizableText)
+
+        Dim colQtyRem = dgvExpiry.AddNotSortableColumn("colQtyRem", "Qty Rem.", VistaDpiHelper.ScalePx(88, Me), VistaColumnKind.CriticalData)
         colQtyRem.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colQtyRem.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
         Dim colUnitCost = dgvExpiry.AddNotSortableColumn("colUnitCost", "Unit Cost", VistaDpiHelper.ScalePx(96, Me), VistaColumnKind.CriticalData)
         colUnitCost.ApplyCurrencyColumn()
 
-        Dim colAtRisk = dgvExpiry.AddNotSortableColumn("colAtRisk", "At-Risk", VistaDpiHelper.ScalePx(108, Me), VistaColumnKind.CriticalData)
+        Dim colAtRisk = dgvExpiry.AddNotSortableColumn("colAtRisk", "At-Risk", VistaDpiHelper.ScalePx(100, Me), VistaColumnKind.CriticalData)
         colAtRisk.ApplyCurrencyColumn()
 
-        dgvExpiry.AddNotSortableColumn("colExpiryDate", "Expiry Date", VistaDpiHelper.ScalePx(110, Me), VistaColumnKind.CriticalData)
+        dgvExpiry.AddNotSortableColumn("colExpiryDate", "Expiry Date", VistaDpiHelper.ScalePx(108, Me), VistaColumnKind.CriticalData)
 
-        Dim colDaysLeft = dgvExpiry.AddNotSortableColumn("colDaysLeft", "Days Left", VistaDpiHelper.ScalePx(88, Me), VistaColumnKind.CriticalData)
+        Dim colDaysLeft = dgvExpiry.AddNotSortableColumn("colDaysLeft", "Days Left", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
         colDaysLeft.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colDaysLeft.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        dgvExpiry.AddNotSortableColumn("colSeverity", "Severity", VistaDpiHelper.ScalePx(104, Me), VistaColumnKind.CriticalData)
+        dgvExpiry.AddNotSortableColumn("colSeverity", "Severity", VistaDpiHelper.ScalePx(92, Me), VistaColumnKind.CriticalData)
     End Sub
 
     Public Sub CancelPendingRefresh()
@@ -127,9 +138,11 @@ Public Class ExpiryMonitorControl
         For Each r In rows
             totalRisk += r.AtRiskValue
             Dim severityText As String = If(r.ExpiryBucket = ExpiryBucket.Expired, "Expired", "Near Expiry")
+            Dim poLotText As String = FormatPoLot(r.SourcePurchaseOrderId, r.SupplierLotNumber)
             Dim idx As Integer = dgvExpiry.Rows.Add(
                 $"#{r.BatchId}",
                 r.ProductName,
+                poLotText,
                 $"{r.QuantityRemaining} {r.Unit}",
                 r.UnitCost,
                 r.AtRiskValue,
@@ -162,9 +175,41 @@ Public Class ExpiryMonitorControl
     Public Sub LoadPreviewSampleData(role As UserRole)
         Dim today As DateTime = InventoryDateNormalization.GetManilaTodayStartUtc()
         BindGrid(New ExpiryMonitorBatchDto() {
-            New ExpiryMonitorBatchDto() With {.BatchId = 14, .ProductId = 6, .ProductName = "Malathion 57 EC", .Unit = "bottle", .QuantityRemaining = 4, .UnitCost = 360D, .AtRiskValue = 1440D, .ExpiryDate = today.AddDays(-3), .DaysUntilExpiry = -3, .ExpiryBucket = ExpiryBucket.Expired},
-            New ExpiryMonitorBatchDto() With {.BatchId = 21, .ProductId = 11, .ProductName = "Hybrid Rice RC222", .Unit = "kg", .QuantityRemaining = 12, .UnitCost = 1400D, .AtRiskValue = 16800D, .ExpiryDate = today.AddDays(9), .DaysUntilExpiry = 9, .ExpiryBucket = ExpiryBucket.NearExpiry}
+            New ExpiryMonitorBatchDto() With {.BatchId = 14, .ProductId = 6, .ProductName = "Malathion 57 EC", .Unit = "bottle", .QuantityRemaining = 4, .UnitCost = 360D, .AtRiskValue = 1440D, .ExpiryDate = today.AddDays(-3), .DaysUntilExpiry = -3, .ExpiryBucket = ExpiryBucket.Expired, .SourcePurchaseOrderId = 2, .SupplierLotNumber = "LOT-M57-01"},
+            New ExpiryMonitorBatchDto() With {.BatchId = 21, .ProductId = 11, .ProductName = "Hybrid Rice RC222", .Unit = "kg", .QuantityRemaining = 12, .UnitCost = 1400D, .AtRiskValue = 16800D, .ExpiryDate = today.AddDays(9), .DaysUntilExpiry = 9, .ExpiryBucket = ExpiryBucket.NearExpiry, .SourcePurchaseOrderId = 5, .SupplierLotNumber = "LOT-RC222-09"}
         })
+    End Sub
+
+    Private Shared Function FormatPoLot(poId As Integer?, lotNo As String) As String
+        Dim hasPo As Boolean = poId.HasValue
+        Dim hasLot As Boolean = Not String.IsNullOrWhiteSpace(lotNo)
+        If hasPo AndAlso hasLot Then Return $"PO #{poId.Value} / {lotNo.Trim()}"
+        If hasPo Then Return $"PO #{poId.Value}"
+        If hasLot Then Return lotNo.Trim()
+        Return "—"
+    End Function
+
+    Private Sub btnExportTools_Click(sender As Object, e As EventArgs) Handles btnExportTools.Click
+        InventoryShellHelper.ShowToolsMenu(
+            btnExportTools,
+            {("Shrinkage / Disposal PDF...", _shrinkageService IsNot Nothing, AddressOf ExportDisposalCertificatePdfAsync)})
+    End Sub
+
+    Private Async Sub ExportDisposalCertificatePdfAsync()
+        If _shrinkageService Is Nothing Then Return
+        Try
+            Dim records = Await _shrinkageService.GetShrinkageHistoryAsync(Nothing, 200)
+            If records Is Nothing OrElse records.Count = 0 Then
+                UiPreviewContext.ShowWarning(FindForm(), "No shrinkage or disposal records found to export.", "Disposal Certificate PDF")
+                Return
+            End If
+            Dim pdf = InventoryPdfReportExporter.GenerateShrinkageDisposalPdf(records, "Shrinkage & Expiry Disposal Log")
+            Using dlg As New ReportPreviewDialog(pdf)
+                dlg.ShowDialog(FindForm())
+            End Using
+        Catch ex As Exception
+            UiPreviewContext.ShowWarning(FindForm(), ex.Message, "Disposal Certificate PDF")
+        End Try
     End Sub
 
 #If DEBUG Then

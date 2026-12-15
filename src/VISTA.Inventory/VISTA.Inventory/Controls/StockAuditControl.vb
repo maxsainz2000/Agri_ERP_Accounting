@@ -34,6 +34,7 @@ Public Class StockAuditControl
 
         If role = UserRole.Owner Then
             pnlEntryCard.Visible = False
+            btnSuggestedAudits.Visible = False
         End If
     End Sub
 
@@ -55,6 +56,7 @@ Public Class StockAuditControl
         lblBatchHistoryStatus.ForeColor = UiThemePalette.Muted
 
         VistaControlStyling.StylePrimaryButton(btnPostCount, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnSuggestedAudits, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnExportTools, UiDensityProfile.ErpOperational)
 
@@ -292,5 +294,16 @@ Public Class StockAuditControl
         Catch ex As Exception
             InventoryShellHelper.ShowWarning(FindForm(), ex.Message)
         End Try
+    End Sub
+
+    Private Sub btnSuggestedAudits_Click(sender As Object, e As EventArgs) Handles btnSuggestedAudits.Click
+        If _auditService Is Nothing Then Return
+        Using dlg As New AuditPriorityDialog(_auditService)
+            If dlg.ShowDialog(FindForm()) = DialogResult.OK AndAlso dlg.SelectedProductId.HasValue Then
+                If _activeProducts.Any(Function(p) p.Id = dlg.SelectedProductId.Value) Then
+                    cboProduct.SelectedValue = dlg.SelectedProductId.Value
+                End If
+            End If
+        End Using
     End Sub
 End Class

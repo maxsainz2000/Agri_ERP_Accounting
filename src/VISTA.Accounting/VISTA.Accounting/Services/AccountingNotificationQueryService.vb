@@ -58,6 +58,28 @@ Namespace Services
                 })
             End If
 
+            Dim tamperCount As Integer = Await _dashboardService.GetTamperIncidentCountAsync(ct).ConfigureAwait(False)
+            If tamperCount > 0 Then
+                items.Add(New NotificationItemDto() With {
+                    .Severity = NotificationSeverity.Critical,
+                    .Title = "Receipt Tamper Incident(s) Logged",
+                    .Detail = $"{tamperCount} receipt integrity tamper event(s) recorded in audit log.",
+                    .TargetTabKey = "Audit & Admin",
+                    .TargetSubTabKey = "Tamper Audit"
+                })
+            End If
+
+            Dim unclosedPriorCount As Integer = Await _dashboardService.GetUnclosedPriorMonthlyPeriodCountAsync(ct).ConfigureAwait(False)
+            If unclosedPriorCount > 0 Then
+                items.Add(New NotificationItemDto() With {
+                    .Severity = NotificationSeverity.Warning,
+                    .Title = "Unclosed Prior Financial Month(s)",
+                    .Detail = $"{unclosedPriorCount} prior monthly period(s) remain open and should be reviewed for closing.",
+                    .TargetTabKey = "Financial Statements",
+                    .TargetSubTabKey = "Income Statement"
+                })
+            End If
+
             Return items.OrderByDescending(Function(i) CInt(i.Severity)).ToArray()
         End Function
 

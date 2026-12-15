@@ -27,8 +27,8 @@ Namespace Database
             Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_POS"))
             Dim result = Await SchemaVersionVerifier.VerifyAsync(factory)
             Assert.True(result.IsValid, result.Message)
-            Assert.True(result.AppliedCount >= 8)
-            Assert.Equal("08_procurement_closed_loop.sql", result.LatestScript)
+            Assert.True(result.AppliedCount >= 9)
+            Assert.Equal("09_cross_module_hardening.sql", result.LatestScript)
         End Function
 
         <Fact>

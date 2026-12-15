@@ -79,6 +79,7 @@ $targets = @(
             @{ Key = 'ProductEditorDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Create or edit SKU profile, threshold, and ex-VAT margin' },
             @{ Key = 'CategoryEditorDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Create, edit, archive, or restore product categories' },
             @{ Key = 'AlertConfigDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Configure expiry lead days and low-stock alert suppression' },
+            @{ Key = 'AuditPriorityDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Review smart cycle-count priority queue and pick a SKU to audit' },
             @{ Key = 'RequestRestockDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Submit or review closed-loop restock requests from Inventory' },
             @{ Key = 'ManagerOverrideDialog'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Elevate clerk write-off or price change with Manager credentials' },
             @{ Key = 'ConcurrencyConflictForm'; States = @('default'); DensityProfile = 'ErpOperational'; UserJob = 'Resolve concurrent edit conflict by refreshing record' },

@@ -29,6 +29,8 @@ Partial Class FinancialPeriodsDialog
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents dgvPeriods As System.Windows.Forms.DataGridView
     Friend WithEvents tlpFooter As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents flpFooterLeft As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents btnCheckReadiness As System.Windows.Forms.Button
     Friend WithEvents btnCloseSelected As System.Windows.Forms.Button
     Friend WithEvents btnDone As System.Windows.Forms.Button
 
@@ -45,6 +47,8 @@ Partial Class FinancialPeriodsDialog
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.dgvPeriods = New System.Windows.Forms.DataGridView()
         Me.tlpFooter = New System.Windows.Forms.TableLayoutPanel()
+        Me.flpFooterLeft = New System.Windows.Forms.FlowLayoutPanel()
+        Me.btnCheckReadiness = New System.Windows.Forms.Button()
         Me.btnCloseSelected = New System.Windows.Forms.Button()
         Me.btnDone = New System.Windows.Forms.Button()
         Me.tlpRoot.SuspendLayout()
@@ -54,6 +58,7 @@ Partial Class FinancialPeriodsDialog
         Me.pnlGridCard.SuspendLayout()
         CType(Me.dgvPeriods, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tlpFooter.SuspendLayout()
+        Me.flpFooterLeft.SuspendLayout()
         Me.SuspendLayout()
 
         Me.tlpRoot.ColumnCount = 1
@@ -140,11 +145,26 @@ Partial Class FinancialPeriodsDialog
         Me.tlpFooter.Name = "tlpFooter"
         Me.tlpFooter.RowCount = 1
         Me.tlpFooter.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
-        Me.tlpFooter.Controls.Add(Me.btnCloseSelected, 0, 0)
+        Me.tlpFooter.Controls.Add(Me.flpFooterLeft, 0, 0)
         Me.tlpFooter.Controls.Add(Me.btnDone, 1, 0)
 
-        Me.btnCloseSelected.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.flpFooterLeft.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.flpFooterLeft.AutoSize = True
+        Me.flpFooterLeft.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.flpFooterLeft.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
+        Me.flpFooterLeft.Margin = New System.Windows.Forms.Padding(0)
+        Me.flpFooterLeft.Name = "flpFooterLeft"
+        Me.flpFooterLeft.WrapContents = False
+        Me.flpFooterLeft.Controls.Add(Me.btnCheckReadiness)
+        Me.flpFooterLeft.Controls.Add(Me.btnCloseSelected)
+
+        Me.btnCheckReadiness.AutoSize = True
+        Me.btnCheckReadiness.Margin = New System.Windows.Forms.Padding(0, 0, 8, 0)
+        Me.btnCheckReadiness.Name = "btnCheckReadiness"
+        Me.btnCheckReadiness.Text = "Check Readiness"
+
         Me.btnCloseSelected.AutoSize = True
+        Me.btnCloseSelected.Margin = New System.Windows.Forms.Padding(0)
         Me.btnCloseSelected.Name = "btnCloseSelected"
         Me.btnCloseSelected.Text = "Close Selected Period"
 
@@ -174,6 +194,8 @@ Partial Class FinancialPeriodsDialog
         CType(Me.numMonth, System.ComponentModel.ISupportInitialize).EndInit()
         Me.pnlGridCard.ResumeLayout(False)
         CType(Me.dgvPeriods, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.flpFooterLeft.ResumeLayout(False)
+        Me.flpFooterLeft.PerformLayout()
         Me.tlpFooter.ResumeLayout(False)
         Me.tlpFooter.PerformLayout()
         Me.ResumeLayout(False)

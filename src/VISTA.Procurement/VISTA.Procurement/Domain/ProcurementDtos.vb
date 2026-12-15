@@ -38,6 +38,7 @@ Namespace Domain
         Public Property QuantityReceived As Integer
         Public Property UnitCost As Decimal
         Public Property ExpiryDate As DateTime?
+        Public Property SupplierLotNumber As String
         Public Property DiscrepancyNotes As String
         Public Property VatClassification As VatTreatment
     End Class
@@ -57,6 +58,7 @@ Namespace Domain
         Public Property RemainingGlCost As Decimal
         Public Property ReceiptDate As DateTime
         Public Property ExpiryDate As DateTime?
+        Public Property SupplierLotNumber As String
         Public Property SourcePurchaseOrderId As Integer?
         Public Property SourceApp As String = "VISTA.Procurement"
         Public Property CreatedBy As String = String.Empty

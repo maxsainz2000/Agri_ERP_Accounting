@@ -48,6 +48,7 @@ Namespace Domain
         Public Property FilingStatus As VatFilingStatus
         Public Property FiledAt As DateTime?
         Public Property FiledBy As String
+        Public Property ExternalFilingReference As String
         Public Property GeneratedAt As DateTime
         Public Property IsVatRegisteredSnapshot As Boolean
         Public Property CreatedBy As String = String.Empty
@@ -159,6 +160,8 @@ Namespace Domain
         Public Property CreatedAt As DateTime
         Public Property TotalDebit As Decimal
         Public Property TotalCredit As Decimal
+        Public Property ReversedJournalEntryId As Integer?
+        Public Property IsReversed As Boolean
         Public Property Lines As IReadOnlyList(Of JournalEntryLine) = Array.Empty(Of JournalEntryLine)()
     End Class
 

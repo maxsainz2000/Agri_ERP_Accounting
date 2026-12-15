@@ -268,6 +268,20 @@ Namespace Services
                         batchesByProduct(item.ProductId) = batches
                     Next
 
+                    If SessionContext.IsAuthenticated AndAlso SessionContext.CurrentRole = UserRole.Cashier Then
+                        Dim cashierMaxDiscount As Decimal = Math.Round(liveSubtotal * 0.20D, 2, MidpointRounding.ToEven)
+                        If request.CartDiscountAmount > cashierMaxDiscount Then
+                            Dim authBy As String = If(request.DiscountAuthorizedBy, String.Empty).Trim()
+                            If String.IsNullOrWhiteSpace(authBy) Then
+                                Throw New InvalidOperationException("Cashier cart discounts exceeding 20% require Manager override authorization.")
+                            End If
+                            Dim isAuth As Boolean = Await _catalogStore.IsActiveAuthorizerAsync(tx, authBy, attemptCt).ConfigureAwait(False)
+                            If Not isAuth Then
+                                Throw New InvalidOperationException($"Discount authorizer '{authBy}' is not an active Manager or SuperAdmin.")
+                            End If
+                        End If
+                    End If
+
                     ' 6. Compute VAT & verify quote parity before any writes
                     Dim calcResult As CheckoutCalculationResult = PosVatAndDiscountCalculator.ComputeCheckoutLines(calcInputs, request.CartDiscountAmount, vatConfig)
                     If vatConfig.IsVatRegistered <> request.ExpectedIsVatRegistered OrElse
@@ -552,7 +566,8 @@ Namespace Services
                     Dim discountSuffix As String = String.Empty
                     If request.CartDiscountAmount > 0D Then
                         Dim discCat As String = If(String.IsNullOrWhiteSpace(request.DiscountCategory), "Manual", request.DiscountCategory.Trim())
-                        discountSuffix = $", Discount: ₱{request.CartDiscountAmount:N2} ({discCat})"
+                        Dim authNote As String = If(String.IsNullOrWhiteSpace(request.DiscountAuthorizedBy), String.Empty, $", Auth: {request.DiscountAuthorizedBy.Trim()}")
+                        discountSuffix = $", Discount: ₱{request.CartDiscountAmount:N2} ({discCat}{authNote})"
                     End If
                     Await _catalogStore.InsertActivityLogAsync(
                         tx,

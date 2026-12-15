@@ -70,7 +70,7 @@ Module Program
             New ProductCatalogService(txRunner, catalogStore, operationsStore),
             expirySvc,
             New ShrinkageService(txRunner, catalogStore, operationsStore),
-            New InventoryAuditService(txRunner, catalogStore, operationsStore),
+            New InventoryAuditService(txRunner, catalogStore, operationsStore, analyticsStore),
             dashSvc,
             authService,
             New InventoryNotificationQueryService(dashSvc, expirySvc),

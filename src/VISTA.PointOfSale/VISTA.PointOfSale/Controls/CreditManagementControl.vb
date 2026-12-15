@@ -71,7 +71,7 @@ Public Class CreditManagementControl
         cardBlocked.CardPaddingLogical = 12
         _lblKpiBlockedVal = TryCast(cardBlocked.Controls.Find("kpiBlockedValue", True).FirstOrDefault(), Label)
 
-        Dim cardOverdue = VistaControlStyling.CreateMetricCard("kpiOverdue", "Overdue (>= 30 Manila Days)", "0", "Inactive 30+ days with balance", UiThemePalette.Danger)
+        Dim cardOverdue = VistaControlStyling.CreateMetricCard("kpiOverdue", "Overdue (>= 30 Manila Days)", "0", "Unpaid charge 30+ days old", UiThemePalette.Danger)
         cardOverdue.Margin = New Padding(6, 0, 0, 0)
         cardOverdue.CardPaddingLogical = 12
         _lblKpiOverdueVal = TryCast(cardOverdue.Controls.Find("kpiOverdueValue", True).FirstOrDefault(), Label)
@@ -105,14 +105,23 @@ Public Class CreditManagementControl
             dgvAccounts.Visible = True
             stateOverlay.HideOverlay()
             _accounts = Await _creditService.GetAccountsAsync(txtSearch.Text, False, ct)
-            BindKpisAndGrid()
+            Dim overdueIds As New HashSet(Of Integer)()
             Try
                 Dim aging As ArAgingSummaryDto = Await _creditService.GetArAgingSummaryAsync(Nothing, ct)
                 If aging IsNot Nothing Then
+                    If aging.Rows IsNot Nothing Then
+                        For Each row As ArAgingRowDto In aging.Rows
+                            If row.AgeDays >= 30 AndAlso row.CurrentBalance > 0D Then
+                                overdueIds.Add(row.CreditAccountId)
+                            End If
+                        Next
+                    End If
                     lblAgingSummary.Text = $"AR Aging (PHT): 0-30d: ₱{aging.Bucket0To30:N2}  |  31-60d: ₱{aging.Bucket31To60:N2}  |  61-90d: ₱{aging.Bucket61To90:N2}  |  90+d: ₱{aging.Bucket90Plus:N2}"
                 End If
             Catch
             End Try
+            _overdueAccountIds = overdueIds
+            BindKpisAndGrid()
         Catch ex As OperationCanceledException
         Catch ex As Exception
             dgvAccounts.Visible = False
@@ -132,6 +141,7 @@ Public Class CreditManagementControl
             New CreditAccount() With {.Id = 1, .CustomerName = "Juan Dela Cruz", .Phone = "09171234567", .CurrentBalance = 0D, .TotalCreditExtended = 2500D, .TotalPaymentsReceived = 2500D, .IsBlocked = False, .LastTransactionDate = nowUtc.AddDays(-5)},
             New CreditAccount() With {.Id = 2, .CustomerName = "Maria Santos", .Phone = "09189876543", .CurrentBalance = 1500D, .TotalCreditExtended = 1500D, .TotalPaymentsReceived = 0D, .IsBlocked = True, .LastTransactionDate = nowUtc.AddDays(-35)}
         }
+        _overdueAccountIds = New HashSet(Of Integer) From {2}
         BindKpisAndGrid()
         lblAgingSummary.Text = "AR Aging (PHT): 0-30d: ₱0.00  |  31-60d: ₱1,500.00  |  61-90d: ₱0.00  |  90+d: ₱0.00"
     End Sub
@@ -172,8 +182,26 @@ Public Class CreditManagementControl
         Dim t = RefreshDataAsync()
     End Sub
 
+    Private _overdueAccountIds As New HashSet(Of Integer)()
+
+    Public Sub ApplyFilterPreset(presetKey As String)
+        Dim key As String = If(presetKey, String.Empty).Trim().ToLowerInvariant()
+        Select Case key
+            Case "overdue", "aging"
+                cboFilter.SelectedIndex = 3
+            Case "blocked"
+                cboFilter.SelectedIndex = 1
+            Case "with balance", "open"
+                cboFilter.SelectedIndex = 2
+            Case "cleared"
+                cboFilter.SelectedIndex = 4
+            Case Else
+                cboFilter.SelectedIndex = 0
+        End Select
+    End Sub
+
     Private Sub BindKpisAndGrid()
-        Dim stats As CreditAccountSummaryStats = If(_creditService IsNot Nothing, _creditService.GetCreditSummaryStats(_accounts), ComputeFallbackStats(_accounts))
+        Dim stats As CreditAccountSummaryStats = If(_creditService IsNot Nothing, _creditService.GetCreditSummaryStats(_accounts, _overdueAccountIds), ComputeFallbackStats(_accounts))
         If _lblKpiOutstandingVal IsNot Nothing Then _lblKpiOutstandingVal.Text = $"₱{stats.TotalOutstanding:N2}"
         If _lblKpiBlockedVal IsNot Nothing Then _lblKpiBlockedVal.Text = stats.BlockedCount.ToString(CultureInfo.InvariantCulture)
         If _lblKpiOverdueVal IsNot Nothing Then _lblKpiOverdueVal.Text = stats.OverdueCount.ToString(CultureInfo.InvariantCulture)
@@ -182,7 +210,10 @@ Public Class CreditManagementControl
         dgvAccounts.Rows.Clear()
         For Each acc As CreditAccount In _accounts
             If acc.IsDeleted Then Continue For
-            Dim isOverdue As Boolean = acc.CurrentBalance > 0D AndAlso (Not acc.LastTransactionDate.HasValue OrElse acc.LastTransactionDate.Value < cutoff)
+            Dim isOverdue As Boolean = If(
+                _overdueAccountIds IsNot Nothing,
+                acc.CurrentBalance > 0D AndAlso _overdueAccountIds.Contains(acc.Id),
+                acc.CurrentBalance > 0D AndAlso (Not acc.LastTransactionDate.HasValue OrElse acc.LastTransactionDate.Value < cutoff))
             Select Case cboFilter.SelectedIndex
                 Case 1
                     If Not acc.IsBlocked Then Continue For
@@ -359,7 +390,7 @@ Public Class CreditManagementControl
                 Return
             End If
         End If
-        Using dlg As New RecordCreditPaymentDialog(_creditService, sel, shiftId)
+        Using dlg As New RecordCreditPaymentDialog(_creditService, sel, shiftId, _vatService)
             Dim dr As DialogResult = dlg.ShowDialog(Me)
             If dr = DialogResult.OK OrElse dr = DialogResult.Retry Then
                 Await RefreshDataAsync()
@@ -383,11 +414,12 @@ Public Class CreditManagementControl
         Try
             Dim txList = Await _creditService.GetCreditTransactionsAsync(sel.Id)
             Dim payList = Await _creditService.GetPaymentHistoryAsync(sel.Id)
+            Dim retList = Await _creditService.GetCreditReturnsByAccountAsync(sel.Id)
             Dim vatCfg As VatConfiguration = Nothing
             If _vatService IsNot Nothing Then
                 vatCfg = Await _vatService.GetCurrentAsync()
             End If
-            Dim pdf As ReportPdfResult = PosPdfReportExporter.GenerateCustomerSoaPdf(sel, txList, payList, vatCfg)
+            Dim pdf As ReportPdfResult = PosPdfReportExporter.GenerateCustomerSoaPdf(sel, txList, payList, vatCfg, retList)
             Using dlg As New ReportPreviewDialog(pdf)
                 dlg.ShowDialog(Me)
             End Using
@@ -399,7 +431,7 @@ Public Class CreditManagementControl
     Private Sub btnHistory_Click(sender As Object, e As EventArgs) Handles btnHistory.Click
         Dim sel As CreditAccount = SelectedAccount()
         If sel Is Nothing OrElse _creditService Is Nothing Then Return
-        Using dlg As New CreditAccountHistoryDialog(_creditService, sel)
+        Using dlg As New CreditAccountHistoryDialog(_creditService, sel, _vatService)
             dlg.ShowDialog(Me)
         End Using
     End Sub

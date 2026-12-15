@@ -354,7 +354,7 @@ Namespace Repositories
             Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
             Dim sql As String =
                 "SELECT Id, Year, Period, PeriodType, FormType, AmendmentNumber, TotalVatableSales, TotalVatExemptSales, TotalZeroRatedSales, " &
-                "TotalOutputVat, TotalVatablePurchases, TotalInputVat, VatPayable, FilingStatus, FiledAt, FiledBy, GeneratedAt, " &
+                "TotalOutputVat, TotalVatablePurchases, TotalInputVat, VatPayable, FilingStatus, FiledAt, FiledBy, ExternalFilingReference, GeneratedAt, " &
                 "IsVatRegisteredSnapshot, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                 "FROM Acc_VatReturns " &
                 "WHERE Year = @yr AND Period = @pd AND PeriodType = @pt AND FormType = @ft " &
@@ -403,7 +403,7 @@ Namespace Repositories
             Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
             Dim sql As String =
                 "SELECT Id, Year, Period, PeriodType, FormType, AmendmentNumber, TotalVatableSales, TotalVatExemptSales, TotalZeroRatedSales, " &
-                "TotalOutputVat, TotalVatablePurchases, TotalInputVat, VatPayable, FilingStatus, FiledAt, FiledBy, GeneratedAt, " &
+                "TotalOutputVat, TotalVatablePurchases, TotalInputVat, VatPayable, FilingStatus, FiledAt, FiledBy, ExternalFilingReference, GeneratedAt, " &
                 "IsVatRegisteredSnapshot, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                 $"FROM Acc_VatReturns WHERE Id = @id{LockClause(lockMode)};"
 
@@ -658,7 +658,7 @@ Namespace Repositories
                     "UPDATE Acc_VatReturns SET " &
                     "TotalVatableSales = @vs, TotalVatExemptSales = @es, TotalZeroRatedSales = @zs, " &
                     "TotalOutputVat = @ov, TotalVatablePurchases = @vp, TotalInputVat = @iv, VatPayable = @pay, " &
-                    "FilingStatus = @status, FiledAt = @filedAt, FiledBy = @filedBy, GeneratedAt = @genAt, " &
+                    "FilingStatus = @status, FiledAt = @filedAt, FiledBy = @filedBy, ExternalFilingReference = @extRef, GeneratedAt = @genAt, " &
                     "IsVatRegisteredSnapshot = @isVat, ModifiedBy = @modBy, ModifiedAt = @modAt, RowVersion = RowVersion + 1 " &
                     "WHERE Id = @id AND RowVersion = @rv;"
                 cmd.Parameters.AddWithValue("@vs", record.TotalVatableSales)
@@ -671,6 +671,7 @@ Namespace Repositories
                 cmd.Parameters.AddWithValue("@status", CInt(record.FilingStatus))
                 AddNullableUtcDateTimeParam(cmd, "@filedAt", record.FiledAt)
                 cmd.Parameters.AddWithValue("@filedBy", If(record.FiledBy, CObj(DBNull.Value)))
+                cmd.Parameters.AddWithValue("@extRef", If(String.IsNullOrWhiteSpace(record.ExternalFilingReference), CObj(DBNull.Value), record.ExternalFilingReference.Trim()))
                 AddUtcDateTimeParam(cmd, "@genAt", record.GeneratedAt)
                 cmd.Parameters.AddWithValue("@isVat", If(record.IsVatRegisteredSnapshot, 1, 0))
                 cmd.Parameters.AddWithValue("@modBy", If(record.ModifiedBy, CObj(DBNull.Value)))
@@ -696,9 +697,9 @@ Namespace Repositories
                 cmd.CommandText =
                     "INSERT INTO Acc_VatReturns " &
                     "(Year, Period, PeriodType, FormType, AmendmentNumber, TotalVatableSales, TotalVatExemptSales, TotalZeroRatedSales, " &
-                    "TotalOutputVat, TotalVatablePurchases, TotalInputVat, VatPayable, FilingStatus, FiledAt, FiledBy, GeneratedAt, " &
+                    "TotalOutputVat, TotalVatablePurchases, TotalInputVat, VatPayable, FilingStatus, FiledAt, FiledBy, ExternalFilingReference, GeneratedAt, " &
                     "IsVatRegisteredSnapshot, CreatedBy, CreatedAt, RowVersion) " &
-                    "VALUES (@yr, @pd, @pt, @ft, @amend, @vs, @es, @zs, @ov, @vp, @iv, @pay, @status, @filedAt, @filedBy, @genAt, @isVat, @createdBy, @createdAt, 1); " &
+                    "VALUES (@yr, @pd, @pt, @ft, @amend, @vs, @es, @zs, @ov, @vp, @iv, @pay, @status, @filedAt, @filedBy, @extRef, @genAt, @isVat, @createdBy, @createdAt, 1); " &
                     "SELECT LAST_INSERT_ID();"
                 cmd.Parameters.AddWithValue("@yr", record.Year)
                 cmd.Parameters.AddWithValue("@pd", record.Period)
@@ -715,6 +716,7 @@ Namespace Repositories
                 cmd.Parameters.AddWithValue("@status", CInt(record.FilingStatus))
                 AddNullableUtcDateTimeParam(cmd, "@filedAt", record.FiledAt)
                 cmd.Parameters.AddWithValue("@filedBy", If(record.FiledBy, CObj(DBNull.Value)))
+                cmd.Parameters.AddWithValue("@extRef", If(String.IsNullOrWhiteSpace(record.ExternalFilingReference), CObj(DBNull.Value), record.ExternalFilingReference.Trim()))
                 AddUtcDateTimeParam(cmd, "@genAt", record.GeneratedAt)
                 cmd.Parameters.AddWithValue("@isVat", If(record.IsVatRegisteredSnapshot, 1, 0))
                 cmd.Parameters.AddWithValue("@createdBy", record.CreatedBy)
@@ -1126,6 +1128,7 @@ Namespace Repositories
                 .FilingStatus = CType(reader.GetInt32Safe("FilingStatus"), VatFilingStatus),
                 .FiledAt = reader.GetNullableUtcDateTime("FiledAt"),
                 .FiledBy = reader.GetNullableString("FiledBy"),
+                .ExternalFilingReference = reader.GetNullableString("ExternalFilingReference"),
                 .GeneratedAt = reader.GetUtcDateTime("GeneratedAt"),
                 .IsVatRegisteredSnapshot = reader.GetBooleanSafe("IsVatRegisteredSnapshot"),
                 .CreatedBy = reader.GetString("CreatedBy"),

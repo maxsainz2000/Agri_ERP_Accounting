@@ -91,7 +91,7 @@ Public Class ExpiryAndShrinkageCompositeControl
             If _isPreview Then shr.LoadPreviewSampleData(_role)
             ctrl = shr
         Else
-            Dim exp As New ExpiryMonitorControl(_services?.Expiry, _services?.Auth, _role)
+            Dim exp As New ExpiryMonitorControl(_services?.Expiry, _services?.Auth, _role, _services?.Shrinkage)
             AddHandler exp.DataMutated, Sub(s, e) RaiseEvent DataMutated(Me, EventArgs.Empty)
             If _isPreview Then exp.LoadPreviewSampleData(_role)
             ctrl = exp

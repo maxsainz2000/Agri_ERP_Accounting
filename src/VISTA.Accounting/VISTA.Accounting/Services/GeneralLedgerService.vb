@@ -163,7 +163,7 @@ Namespace Services
 
             AccountingRoleGuard.AssertCanRead()
             If entryId <= 0 Then Throw New ArgumentOutOfRangeException(NameOf(entryId))
-            Return Await _glStore.GetJournalEntryByIdAsync(entryId, ct).ConfigureAwait(False)
+            Return Await _glStore.GetJournalEntryByIdAsync(entryId, Nothing, RowLockMode.None, ct).ConfigureAwait(False)
         End Function
 
         Public Async Function GetAccountLedgerAsync(
@@ -300,6 +300,19 @@ Namespace Services
                         currentUser)
 
                     Dim posted = Await _glStore.InsertJournalEntryAsync(tx, draft, token).ConfigureAwait(False)
+                    Await _glStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Accounting",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.TAX_REMITTANCE_POSTED,
+                            .EntityType = "JournalEntry",
+                            .EntityId = posted.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            .Summary = $"Recorded BIR {request.FormType} tax remittance {posted.JournalNumber} for ₱{request.Amount:N2} via {request.PaymentMethod}."
+                        },
+                        token).ConfigureAwait(False)
                     Return BuildJournalEntryModel(posted.EntryId, posted.JournalNumber, draft, currentUser)
                 End Function,
                 ct).ConfigureAwait(False)
@@ -336,6 +349,30 @@ Namespace Services
                     Dim alreadyClosed As Boolean = Await _glStore.HasJournalEntriesWithSourcePrefixAsync(tx, sourceRef, token).ConfigureAwait(False)
                     If alreadyClosed Then
                         Throw New InvalidOperationException($"Fiscal year {request.FiscalYear} already has a closing journal entry ({sourceRef}).")
+                    End If
+
+                    Dim periodLabel As String = $"FY {request.FiscalYear} (PHT)"
+                    Dim raw As PeriodCloseReadinessRawData = Await _glStore.GetPeriodCloseReadinessRawAsync(
+                        fyBounds.StartUtc,
+                        fyBounds.EndUtcExclusive,
+                        tx,
+                        token).ConfigureAwait(False)
+                    Dim recon As SubLedgerReconciliationSummary = FinancialStatementArticulationCalculator.BuildSubLedgerReconciliation(
+                        periodLabel,
+                        fyBounds.EndUtcExclusive,
+                        raw.ReconciliationRaw)
+                    Dim readiness As PeriodCloseReadinessDto = PeriodCloseReadinessCalculator.Evaluate(New PeriodCloseReadinessInput() With {
+                        .PeriodLabel = periodLabel,
+                        .AsOfUtcExclusive = fyBounds.EndUtcExclusive,
+                        .OpenCashierShiftCount = raw.OpenCashierShiftCount,
+                        .UnresolvedPaymentIntentCount = raw.UnresolvedPaymentIntentCount,
+                        .PendingPaymentIntentCount = raw.PendingPaymentIntentCount,
+                        .UnverifiedReceivedPoCount = raw.UnverifiedReceivedPoCount,
+                        .UncoveredBirPeriodCount = raw.UncoveredBirPeriodCount,
+                        .Reconciliation = recon
+                    })
+                    If Not readiness.CanClose Then
+                        Throw New InvalidOperationException($"Cannot close fiscal year {request.FiscalYear}: {String.Join(" ", readiness.Blockers)}")
                     End If
 
                     Dim accounts As IReadOnlyList(Of ChartOfAccount) = Await _glStore.GetChartOfAccountsAsync(False, token).ConfigureAwait(False)
@@ -407,6 +444,20 @@ Namespace Services
 
                     Dim posted = Await _glStore.InsertJournalEntryAsync(tx, draft, token).ConfigureAwait(False)
 
+                    Await _glStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Accounting",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.FISCAL_YEAR_CLOSED,
+                            .EntityType = "JournalEntry",
+                            .EntityId = posted.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            .Summary = $"Closed fiscal year {request.FiscalYear} ({closedPeriodsCount} period(s) closed, closing JE {posted.JournalNumber}, net income ₱{netIncome:N2})."
+                        },
+                        token).ConfigureAwait(False)
+
                     Return New FiscalYearCloseResult() With {
                         .FiscalYear = request.FiscalYear,
                         .ClosingJournalEntryId = posted.EntryId,
@@ -414,6 +465,94 @@ Namespace Services
                         .NetIncomeClosed = netIncome,
                         .PeriodsClosedCount = closedPeriodsCount
                     }
+                End Function,
+                ct).ConfigureAwait(False)
+        End Function
+
+        Public Async Function ReverseJournalEntryAsync(
+            journalEntryId As Integer,
+            reason As String,
+            Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry)
+
+            SessionWriteGuard.AssertCanWriteWithPermission(
+                PermissionCodes.ACC_GL_POST,
+                UserRole.Accountant, UserRole.Manager, UserRole.SuperAdmin)
+
+            If journalEntryId <= 0 Then Throw New ArgumentOutOfRangeException(NameOf(journalEntryId))
+            Dim trimmedReason As String = If(reason, String.Empty).Trim()
+            If String.IsNullOrWhiteSpace(trimmedReason) Then
+                Throw New ArgumentException("Reversal reason is required.", NameOf(reason))
+            End If
+            If trimmedReason.Length > 300 Then
+                Throw New ArgumentException("Reversal reason cannot exceed 300 characters.", NameOf(reason))
+            End If
+
+            Dim currentUser As String = SessionContext.CurrentUsername
+            Dim utcNow As DateTime = ManilaBusinessClock.UtcNow()
+
+            Return Await _txRunner.RunInTransactionAsync(
+                Async Function(tx As IAccountingTransaction, token As CancellationToken) As Task(Of JournalEntry)
+                    Dim target As JournalEntry = Await _glStore.GetJournalEntryByIdAsync(journalEntryId, tx, RowLockMode.Share, token).ConfigureAwait(False)
+                    If target Is Nothing Then
+                        Throw New InvalidOperationException($"Journal entry #{journalEntryId} was not found.")
+                    End If
+                    If target.EntryType <> JournalEntryType.Adjusting Then
+                        Throw New InvalidOperationException("Only Adjusting journal entries can be reversed.")
+                    End If
+                    If target.ReversedJournalEntryId.HasValue Then
+                        Throw New InvalidOperationException($"Journal entry {target.JournalNumber} is itself a reversal and cannot be reversed.")
+                    End If
+                    If target.IsReversed OrElse Await _glStore.HasReversalEntryAsync(tx, target.Id, token).ConfigureAwait(False) Then
+                        Throw New InvalidOperationException($"Journal entry {target.JournalNumber} has already been reversed.")
+                    End If
+                    If target.Lines Is Nothing OrElse target.Lines.Count < 2 Then
+                        Throw New InvalidOperationException($"Journal entry {target.JournalNumber} does not have valid lines to reverse.")
+                    End If
+
+                    Dim periodId As Integer? = Await _glStore.GetOpenManilaPeriodIdAsync(tx, utcNow, token).ConfigureAwait(False)
+                    If Not periodId.HasValue Then
+                        Dim manilaToday As Date = AccountingDateNormalization.ToManilaDate(utcNow)
+                        Throw New InvalidOperationException($"The Manila financial period for {manilaToday:yyyy-MM} is closed or missing.")
+                    End If
+
+                    Dim builder As New JournalPostingBuilder()
+                    For Each ln As JournalEntryLine In target.Lines
+                        If ln.Debit > 0D Then
+                            builder.AddCredit(ln.AccountCode, ln.Debit, $"Reversal of {target.JournalNumber}")
+                        ElseIf ln.Credit > 0D Then
+                            builder.AddDebit(ln.AccountCode, ln.Credit, $"Reversal of {target.JournalNumber}")
+                        End If
+                    Next
+
+                    Dim rawDesc As String = $"Reversal of {target.JournalNumber}: {trimmedReason}"
+                    Dim clampedDesc As String = If(rawDesc.Length > 255, rawDesc.Substring(0, 255), rawDesc)
+                    Dim draft As JournalPostingDraft = builder.Build(
+                        JournalEntryType.Adjusting,
+                        "VISTA.Accounting",
+                        $"REV-{target.JournalNumber}",
+                        periodId.Value,
+                        utcNow,
+                        clampedDesc,
+                        currentUser,
+                        target.Id)
+
+                    Dim posted = Await _glStore.InsertJournalEntryAsync(tx, draft, token).ConfigureAwait(False)
+
+                    Await _glStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Accounting",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = ActivityActionTypes.GL_REVERSAL_POSTED,
+                            .EntityType = "JournalEntry",
+                            .EntityId = posted.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            .Summary = $"Reversed adjusting JE {target.JournalNumber} via {posted.JournalNumber}: {trimmedReason}"
+                        },
+                        token).ConfigureAwait(False)
+
+                    Return BuildJournalEntryModel(posted.EntryId, posted.JournalNumber, draft, currentUser)
                 End Function,
                 ct).ConfigureAwait(False)
         End Function
@@ -492,6 +631,20 @@ Namespace Services
                         currentUser)
 
                     Dim posted = Await _glStore.InsertJournalEntryAsync(tx, draft, token).ConfigureAwait(False)
+                    Dim actionType As String = If(entryType = JournalEntryType.Opening, ActivityActionTypes.GL_OPENING_POSTED, ActivityActionTypes.GL_ADJUSTING_POSTED)
+                    Await _glStore.InsertActivityLogAsync(
+                        tx,
+                        New ActivityLogEntry() With {
+                            .SourceApp = "VISTA.Accounting",
+                            .UserId = SessionContext.CurrentUserId,
+                            .Username = currentUser,
+                            .UserRole = CInt(SessionContext.CurrentRole),
+                            .ActionType = actionType,
+                            .EntityType = "JournalEntry",
+                            .EntityId = posted.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            .Summary = $"Posted {entryType} JE {posted.JournalNumber} ({draft.SourceReference}) for ₱{draft.TotalDebit:N2}."
+                        },
+                        token).ConfigureAwait(False)
                     Return BuildJournalEntryModel(posted.EntryId, posted.JournalNumber, draft, currentUser)
                 End Function,
                 ct).ConfigureAwait(False)
@@ -516,6 +669,7 @@ Namespace Services
                 .CreatedAt = ManilaBusinessClock.UtcNow(),
                 .TotalDebit = draft.TotalDebit,
                 .TotalCredit = draft.TotalCredit,
+                .ReversedJournalEntryId = draft.ReversedJournalEntryId,
                 .Lines = draft.Lines.Select(Function(l) New JournalEntryLine() With {
                     .JournalEntryId = entryId,
                     .AccountCode = l.AccountCode,

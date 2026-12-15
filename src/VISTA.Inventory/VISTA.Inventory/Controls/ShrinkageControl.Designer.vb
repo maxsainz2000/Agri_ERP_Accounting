@@ -34,6 +34,7 @@ Partial Class ShrinkageControl
     Friend WithEvents pnlToolbar As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents lblMonthlyTotal As System.Windows.Forms.Label
     Friend WithEvents btnRefresh As System.Windows.Forms.Button
+    Friend WithEvents btnExportTools As System.Windows.Forms.Button
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents dgvShrinkage As System.Windows.Forms.DataGridView
     Friend WithEvents stateOverlay As Global.VISTA.Shared.UI.VistaStateOverlay
@@ -60,6 +61,7 @@ Partial Class ShrinkageControl
         Me.pnlToolbar = New System.Windows.Forms.FlowLayoutPanel()
         Me.lblMonthlyTotal = New System.Windows.Forms.Label()
         Me.btnRefresh = New System.Windows.Forms.Button()
+        Me.btnExportTools = New System.Windows.Forms.Button()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.dgvShrinkage = New System.Windows.Forms.DataGridView()
         Me.stateOverlay = New Global.VISTA.Shared.UI.VistaStateOverlay()
@@ -198,7 +200,7 @@ Partial Class ShrinkageControl
         Me.pnlToolbar.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
         Me.pnlToolbar.WrapContents = False
         Me.pnlToolbar.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.lblMonthlyTotal, Me.btnRefresh
+            Me.lblMonthlyTotal, Me.btnRefresh, Me.btnExportTools
         })
 
         Me.lblMonthlyTotal.Name = "lblMonthlyTotal"
@@ -208,8 +210,13 @@ Partial Class ShrinkageControl
 
         Me.btnRefresh.Name = "btnRefresh"
         Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0)
+        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
         Me.btnRefresh.Text = "Refresh"
+
+        Me.btnExportTools.Name = "btnExportTools"
+        Me.btnExportTools.AutoSize = True
+        Me.btnExportTools.Margin = New System.Windows.Forms.Padding(0)
+        Me.btnExportTools.Text = "Export / Tools ▾"
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlGridCard.Margin = New System.Windows.Forms.Padding(0)

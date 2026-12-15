@@ -46,6 +46,8 @@ Namespace Repositories
         Function GetFinancialPeriodByIdAsync(id As Integer, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of FinancialPeriod)
         Function InsertFinancialPeriodAsync(tx As IAccountingTransaction, period As FinancialPeriod, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
         Function CloseFinancialPeriodAsync(tx As IAccountingTransaction, id As Integer, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+        Function GetTamperIncidentCountAsync(Optional ct As CancellationToken = Nothing) As Task(Of Integer)
+        Function GetUnclosedPriorMonthlyPeriodCountAsync(manilaTodayStartUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer)
     End Interface
 
     Public Interface IVatReportingStore
@@ -115,15 +117,18 @@ Namespace Repositories
         Function HasJournalEntriesWithSourcePrefixAsync(tx As IAccountingTransaction, sourceRefPrefix As String, Optional ct As CancellationToken = Nothing) As Task(Of Boolean)
         Function GetLatestJournalEntryBySourcePrefixAsync(tx As IAccountingTransaction, baseSourceRef As String, Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry)
         Function InsertJournalEntryAsync(tx As IAccountingTransaction, draft As JournalPostingDraft, Optional ct As CancellationToken = Nothing) As Task(Of (EntryId As Integer, JournalNumber As String))
+        Function HasReversalEntryAsync(tx As IAccountingTransaction, journalEntryId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of Boolean)
+        Function InsertActivityLogAsync(tx As IAccountingTransaction, entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task
 
         Function GetJournalEntriesAsync(filter As JournalEntryFilter, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of JournalEntry))
-        Function GetJournalEntryByIdAsync(entryId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry)
+        Function GetJournalEntryByIdAsync(entryId As Integer, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry)
         Function GetAccountOpeningBalanceAsync(accountCode As String, normalBalance As GlNormalBalance, startUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal)
         Function GetAccountLedgerRawRowsAsync(accountCode As String, startUtc As DateTime, endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of GlAccountLedgerRawRow))
         Function GetGlActivityByAccountAndTypeAsync(startUtc As DateTime?, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of GlAccountActivityRow))
         Function GetBeginningCashBalanceAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal)
         Function GetEndingCashBalanceAsync(endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal)
         Function GetSubLedgerReconciliationRawAsync(startUtc As DateTime, endUtcExclusive As DateTime, asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of SubLedgerReconciliationRawData)
+        Function GetPeriodCloseReadinessRawAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of PeriodCloseReadinessRawData)
         Function GetArAgingRawAsync(asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RawArAgingCandidate))
         Function GetApAgingRawAsync(asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RawApAgingCandidate))
         Function GetAvailableFiscalYearsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of Integer))

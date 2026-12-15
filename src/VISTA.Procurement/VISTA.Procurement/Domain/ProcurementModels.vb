@@ -107,6 +107,7 @@ Namespace Domain
         Public Property QuantityReceived As Integer
         Public Property UnitCost As Decimal
         Public Property ExpiryDate As DateTime?
+        Public Property SupplierLotNumber As String
         Public Property HasDiscrepancy As Boolean
         Public Property DiscrepancyNotes As String
         Public Property VatClassification As VatTreatment

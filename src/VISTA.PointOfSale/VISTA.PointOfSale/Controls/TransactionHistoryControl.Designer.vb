@@ -41,6 +41,7 @@ Partial Class TransactionHistoryControl
     Friend WithEvents btnPreview As System.Windows.Forms.Button
     Friend WithEvents btnVerifyHash As System.Windows.Forms.Button
     Friend WithEvents btnReturn As System.Windows.Forms.Button
+    Friend WithEvents btnPrintReturnSlip As System.Windows.Forms.Button
     Friend WithEvents btnVoid As System.Windows.Forms.Button
     Friend WithEvents btnRetryIntent As System.Windows.Forms.Button
     Friend WithEvents btnGatewayRefund As System.Windows.Forms.Button
@@ -73,6 +74,7 @@ Partial Class TransactionHistoryControl
         Me.btnPreview = New System.Windows.Forms.Button()
         Me.btnVerifyHash = New System.Windows.Forms.Button()
         Me.btnReturn = New System.Windows.Forms.Button()
+        Me.btnPrintReturnSlip = New System.Windows.Forms.Button()
         Me.btnVoid = New System.Windows.Forms.Button()
         Me.btnRetryIntent = New System.Windows.Forms.Button()
         Me.btnGatewayRefund = New System.Windows.Forms.Button()
@@ -224,6 +226,7 @@ Partial Class TransactionHistoryControl
         Me.flpActions.Controls.Add(Me.btnPreview)
         Me.flpActions.Controls.Add(Me.btnVerifyHash)
         Me.flpActions.Controls.Add(Me.btnReturn)
+        Me.flpActions.Controls.Add(Me.btnPrintReturnSlip)
         Me.flpActions.Controls.Add(Me.btnVoid)
         Me.flpActions.Controls.Add(Me.btnRetryIntent)
         Me.flpActions.Controls.Add(Me.btnGatewayRefund)
@@ -244,6 +247,11 @@ Partial Class TransactionHistoryControl
         Me.btnReturn.Name = "btnReturn"
         Me.btnReturn.Size = New System.Drawing.Size(116, 32)
         Me.btnReturn.Text = "Return..."
+
+        Me.btnPrintReturnSlip.Margin = New System.Windows.Forms.Padding(0, 1, 8, 0)
+        Me.btnPrintReturnSlip.Name = "btnPrintReturnSlip"
+        Me.btnPrintReturnSlip.Size = New System.Drawing.Size(156, 32)
+        Me.btnPrintReturnSlip.Text = "Print Return Slip..."
 
         Me.btnVoid.Margin = New System.Windows.Forms.Padding(0, 1, 8, 0)
         Me.btnVoid.Name = "btnVoid"

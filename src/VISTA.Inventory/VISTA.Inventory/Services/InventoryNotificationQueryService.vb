@@ -24,40 +24,37 @@ Namespace Services
         Public Async Function GetNotificationsAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of NotificationItemDto))
             Dim items As New List(Of NotificationItemDto)()
 
-            Dim batches As IReadOnlyList(Of ExpiryMonitorBatchDto) = Await _expiryService.GetExpiryMonitorBatchesAsync(30, Nothing, ct).ConfigureAwait(False)
-            If batches IsNot Nothing Then
-                Dim expiredCount As Integer = batches.Where(Function(b) b.ExpiryBucket = ExpiryBucket.Expired).Count()
-                If expiredCount > 0 Then
+            Dim dash As StockDashboardDto = Await _dashboardService.GetDashboardDataAsync(ct).ConfigureAwait(False)
+            If dash IsNot Nothing Then
+                If dash.ExpiredBatchCount > 0 Then
                     items.Add(New NotificationItemDto() With {
                         .Severity = NotificationSeverity.Critical,
-                        .Title = $"Expired Batches ({expiredCount})",
+                        .Title = $"Expired Batches ({dash.ExpiredBatchCount})",
                         .Detail = "Write off expired FIFO batches to keep valuation accurate.",
                         .TargetTabKey = "Expiry & Shrinkage",
                         .TargetSubTabKey = "Expiry Monitor"
                     })
                 End If
 
-                Dim nearExpiryCount As Integer = batches.Where(Function(b) b.ExpiryBucket = ExpiryBucket.NearExpiry).Count()
-                If nearExpiryCount > 0 Then
+                If dash.NearExpiryBatchCount > 0 Then
                     items.Add(New NotificationItemDto() With {
                         .Severity = NotificationSeverity.Warning,
-                        .Title = $"Near-Expiry Batches ({nearExpiryCount})",
-                        .Detail = "Batches expiring within 30 days require attention.",
+                        .Title = $"Near-Expiry Batches ({dash.NearExpiryBatchCount})",
+                        .Detail = "Batches within their configured expiry alert window require attention.",
                         .TargetTabKey = "Expiry & Shrinkage",
                         .TargetSubTabKey = "Expiry Monitor"
                     })
                 End If
-            End If
 
-            Dim dash As StockDashboardDto = Await _dashboardService.GetDashboardDataAsync(ct).ConfigureAwait(False)
-            If dash IsNot Nothing AndAlso (dash.CriticalStockCount > 0 OrElse dash.LowStockCount > 0) Then
-                items.Add(New NotificationItemDto() With {
-                    .Severity = If(dash.CriticalStockCount > 0, NotificationSeverity.Critical, NotificationSeverity.Warning),
-                    .Title = If(dash.CriticalStockCount > 0, $"Critical / Low-Stock SKUs ({dash.CriticalStockCount + dash.LowStockCount})", $"Low-Stock SKUs ({dash.LowStockCount})"),
-                    .Detail = $"Critical: {dash.CriticalStockCount}, Low: {dash.LowStockCount}. Review Stock Dashboard for restocking.",
-                    .TargetTabKey = "Stock Dashboard",
-                    .TargetSubTabKey = String.Empty
-                })
+                If dash.CriticalStockCount > 0 OrElse dash.LowStockCount > 0 Then
+                    items.Add(New NotificationItemDto() With {
+                        .Severity = If(dash.CriticalStockCount > 0, NotificationSeverity.Critical, NotificationSeverity.Warning),
+                        .Title = If(dash.CriticalStockCount > 0, $"Critical / Low-Stock SKUs ({dash.CriticalStockCount + dash.LowStockCount})", $"Low-Stock SKUs ({dash.LowStockCount})"),
+                        .Detail = $"Critical: {dash.CriticalStockCount}, Low: {dash.LowStockCount}. Review Stock Dashboard for restocking.",
+                        .TargetTabKey = "Stock Dashboard",
+                        .TargetSubTabKey = String.Empty
+                    })
+                End If
             End If
 
             Return items.OrderByDescending(Function(i) CInt(i.Severity)).ToArray()

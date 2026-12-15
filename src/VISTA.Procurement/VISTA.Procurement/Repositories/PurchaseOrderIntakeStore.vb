@@ -560,9 +560,9 @@ Namespace Repositories
                     lineCmd.Transaction = mysqlTx.Transaction
                     lineCmd.CommandText =
                         "INSERT INTO Pur_GoodsReceiptLines " &
-                        "(GoodsReceiptId, ProductId, ProductName, QuantityOrdered, QuantityReceived, UnitCost, ExpiryDate, " &
+                        "(GoodsReceiptId, ProductId, ProductName, QuantityOrdered, QuantityReceived, UnitCost, ExpiryDate, SupplierLotNumber, " &
                         "HasDiscrepancy, DiscrepancyNotes, VatClassification, VatableSales, VatAmount, CreatedBy, CreatedAt) " &
-                        "VALUES (@receiptId, @productId, @productName, @qtyOrd, @qtyRec, @unitCost, @expiryDate, " &
+                        "VALUES (@receiptId, @productId, @productName, @qtyOrd, @qtyRec, @unitCost, @expiryDate, @lotNo, " &
                         "@hasDisc, @discNotes, @vatClass, @vatableSales, @vatAmount, @createdBy, @createdAt);"
                     lineCmd.Parameters.AddWithValue("@receiptId", receiptId)
                     lineCmd.Parameters.AddWithValue("@productId", line.ProductId)
@@ -571,6 +571,7 @@ Namespace Repositories
                     lineCmd.Parameters.AddWithValue("@qtyRec", line.QuantityReceived)
                     lineCmd.Parameters.AddWithValue("@unitCost", line.UnitCost)
                     lineCmd.Parameters.AddWithValue("@expiryDate", ToDbValue(line.ExpiryDate))
+                    lineCmd.Parameters.AddWithValue("@lotNo", ToDbValue(line.SupplierLotNumber))
                     lineCmd.Parameters.AddWithValue("@hasDisc", If(line.HasDiscrepancy, 1, 0))
                     lineCmd.Parameters.AddWithValue("@discNotes", ToDbValue(line.DiscrepancyNotes))
                     lineCmd.Parameters.AddWithValue("@vatClass", CInt(line.VatClassification))
@@ -599,9 +600,9 @@ Namespace Repositories
                         cmd.Transaction = mysqlTx.Transaction
                         cmd.CommandText =
                             "INSERT INTO Inv_StockBatches " &
-                            "(ProductId, QuantityReceived, QuantityRemaining, UnitCost, InitialGlCost, RemainingGlCost, ReceiptDate, ExpiryDate, " &
+                            "(ProductId, QuantityReceived, QuantityRemaining, UnitCost, InitialGlCost, RemainingGlCost, ReceiptDate, ExpiryDate, SupplierLotNumber, " &
                             "SourcePurchaseOrderId, SourceApp, CreatedBy, CreatedAt, RowVersion) " &
-                            "VALUES (@productId, @qtyRec, @qtyRem, @unitCost, @initialGlCost, @remainingGlCost, @receiptDate, @expiryDate, " &
+                            "VALUES (@productId, @qtyRec, @qtyRem, @unitCost, @initialGlCost, @remainingGlCost, @receiptDate, @expiryDate, @lotNo, " &
                             "@sourcePoId, @sourceApp, @createdBy, @createdAt, 1);"
                         cmd.Parameters.AddWithValue("@productId", b.ProductId)
                         cmd.Parameters.AddWithValue("@qtyRec", b.QuantityReceived)
@@ -611,6 +612,7 @@ Namespace Repositories
                         cmd.Parameters.AddWithValue("@remainingGlCost", b.RemainingGlCost)
                         cmd.Parameters.AddWithValue("@receiptDate", b.ReceiptDate)
                         cmd.Parameters.AddWithValue("@expiryDate", ToDbValue(b.ExpiryDate))
+                        cmd.Parameters.AddWithValue("@lotNo", ToDbValue(b.SupplierLotNumber))
                         cmd.Parameters.AddWithValue("@sourcePoId", ToDbValue(b.SourcePurchaseOrderId))
                         cmd.Parameters.AddWithValue("@sourceApp", b.SourceApp)
                         cmd.Parameters.AddWithValue("@createdBy", b.CreatedBy)

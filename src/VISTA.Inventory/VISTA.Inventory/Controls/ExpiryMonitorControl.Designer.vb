@@ -25,6 +25,7 @@ Partial Class ExpiryMonitorControl
     Friend WithEvents lblAtRiskKpi As System.Windows.Forms.Label
     Friend WithEvents btnWriteOff As System.Windows.Forms.Button
     Friend WithEvents btnRefresh As System.Windows.Forms.Button
+    Friend WithEvents btnExportTools As System.Windows.Forms.Button
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents dgvExpiry As System.Windows.Forms.DataGridView
     Friend WithEvents stateOverlay As Global.VISTA.Shared.UI.VistaStateOverlay
@@ -39,6 +40,7 @@ Partial Class ExpiryMonitorControl
         Me.lblAtRiskKpi = New System.Windows.Forms.Label()
         Me.btnWriteOff = New System.Windows.Forms.Button()
         Me.btnRefresh = New System.Windows.Forms.Button()
+        Me.btnExportTools = New System.Windows.Forms.Button()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.dgvExpiry = New System.Windows.Forms.DataGridView()
         Me.stateOverlay = New Global.VISTA.Shared.UI.VistaStateOverlay()
@@ -88,7 +90,7 @@ Partial Class ExpiryMonitorControl
 
         Me.lblAtRiskKpi.Name = "lblAtRiskKpi"
         Me.lblAtRiskKpi.AutoSize = True
-        Me.lblAtRiskKpi.Margin = New System.Windows.Forms.Padding(0, 6, 18, 0)
+        Me.lblAtRiskKpi.Margin = New System.Windows.Forms.Padding(0, 6, 12, 0)
         Me.lblAtRiskKpi.Text = "Total At-Risk Value: ₱0.00"
 
         Me.btnWriteOff.Name = "btnWriteOff"
@@ -98,8 +100,13 @@ Partial Class ExpiryMonitorControl
 
         Me.btnRefresh.Name = "btnRefresh"
         Me.btnRefresh.AutoSize = True
-        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0)
+        Me.btnRefresh.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
         Me.btnRefresh.Text = "Refresh"
+
+        Me.btnExportTools.Name = "btnExportTools"
+        Me.btnExportTools.AutoSize = True
+        Me.btnExportTools.Margin = New System.Windows.Forms.Padding(0)
+        Me.btnExportTools.Text = "Export / Tools ▾"
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlGridCard.Margin = New System.Windows.Forms.Padding(0)

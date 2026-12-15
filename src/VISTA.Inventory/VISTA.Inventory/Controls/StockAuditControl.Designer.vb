@@ -36,6 +36,7 @@ Partial Class StockAuditControl
     Friend WithEvents pnlToolbarCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents pnlToolbar As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents chkLatestPerSku As System.Windows.Forms.CheckBox
+    Friend WithEvents btnSuggestedAudits As System.Windows.Forms.Button
     Friend WithEvents btnRefresh As System.Windows.Forms.Button
     Friend WithEvents btnExportTools As System.Windows.Forms.Button
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
@@ -66,6 +67,7 @@ Partial Class StockAuditControl
         Me.pnlToolbarCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.pnlToolbar = New System.Windows.Forms.FlowLayoutPanel()
         Me.chkLatestPerSku = New System.Windows.Forms.CheckBox()
+        Me.btnSuggestedAudits = New System.Windows.Forms.Button()
         Me.btnRefresh = New System.Windows.Forms.Button()
         Me.btnExportTools = New System.Windows.Forms.Button()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
@@ -225,14 +227,19 @@ Partial Class StockAuditControl
         Me.pnlToolbar.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
         Me.pnlToolbar.WrapContents = False
         Me.pnlToolbar.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.chkLatestPerSku, Me.btnRefresh, Me.btnExportTools
+            Me.chkLatestPerSku, Me.btnSuggestedAudits, Me.btnRefresh, Me.btnExportTools
         })
 
         Me.chkLatestPerSku.Name = "chkLatestPerSku"
         Me.chkLatestPerSku.AutoSize = True
-        Me.chkLatestPerSku.Margin = New System.Windows.Forms.Padding(0, 5, 16, 3)
+        Me.chkLatestPerSku.Margin = New System.Windows.Forms.Padding(0, 5, 14, 3)
         Me.chkLatestPerSku.Padding = New System.Windows.Forms.Padding(0, 0, 6, 0)
         Me.chkLatestPerSku.Text = "Show Latest Audit Per SKU"
+
+        Me.btnSuggestedAudits.Name = "btnSuggestedAudits"
+        Me.btnSuggestedAudits.AutoSize = True
+        Me.btnSuggestedAudits.Margin = New System.Windows.Forms.Padding(0, 0, 6, 0)
+        Me.btnSuggestedAudits.Text = "Suggested Audits..."
 
         Me.btnRefresh.Name = "btnRefresh"
         Me.btnRefresh.AutoSize = True

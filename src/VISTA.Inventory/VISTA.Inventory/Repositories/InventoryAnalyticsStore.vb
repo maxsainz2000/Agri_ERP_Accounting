@@ -69,7 +69,7 @@ Namespace Repositories
                 Using batchCmd As MySqlCommand = conn.CreateCommand()
                     batchCmd.CommandText =
                         "SELECT b.Id, b.ProductId, b.QuantityReceived, b.QuantityRemaining, b.UnitCost, " &
-                        "b.ReceiptDate, b.ExpiryDate, b.SourceApp, b.SourcePurchaseOrderId, " &
+                        "b.ReceiptDate, b.ExpiryDate, b.SourceApp, b.SourcePurchaseOrderId, b.SupplierLotNumber, " &
                         "b.CreatedBy, b.CreatedAt, b.ModifiedBy, b.ModifiedAt, b.RowVersion " &
                         "FROM Inv_StockBatches b " &
                         "INNER JOIN Inv_Products p ON p.Id = b.ProductId " &
@@ -88,6 +88,7 @@ Namespace Repositories
                                 .ExpiryDate = reader.GetNullableUtcDateTime("ExpiryDate"),
                                 .SourceApp = If(reader.GetNullableString("SourceApp"), String.Empty),
                                 .SourcePurchaseOrderId = reader.GetNullableInt32("SourcePurchaseOrderId"),
+                                .SupplierLotNumber = reader.GetNullableString("SupplierLotNumber"),
                                 .CreatedBy = If(reader.GetNullableString("CreatedBy"), String.Empty),
                                 .CreatedAt = reader.GetUtcDateTime("CreatedAt"),
                                 .ModifiedBy = reader.GetNullableString("ModifiedBy"),
@@ -189,7 +190,7 @@ Namespace Repositories
                 Using batchCmd As MySqlCommand = conn.CreateCommand()
                     batchCmd.CommandText =
                         "SELECT Id, ProductId, QuantityReceived, QuantityRemaining, UnitCost, ReceiptDate, ExpiryDate, " &
-                        "SourceApp, SourcePurchaseOrderId, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
+                        "SourceApp, SourcePurchaseOrderId, SupplierLotNumber, CreatedBy, CreatedAt, ModifiedBy, ModifiedAt, RowVersion " &
                         "FROM Inv_StockBatches " &
                         "WHERE ProductId = @productId AND QuantityRemaining > 0 " &
                         "ORDER BY ReceiptDate ASC, Id ASC;"
@@ -207,6 +208,7 @@ Namespace Repositories
                                 .ExpiryDate = reader.GetNullableUtcDateTime("ExpiryDate"),
                                 .SourceApp = If(reader.GetNullableString("SourceApp"), String.Empty),
                                 .SourcePurchaseOrderId = reader.GetNullableInt32("SourcePurchaseOrderId"),
+                                .SupplierLotNumber = reader.GetNullableString("SupplierLotNumber"),
                                 .CreatedBy = If(reader.GetNullableString("CreatedBy"), String.Empty),
                                 .CreatedAt = reader.GetUtcDateTime("CreatedAt"),
                                 .ModifiedBy = reader.GetNullableString("ModifiedBy"),
@@ -344,6 +346,33 @@ Namespace Repositories
                     Return Convert.ToDecimal(Await cmd.ExecuteScalarAsync(ct).ConfigureAwait(False))
                 End Using
             End Using
+        End Function
+
+        Public Async Function GetProductIdsWithShrinkageAsync(
+            fromUtc As DateTime,
+            toUtcExclusive As DateTime,
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlySet(Of Integer)) Implements IInventoryAnalyticsStore.GetProductIdsWithShrinkageAsync
+
+            InventoryDateNormalization.EnsureUtc(fromUtc, NameOf(fromUtc))
+            InventoryDateNormalization.EnsureUtc(toUtcExclusive, NameOf(toUtcExclusive))
+
+            Dim ids As New HashSet(Of Integer)()
+            Using conn As MySqlConnection = Await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText =
+                        "SELECT DISTINCT ProductId " &
+                        "FROM Inv_ShrinkageRecords " &
+                        "WHERE RecordedDate >= @fromUtc AND RecordedDate < @toUtc;"
+                    cmd.Parameters.AddWithValue("@fromUtc", fromUtc)
+                    cmd.Parameters.AddWithValue("@toUtc", toUtcExclusive)
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            ids.Add(reader.GetInt32Safe("ProductId"))
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return ids
         End Function
     End Class
 End Namespace

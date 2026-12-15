@@ -379,6 +379,41 @@ Namespace Repositories
             End Using
         End Function
 
+        Public Async Function GetCreditReturnsByAccountAsync(
+            creditAccountId As Integer,
+            Optional limit As Integer = 100,
+            Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of CreditReturnHistoryItem)) Implements IPosCreditStore.GetCreditReturnsByAccountAsync
+
+            Dim normalizedLimit As Integer = If(limit <= 0, 100, Math.Min(limit, 500))
+            Using conn As MySqlConnection = Await _connectionFactory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Using cmd As MySqlCommand = conn.CreateCommand()
+                    cmd.CommandText =
+                        "SELECT sr.ReturnDate, t.TransactionNumber, sr.ProductName, sr.QuantityReturned, sr.RefundAmount, COALESCE(sr.AuthorizedBy, '') AS AuthorizedBy " &
+                        "FROM Pos_SalesReturns sr " &
+                        "INNER JOIN Pos_SalesTransactions t ON t.Id = sr.OriginalTransactionId " &
+                        "WHERE t.CreditAccountId = @accId AND t.IsVoided = 0 AND sr.RefundPaymentMethod = @creditMethod " &
+                        "ORDER BY sr.ReturnDate DESC, sr.Id DESC LIMIT @lim;"
+                    cmd.Parameters.AddWithValue("@accId", creditAccountId)
+                    cmd.Parameters.AddWithValue("@creditMethod", CInt(PaymentMethod.Credit))
+                    cmd.Parameters.AddWithValue("@lim", normalizedLimit)
+                    Dim result As New List(Of CreditReturnHistoryItem)()
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                            result.Add(New CreditReturnHistoryItem() With {
+                                .ReturnDate = reader.GetUtcDateTime("ReturnDate"),
+                                .TransactionNumber = If(reader.GetNullableString("TransactionNumber"), String.Empty),
+                                .ProductName = If(reader.GetNullableString("ProductName"), String.Empty),
+                                .QuantityReturned = reader.GetInt32Safe("QuantityReturned"),
+                                .RefundAmount = reader.GetDecimalSafe("RefundAmount"),
+                                .AuthorizedBy = If(reader.GetNullableString("AuthorizedBy"), String.Empty)
+                            })
+                        End While
+                    End Using
+                    Return result
+                End Using
+            End Using
+        End Function
+
         Private Shared Function MapAccount(reader As MySqlDataReader) As CreditAccount
             Return New CreditAccount() With {
                 .Id = reader.GetInt32Safe("Id"),

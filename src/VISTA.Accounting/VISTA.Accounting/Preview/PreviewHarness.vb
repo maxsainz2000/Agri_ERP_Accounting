@@ -166,6 +166,14 @@ Namespace Preview
             Public Function CloseFinancialPeriodAsync(tx As IAccountingTransaction, id As Integer, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.CloseFinancialPeriodAsync
                 Return Task.FromResult(1)
             End Function
+
+            Public Function GetTamperIncidentCountAsync(Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.GetTamperIncidentCountAsync
+                Return Task.FromResult(0)
+            End Function
+
+            Public Function GetUnclosedPriorMonthlyPeriodCountAsync(manilaTodayStartUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.GetUnclosedPriorMonthlyPeriodCountAsync
+                Return Task.FromResult(0)
+            End Function
         End Class
 
         Private NotInheritable Class PreviewVatReportingStore
@@ -206,7 +214,8 @@ Namespace Preview
                 Return Task.FromResult(New VatReturn() With {
                     .Id = 1, .Year = 2026, .Period = 12, .PeriodType = VatReturnPeriodType.Monthly, .FormType = BirFormType.Form2550M,
                     .AmendmentNumber = 0, .TotalVatableSales = 85000D, .TotalVatExemptSales = 24000D, .TotalOutputVat = 10200D,
-                    .TotalVatablePurchases = 50000D, .TotalInputVat = 6000D, .VatPayable = 4200D, .FilingStatus = VatFilingStatus.Generated,
+                    .TotalVatablePurchases = 50000D, .TotalInputVat = 6000D, .VatPayable = 4200D, .FilingStatus = VatFilingStatus.Filed,
+                    .ExternalFilingReference = "EBIR-2026-12-004819",
                     .GeneratedAt = ManilaBusinessClock.UtcNow(), .IsVatRegisteredSnapshot = True, .RowVersion = 1UL
                 })
             End Function
@@ -415,12 +424,20 @@ Namespace Preview
                 Return Task.FromResult((1, "JE-ACC-2026-0001"))
             End Function
 
+            Public Function HasReversalEntryAsync(tx As IAccountingTransaction, journalEntryId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of Boolean) Implements IGeneralLedgerStore.HasReversalEntryAsync
+                Return Task.FromResult(False)
+            End Function
+
+            Public Function InsertActivityLogAsync(tx As IAccountingTransaction, entry As ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IGeneralLedgerStore.InsertActivityLogAsync
+                Return Task.CompletedTask
+            End Function
+
             Public Function GetJournalEntriesAsync(filter As JournalEntryFilter, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of JournalEntry)) Implements IGeneralLedgerStore.GetJournalEntriesAsync
                 Dim list As IReadOnlyList(Of JournalEntry) = Array.Empty(Of JournalEntry)()
                 Return Task.FromResult(list)
             End Function
 
-            Public Function GetJournalEntryByIdAsync(entryId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry) Implements IGeneralLedgerStore.GetJournalEntryByIdAsync
+            Public Function GetJournalEntryByIdAsync(entryId As Integer, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry) Implements IGeneralLedgerStore.GetJournalEntryByIdAsync
                 Return Task.FromResult(CType(Nothing, JournalEntry))
             End Function
 
@@ -454,6 +471,10 @@ Namespace Preview
 
             Public Function GetSubLedgerReconciliationRawAsync(startUtc As DateTime, endUtcExclusive As DateTime, asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of SubLedgerReconciliationRawData) Implements IGeneralLedgerStore.GetSubLedgerReconciliationRawAsync
                 Return Task.FromResult(New SubLedgerReconciliationRawData())
+            End Function
+
+            Public Function GetPeriodCloseReadinessRawAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of PeriodCloseReadinessRawData) Implements IGeneralLedgerStore.GetPeriodCloseReadinessRawAsync
+                Return Task.FromResult(New PeriodCloseReadinessRawData())
             End Function
 
             Public Function GetArAgingRawAsync(asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RawArAgingCandidate)) Implements IGeneralLedgerStore.GetArAgingRawAsync

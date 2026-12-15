@@ -168,7 +168,8 @@ Public Class PosOwnerShellForm
                     True,
                     _services?.PaymentIntent,
                     _services?.CashierShift,
-                    termId)
+                    termId,
+                    _services?.VatSettings)
                 If isPreview Then ctrl.LoadPreviewSampleData()
                 Return (ctrl, Function() ctrl.RefreshDataAsync())
             Case "Utang (Credit)", "Customer Utang"
@@ -202,6 +203,10 @@ Public Class PosOwnerShellForm
         Dim shiftCtrl As ShiftManagementControl = TryCast(created.Control, ShiftManagementControl)
         If shiftCtrl IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(subTabKey) Then
             Await shiftCtrl.SelectSubTabAsync(subTabKey)
+        End If
+        Dim credCtrl As CreditManagementControl = TryCast(created.Control, CreditManagementControl)
+        If credCtrl IsNot Nothing AndAlso String.Equals(subTabKey, "Aging", StringComparison.OrdinalIgnoreCase) Then
+            credCtrl.ApplyFilterPreset("Overdue")
         End If
         PosShellHelper.HostUserControl(pnlContentHost, created.Control, Nothing)
         If Not isPreview Then

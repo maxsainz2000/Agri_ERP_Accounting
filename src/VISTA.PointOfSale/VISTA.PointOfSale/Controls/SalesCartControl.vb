@@ -12,6 +12,7 @@ Imports VISTA.PointOfSale.Printing
 Imports VISTA.PointOfSale.Services
 Imports VISTA.Shared.Data
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Security
 Imports VISTA.Shared.UI
 
 Public Class SalesCartControl
@@ -25,6 +26,7 @@ Public Class SalesCartControl
     Private ReadOnly _terminalId As String
     Private ReadOnly _shiftService As CashierShiftService
     Private ReadOnly _paymentIntentService As PaymentIntentService
+    Private ReadOnly _authService As AuthenticationService
 
     Private _refreshCts As CancellationTokenSource
     Private _searchCts As CancellationTokenSource
@@ -35,6 +37,7 @@ Public Class SalesCartControl
     Private _heldCart As HeldCartSnapshot
     Private _cartDiscountAmount As Decimal = 0D
     Private _cartDiscountCategory As String = "Manual"
+    Private _cartDiscountAuthorizedBy As String
     Private _selectedCustomer As CreditAccount
     Private _vatConfig As New VatConfiguration() With {.IsVatRegistered = False, .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.03D, .BusinessName = "Villon Farm Supply"}
     Private _lastCalc As CheckoutCalculationResult
@@ -49,7 +52,8 @@ Public Class SalesCartControl
         printer As WinFormsReceiptPrinter,
         terminalId As String,
         Optional shiftService As CashierShiftService = Nothing,
-        Optional paymentIntentService As PaymentIntentService = Nothing)
+        Optional paymentIntentService As PaymentIntentService = Nothing,
+        Optional authService As AuthenticationService = Nothing)
 
         InitializeComponent()
         _checkoutService = checkoutService
@@ -60,6 +64,7 @@ Public Class SalesCartControl
         _terminalId = If(String.IsNullOrWhiteSpace(terminalId), "POS-01", terminalId.Trim())
         _shiftService = shiftService
         _paymentIntentService = paymentIntentService
+        _authService = authService
 
         ApplyTheme()
         ConfigureGrids()
@@ -151,7 +156,7 @@ Public Class SalesCartControl
         _catalogItems = New PosProductCatalogItem() {
             New PosProductCatalogItem() With {.ProductId = 1, .Sku = "FERT-001", .ProductName = "Complete Fertilizer 14-14-14", .DefaultVatTreatment = VatTreatment.Vatable, .RetailPrice = 1344D, .AvailableStock = 40, .IsActive = True},
             New PosProductCatalogItem() With {.ProductId = 11, .Sku = "SEED-001", .ProductName = "Hybrid Rice RC222", .DefaultVatTreatment = VatTreatment.Exempt, .RetailPrice = 656D, .AvailableStock = 25, .IsActive = True},
-            New PosProductCatalogItem() With {.ProductId = 6, .Sku = "PEST-001", .ProductName = "Malathion 57 EC", .DefaultVatTreatment = VatTreatment.Vatable, .RetailPrice = 480D, .AvailableStock = 18, .IsActive = True}
+            New PosProductCatalogItem() With {.ProductId = 6, .Sku = "PEST-001", .ProductName = "Malathion 57 EC", .DefaultVatTreatment = VatTreatment.Vatable, .RetailPrice = 480D, .AvailableStock = 5, .IsLowStock = True, .IsActive = True}
         }
         _cartLines.Clear()
         _cartLines.Add(New CartLineState() With {.ProductId = 1, .Sku = "FERT-001", .ProductName = "Complete Fertilizer 14-14-14", .Quantity = 1, .UnitPrice = 1344D, .AvailableStock = 40, .Treatment = VatTreatment.Vatable})
@@ -248,16 +253,16 @@ Public Class SalesCartControl
         colCatName.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colCatName.MinimumWidth = VistaDpiHelper.ScalePx(100, Me)
 
-        Dim colCatPrice = dgvCatalog.AddNotSortableColumn("colCatPrice", "Price", 78, VistaColumnKind.CriticalData)
+        Dim colCatPrice = dgvCatalog.AddNotSortableColumn("colCatPrice", "Price", 72, VistaColumnKind.CriticalData)
         colCatPrice.ApplyCurrencyColumn()
         colCatPrice.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
-        colCatPrice.Width = VistaDpiHelper.ScalePx(78, Me)
+        colCatPrice.Width = VistaDpiHelper.ScalePx(72, Me)
 
-        Dim colCatAvail = dgvCatalog.AddNotSortableColumn("colCatAvail", "Avail", 50, VistaColumnKind.CriticalData)
+        Dim colCatAvail = dgvCatalog.AddNotSortableColumn("colCatAvail", "Avail", 64, VistaColumnKind.CriticalData)
         colCatAvail.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colCatAvail.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
         colCatAvail.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
-        colCatAvail.Width = VistaDpiHelper.ScalePx(50, Me)
+        colCatAvail.Width = VistaDpiHelper.ScalePx(64, Me)
 
         dgvCart.Columns.Clear()
         Dim colCartItem = dgvCart.AddNotSortableColumn("colCartItem", "Item", 130, VistaColumnKind.EllipsizableText)
@@ -284,10 +289,13 @@ Public Class SalesCartControl
     Private Sub BindCatalogGrid()
         dgvCatalog.Rows.Clear()
         For Each item As PosProductCatalogItem In _catalogItems
-            Dim idx As Integer = dgvCatalog.Rows.Add(item.ProductName, item.RetailPrice, item.AvailableStock)
+            Dim availText As String = If(item.AvailableStock > 0 AndAlso item.IsLowStock, $"Low ({item.AvailableStock})", item.AvailableStock.ToString(CultureInfo.InvariantCulture))
+            Dim idx As Integer = dgvCatalog.Rows.Add(item.ProductName, item.RetailPrice, availText)
             dgvCatalog.Rows(idx).Tag = item
             If item.AvailableStock <= 0 Then
                 dgvCatalog.Rows(idx).DefaultCellStyle.ForeColor = UiThemePalette.Muted
+            ElseIf item.IsLowStock Then
+                dgvCatalog.Rows(idx).Cells("colCatAvail").ApplyStatusCellStyle(VistaStatusTone.Warning)
             End If
         Next
     End Sub
@@ -337,6 +345,7 @@ Public Class SalesCartControl
             _lastCalc = Nothing
             _cartDiscountAmount = 0D
             _cartDiscountCategory = "Manual"
+            _cartDiscountAuthorizedBy = Nothing
             nudTendered.Value = 0D
             dgvCart.Rows.Clear()
             lblSubtotalVal.Text = "₱0.00"
@@ -349,6 +358,12 @@ Public Class SalesCartControl
         End If
 
         Dim rawSubtotal As Decimal = _cartLines.Sum(Function(l) Math.Round(CDec(l.Quantity) * l.UnitPrice, 2, MidpointRounding.ToEven))
+        If SessionContext.IsAuthenticated AndAlso SessionContext.CurrentRole = UserRole.Cashier AndAlso
+           _cartDiscountAmount > Math.Round(rawSubtotal * 0.20D, 2, MidpointRounding.ToEven) AndAlso
+           String.IsNullOrWhiteSpace(_cartDiscountAuthorizedBy) Then
+            _cartDiscountAmount = 0D
+            _cartDiscountCategory = "Manual"
+        End If
         Dim discountExceedsSubtotal As Boolean = (_cartDiscountAmount > rawSubtotal)
         Dim calcInputs As List(Of CheckoutCalculationInput) = _cartLines.Select(
             Function(l) New CheckoutCalculationInput() With {
@@ -600,10 +615,11 @@ Public Class SalesCartControl
     Private Sub OpenDiscountDialog()
         If _cartLines.Count = 0 Then Return
         Dim subTotal As Decimal = _cartLines.Sum(Function(l) Math.Round(CDec(l.Quantity) * l.UnitPrice, 2, MidpointRounding.ToEven))
-        Using dlg As New CartDiscountDialog(subTotal, _cartDiscountAmount, _cartDiscountCategory)
+        Using dlg As New CartDiscountDialog(subTotal, _cartDiscountAmount, _cartDiscountCategory, _authService)
             If dlg.ShowDialog(Me) = DialogResult.OK Then
                 _cartDiscountAmount = dlg.DiscountAmount
                 _cartDiscountCategory = dlg.DiscountCategory
+                _cartDiscountAuthorizedBy = dlg.DiscountAuthorizedBy
                 RecalculateAndBindCart()
             End If
         End Using
@@ -619,6 +635,7 @@ Public Class SalesCartControl
         _heldCart = New HeldCartSnapshot() With {
             .CartDiscountAmount = _cartDiscountAmount,
             .CartDiscountCategory = _cartDiscountCategory,
+            .DiscountAuthorizedBy = _cartDiscountAuthorizedBy,
             .SelectedCustomerId = If(_selectedCustomer IsNot Nothing, CType(_selectedCustomer.Id, Integer?), Nothing),
             .SelectedCustomerName = If(_selectedCustomer IsNot Nothing, _selectedCustomer.CustomerName, Nothing),
             .Lines = _cartLines.Select(Function(l) New CartLineState() With {
@@ -647,6 +664,7 @@ Public Class SalesCartControl
         _cartLines.Clear()
         _cartDiscountAmount = snapshot.CartDiscountAmount
         _cartDiscountCategory = If(String.IsNullOrWhiteSpace(snapshot.CartDiscountCategory), "Manual", snapshot.CartDiscountCategory)
+        _cartDiscountAuthorizedBy = snapshot.DiscountAuthorizedBy
 
         CancelPendingRefresh()
         _refreshCts = New CancellationTokenSource()
@@ -800,6 +818,7 @@ Public Class SalesCartControl
                 }).ToList(),
                 .CartDiscountAmount = _cartDiscountAmount,
                 .DiscountCategory = _cartDiscountCategory,
+                .DiscountAuthorizedBy = _cartDiscountAuthorizedBy,
                 .ExpectedIsVatRegistered = _vatConfig.IsVatRegistered,
                 .ExpectedVatAmount = _lastCalc.VatAmount,
                 .ExpectedGrandTotal = _lastCalc.GrandTotal,
@@ -898,6 +917,7 @@ Public Class SalesCartControl
         _cartLines.Clear()
         _cartDiscountAmount = 0D
         _cartDiscountCategory = "Manual"
+        _cartDiscountAuthorizedBy = Nothing
         _selectedCustomer = Nothing
         nudTendered.Value = 0D
         cboPaymentMethod.SelectedIndex = 0

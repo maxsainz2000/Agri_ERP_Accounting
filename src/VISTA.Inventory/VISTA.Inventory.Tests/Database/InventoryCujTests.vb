@@ -98,7 +98,7 @@ Namespace Database
             Dim catSvc As New ProductCatalogService(txRunner, catalogStore, opsStore)
             Dim expSvc As New ExpiryTrackingService(txRunner, catalogStore, opsStore)
             Dim shrSvc As New ShrinkageService(txRunner, catalogStore, opsStore)
-            Dim audSvc As New InventoryAuditService(txRunner, catalogStore, opsStore)
+            Dim audSvc As New InventoryAuditService(txRunner, catalogStore, opsStore, anaStore)
             Dim dashSvc As New StockDashboardService(anaStore)
             Dim authSvc As New AuthenticationService(invFactory)
 

@@ -9,6 +9,7 @@ Imports MySqlConnector
 Imports VISTA.Accounting.Domain
 Imports VISTA.Shared.Data
 Imports VISTA.Shared.Finance
+Imports VISTA.Shared.Security
 
 Namespace Repositories
     Public NotInheritable Class GeneralLedgerStore
@@ -291,10 +292,12 @@ Namespace Repositories
             Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
                 cmd.Transaction = mysqlTx.Transaction
                 cmd.CommandText =
-                    "SELECT Id, JournalNumber, EntryType, SourceApp, SourceReference, PeriodId, EntryDateUtc, Description, CreatedBy, CreatedAt " &
-                    "FROM Acc_JournalEntries " &
-                    "WHERE SourceReference = @exact OR SourceReference LIKE @amendPattern " &
-                    "ORDER BY Id DESC LIMIT 1;"
+                    "SELECT e.Id, e.JournalNumber, e.EntryType, e.SourceApp, e.SourceReference, e.PeriodId, e.EntryDateUtc, e.Description, e.CreatedBy, e.CreatedAt, " &
+                    "e.ReversedJournalEntryId, " &
+                    "EXISTS (SELECT 1 FROM Acc_JournalEntries r WHERE r.ReversedJournalEntryId = e.Id) AS IsReversed " &
+                    "FROM Acc_JournalEntries e " &
+                    "WHERE e.SourceReference = @exact OR e.SourceReference LIKE @amendPattern " &
+                    "ORDER BY e.Id DESC LIMIT 1;"
                 cmd.Parameters.AddWithValue("@exact", baseSourceRef)
                 cmd.Parameters.AddWithValue("@amendPattern", baseSourceRef & "-A%")
                 Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
@@ -401,8 +404,8 @@ Namespace Repositories
                 insEntry.Transaction = mysqlTx.Transaction
                 insEntry.CommandText =
                     "INSERT INTO Acc_JournalEntries " &
-                    "(JournalNumber, EntryType, SourceApp, SourceReference, PeriodId, EntryDateUtc, Description, CreatedBy, CreatedAt) " &
-                    "VALUES (@jno, @etype, @app, @sref, @pid, @edate, @desc, @cby, @cat); " &
+                    "(JournalNumber, EntryType, SourceApp, SourceReference, PeriodId, EntryDateUtc, Description, ReversedJournalEntryId, CreatedBy, CreatedAt) " &
+                    "VALUES (@jno, @etype, @app, @sref, @pid, @edate, @desc, @revId, @cby, @cat); " &
                     "SELECT LAST_INSERT_ID();"
                 insEntry.Parameters.AddWithValue("@jno", journalNumber)
                 insEntry.Parameters.AddWithValue("@etype", CInt(draft.EntryType))
@@ -411,6 +414,7 @@ Namespace Repositories
                 insEntry.Parameters.AddWithValue("@pid", draft.PeriodId)
                 AddUtcDateTimeParam(insEntry, "@edate", draft.EntryDateUtc)
                 insEntry.Parameters.AddWithValue("@desc", description)
+                insEntry.Parameters.AddWithValue("@revId", If(draft.ReversedJournalEntryId.HasValue, CObj(draft.ReversedJournalEntryId.Value), DBNull.Value))
                 insEntry.Parameters.AddWithValue("@cby", draft.CreatedBy)
                 AddUtcDateTimeParam(insEntry, "@cat", createdAtUtc)
                 entryId = Convert.ToInt32(Await insEntry.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
@@ -435,6 +439,35 @@ Namespace Repositories
             Return (entryId, journalNumber)
         End Function
 
+        Public Async Function HasReversalEntryAsync(
+            tx As IAccountingTransaction,
+            journalEntryId As Integer,
+            Optional ct As CancellationToken = Nothing) As Task(Of Boolean) Implements IGeneralLedgerStore.HasReversalEntryAsync
+
+            Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
+            If mysqlTx Is Nothing Then Throw New ArgumentNullException(NameOf(tx))
+
+            Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                cmd.Transaction = mysqlTx.Transaction
+                cmd.CommandText = "SELECT 1 FROM Acc_JournalEntries WHERE ReversedJournalEntryId = @id LIMIT 1;"
+                cmd.Parameters.AddWithValue("@id", journalEntryId)
+                Dim scalar As Object = Await cmd.ExecuteScalarAsync(ct).ConfigureAwait(False)
+                Return scalar IsNot Nothing AndAlso scalar IsNot DBNull.Value
+            End Using
+        End Function
+
+        Public Async Function InsertActivityLogAsync(
+            tx As IAccountingTransaction,
+            entry As ActivityLogEntry,
+            Optional ct As CancellationToken = Nothing) As Task Implements IGeneralLedgerStore.InsertActivityLogAsync
+
+            Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
+            If mysqlTx Is Nothing Then Throw New ArgumentNullException(NameOf(tx))
+            If entry Is Nothing Then Throw New ArgumentNullException(NameOf(entry))
+
+            Await ActivityLogWriter.InsertInTransactionAsync(mysqlTx.Connection, mysqlTx.Transaction, entry, ct).ConfigureAwait(False)
+        End Function
+
         Public Async Function GetJournalEntriesAsync(
             filter As JournalEntryFilter,
             Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of JournalEntry)) Implements IGeneralLedgerStore.GetJournalEntriesAsync
@@ -444,7 +477,8 @@ Namespace Repositories
                 Using cmd As MySqlCommand = conn.CreateCommand()
                     Dim sql As New StringBuilder(
                         "SELECT e.Id, e.JournalNumber, e.EntryType, e.SourceApp, e.SourceReference, e.PeriodId, " &
-                        "e.EntryDateUtc, e.Description, e.CreatedBy, e.CreatedAt, " &
+                        "e.EntryDateUtc, e.Description, e.CreatedBy, e.CreatedAt, e.ReversedJournalEntryId, " &
+                        "EXISTS (SELECT 1 FROM Acc_JournalEntries r WHERE r.ReversedJournalEntryId = e.Id) AS IsReversed, " &
                         "COALESCE((SELECT SUM(l.Debit) FROM Acc_JournalEntryLines l WHERE l.JournalEntryId = e.Id), 0.00) AS TotalDebit, " &
                         "COALESCE((SELECT SUM(l.Credit) FROM Acc_JournalEntryLines l WHERE l.JournalEntryId = e.Id), 0.00) AS TotalCredit " &
                         "FROM Acc_JournalEntries e WHERE 1=1")
@@ -497,14 +531,43 @@ Namespace Repositories
 
         Public Async Function GetJournalEntryByIdAsync(
             entryId As Integer,
+            Optional tx As IAccountingTransaction = Nothing,
+            Optional lockMode As RowLockMode = RowLockMode.None,
             Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry) Implements IGeneralLedgerStore.GetJournalEntryByIdAsync
+
+            Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
+            Dim lockSuffix As String = If(lockMode = RowLockMode.ForUpdate, " FOR UPDATE", If(lockMode = RowLockMode.Share, " LOCK IN SHARE MODE", String.Empty))
+            Dim sql As String =
+                "SELECT e.Id, e.JournalNumber, e.EntryType, e.SourceApp, e.SourceReference, e.PeriodId, " &
+                "e.EntryDateUtc, e.Description, e.CreatedBy, e.CreatedAt, e.ReversedJournalEntryId, " &
+                "EXISTS (SELECT 1 FROM Acc_JournalEntries r WHERE r.ReversedJournalEntryId = e.Id) AS IsReversed " &
+                $"FROM Acc_JournalEntries e WHERE e.Id = @id LIMIT 1{lockSuffix};"
+
+            If mysqlTx IsNot Nothing Then
+                Dim header As JournalEntry = Nothing
+                Using cmd As MySqlCommand = mysqlTx.Connection.CreateCommand()
+                    cmd.Transaction = mysqlTx.Transaction
+                    cmd.CommandText = sql
+                    cmd.Parameters.AddWithValue("@id", entryId)
+                    Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                        If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
+                            header = MapJournalEntryHeader(reader)
+                        End If
+                    End Using
+                End Using
+                If header Is Nothing Then
+                    Return Nothing
+                End If
+                header.Lines = Await LoadJournalLinesAsync(mysqlTx.Connection, mysqlTx.Transaction, header.Id, ct).ConfigureAwait(False)
+                header.TotalDebit = Math.Round(header.Lines.Sum(Function(l) l.Debit), 2, MidpointRounding.ToEven)
+                header.TotalCredit = Math.Round(header.Lines.Sum(Function(l) l.Credit), 2, MidpointRounding.ToEven)
+                Return header
+            End If
 
             Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
                 Dim header As JournalEntry = Nothing
                 Using cmd As MySqlCommand = conn.CreateCommand()
-                    cmd.CommandText =
-                        "SELECT Id, JournalNumber, EntryType, SourceApp, SourceReference, PeriodId, EntryDateUtc, Description, CreatedBy, CreatedAt " &
-                        "FROM Acc_JournalEntries WHERE Id = @id LIMIT 1;"
+                    cmd.CommandText = sql
                     cmd.Parameters.AddWithValue("@id", entryId)
                     Using reader As MySqlDataReader = Await cmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
                         If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
@@ -680,132 +743,240 @@ Namespace Repositories
             asOfUtcExclusive As DateTime,
             Optional ct As CancellationToken = Nothing) As Task(Of SubLedgerReconciliationRawData) Implements IGeneralLedgerStore.GetSubLedgerReconciliationRawAsync
 
-            Dim raw As New SubLedgerReconciliationRawData()
             Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
-                ' 1. Control accounts + unfiled VAT balances as of end of queried period
-                Using glCtrlCmd As MySqlCommand = conn.CreateCommand()
-                    glCtrlCmd.CommandText =
-                        "SELECT " &
-                        "COALESCE(SUM(CASE WHEN l.AccountCode = '1120' THEN l.Debit - l.Credit ELSE 0.00 END), 0.00) AS GlAr, " &
-                        "COALESCE(SUM(CASE WHEN l.AccountCode = '2010' THEN l.Credit - l.Debit ELSE 0.00 END), 0.00) AS GlAp, " &
-                        "COALESCE(SUM(CASE WHEN l.AccountCode = '1200' THEN l.Debit - l.Credit ELSE 0.00 END), 0.00) AS GlInv, " &
-                        "COALESCE(SUM(CASE WHEN l.AccountCode = '2110' THEN l.Credit - l.Debit WHEN l.AccountCode = '1150' THEN -(l.Debit - l.Credit) ELSE 0.00 END), 0.00) AS GlUnfiledVat " &
-                        "FROM Acc_JournalEntryLines l " &
-                        "INNER JOIN Acc_JournalEntries e ON e.Id = l.JournalEntryId " &
-                        "WHERE e.EntryDateUtc < @asOfUtc AND l.AccountCode IN ('1120', '2010', '1200', '2110', '1150');"
-                    AddUtcDateTimeParam(glCtrlCmd, "@asOfUtc", asOfUtcExclusive)
-                    Using reader As MySqlDataReader = Await glCtrlCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
-                        If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
-                            raw.GlArBalance = reader.GetDecimalSafe("GlAr")
-                            raw.GlApBalance = reader.GetDecimalSafe("GlAp")
-                            raw.GlInventoryBalance = reader.GetDecimalSafe("GlInv")
-                            raw.GlUnfiledNetVat = reader.GetDecimalSafe("GlUnfiledVat")
+                Return Await ReadSubLedgerReconciliationRawAsync(conn, Nothing, startUtc, endUtcExclusive, asOfUtcExclusive, ct).ConfigureAwait(False)
+            End Using
+        End Function
+
+        Public Async Function GetPeriodCloseReadinessRawAsync(
+            startUtc As DateTime,
+            endUtcExclusive As DateTime,
+            Optional tx As IAccountingTransaction = Nothing,
+            Optional ct As CancellationToken = Nothing) As Task(Of PeriodCloseReadinessRawData) Implements IGeneralLedgerStore.GetPeriodCloseReadinessRawAsync
+
+            Dim mysqlTx As MySqlAccountingTransaction = UnwrapTransaction(tx)
+            If mysqlTx IsNot Nothing Then
+                Return Await ReadPeriodCloseReadinessRawAsync(mysqlTx.Connection, mysqlTx.Transaction, startUtc, endUtcExclusive, ct).ConfigureAwait(False)
+            End If
+
+            Using conn As MySqlConnection = Await _factory.OpenConnectionAsync(ct).ConfigureAwait(False)
+                Return Await ReadPeriodCloseReadinessRawAsync(conn, Nothing, startUtc, endUtcExclusive, ct).ConfigureAwait(False)
+            End Using
+        End Function
+
+        Private Shared Async Function ReadPeriodCloseReadinessRawAsync(
+            conn As MySqlConnection,
+            mysqlTx As MySqlTransaction,
+            startUtc As DateTime,
+            endUtcExclusive As DateTime,
+            ct As CancellationToken) As Task(Of PeriodCloseReadinessRawData)
+
+            Dim raw As New PeriodCloseReadinessRawData()
+
+            Using cntCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then cntCmd.Transaction = mysqlTx
+                cntCmd.CommandText =
+                    "SELECT " &
+                    "(SELECT COUNT(*) FROM Pos_CashierShifts WHERE Status = 1 AND OpenedAtUtc < @endUtc) AS OpenShifts, " &
+                    "(SELECT COUNT(*) FROM Pos_PaymentIntents WHERE Status IN ('PaidUnreconciled', 'RefundingUnreconciled', 'RefundingVoid') AND CreatedAtUtc < @endUtc) AS UnresolvedIntents, " &
+                    "(SELECT COUNT(*) FROM Pos_PaymentIntents WHERE Status = 'Pending' AND CreatedAtUtc < @endUtc) AS PendingIntents, " &
+                    "(SELECT COUNT(*) FROM Pur_PurchaseOrders WHERE IsDeleted = 0 AND Status = 3 AND OrderDate < @endUtc) AS UnverifiedPos;"
+                AddUtcDateTimeParam(cntCmd, "@endUtc", endUtcExclusive)
+                Using reader As MySqlDataReader = Await cntCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                    If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
+                        raw.OpenCashierShiftCount = reader.GetInt32Safe("OpenShifts")
+                        raw.UnresolvedPaymentIntentCount = reader.GetInt32Safe("UnresolvedIntents")
+                        raw.PendingPaymentIntentCount = reader.GetInt32Safe("PendingIntents")
+                        raw.UnverifiedReceivedPoCount = reader.GetInt32Safe("UnverifiedPos")
+                    End If
+                End Using
+            End Using
+
+            Dim startManila As Date = ManilaBusinessClock.ToManila(startUtc).Date
+            Dim lastInclusiveManila As Date = ManilaBusinessClock.ToManila(endUtcExclusive.AddTicks(-1)).Date
+            If lastInclusiveManila < startManila Then
+                lastInclusiveManila = startManila
+            End If
+
+            Dim filedMonthly As New HashSet(Of (Year As Integer, Period As Integer))()
+            Dim filedQuarterly As New HashSet(Of (Year As Integer, Period As Integer))()
+            Using vatCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then vatCmd.Transaction = mysqlTx
+                vatCmd.CommandText =
+                    "SELECT DISTINCT Year, Period, PeriodType " &
+                    "FROM Acc_VatReturns " &
+                    "WHERE FilingStatus >= 2 AND Year BETWEEN @startYr AND @endYr;"
+                vatCmd.Parameters.AddWithValue("@startYr", startManila.Year)
+                vatCmd.Parameters.AddWithValue("@endYr", lastInclusiveManila.Year)
+                Using reader As MySqlDataReader = Await vatCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                    While Await reader.ReadAsync(ct).ConfigureAwait(False)
+                        Dim yr As Integer = reader.GetInt32Safe("Year")
+                        Dim pd As Integer = reader.GetInt32Safe("Period")
+                        Dim pt As Integer = reader.GetInt32Safe("PeriodType")
+                        If pt = CInt(VatReturnPeriodType.Monthly) Then
+                            filedMonthly.Add((yr, pd))
+                        ElseIf pt = CInt(VatReturnPeriodType.Quarterly) Then
+                            filedQuarterly.Add((yr, pd))
                         End If
-                    End Using
+                    End While
                 End Using
+            End Using
 
-                ' 2. Sub-ledger AR, AP, Inventory batch GL cost
-                Using subBalCmd As MySqlCommand = conn.CreateCommand()
-                    subBalCmd.CommandText =
-                        "SELECT " &
-                        "COALESCE((SELECT ROUND(SUM(CurrentBalance), 2) FROM Pos_CreditAccounts WHERE IsDeleted = 0), 0.00) AS SubAr, " &
-                        "COALESCE((SELECT ROUND(SUM(CASE WHEN IsPaid = 0 THEN Balance ELSE 0.0000 END), 2) FROM Pur_AccountsPayable), 0.00) AS SubAp, " &
-                        "COALESCE((SELECT ROUND(SUM(RemainingGlCost), 2) FROM Inv_StockBatches WHERE QuantityRemaining > 0), 0.00) AS SubInv;"
-                    Using reader As MySqlDataReader = Await subBalCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
-                        If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
-                            raw.SubLedgerArBalance = reader.GetDecimalSafe("SubAr")
-                            raw.SubLedgerApBalance = reader.GetDecimalSafe("SubAp")
-                            raw.SubLedgerInventoryBalance = reader.GetDecimalSafe("SubInv")
-                        End If
-                    End Using
+            Dim uncoveredMonths As Integer = 0
+            Dim cursor As New Date(startManila.Year, startManila.Month, 1)
+            Dim endMonth As New Date(lastInclusiveManila.Year, lastInclusiveManila.Month, 1)
+            While cursor <= endMonth
+                Dim qtr As Integer = ((cursor.Month - 1) \ 3) + 1
+                If Not filedMonthly.Contains((cursor.Year, cursor.Month)) AndAlso Not filedQuarterly.Contains((cursor.Year, qtr)) Then
+                    uncoveredMonths += 1
+                End If
+                cursor = cursor.AddMonths(1)
+            End While
+            raw.UncoveredBirPeriodCount = uncoveredMonths
+            raw.ReconciliationRaw = Await ReadSubLedgerReconciliationRawAsync(conn, mysqlTx, startUtc, endUtcExclusive, endUtcExclusive, ct).ConfigureAwait(False)
+            Return raw
+        End Function
+
+        Private Shared Async Function ReadSubLedgerReconciliationRawAsync(
+            conn As MySqlConnection,
+            mysqlTx As MySqlTransaction,
+            startUtc As DateTime,
+            endUtcExclusive As DateTime,
+            asOfUtcExclusive As DateTime,
+            ct As CancellationToken) As Task(Of SubLedgerReconciliationRawData)
+
+            Dim raw As New SubLedgerReconciliationRawData()
+            ' 1. Control accounts + unfiled VAT balances as of end of queried period
+            Using glCtrlCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then glCtrlCmd.Transaction = mysqlTx
+                glCtrlCmd.CommandText =
+                    "SELECT " &
+                    "COALESCE(SUM(CASE WHEN l.AccountCode = '1120' THEN l.Debit - l.Credit ELSE 0.00 END), 0.00) AS GlAr, " &
+                    "COALESCE(SUM(CASE WHEN l.AccountCode = '2010' THEN l.Credit - l.Debit ELSE 0.00 END), 0.00) AS GlAp, " &
+                    "COALESCE(SUM(CASE WHEN l.AccountCode = '1200' THEN l.Debit - l.Credit ELSE 0.00 END), 0.00) AS GlInv, " &
+                    "COALESCE(SUM(CASE WHEN l.AccountCode = '2110' THEN l.Credit - l.Debit WHEN l.AccountCode = '1150' THEN -(l.Debit - l.Credit) ELSE 0.00 END), 0.00) AS GlUnfiledVat " &
+                    "FROM Acc_JournalEntryLines l " &
+                    "INNER JOIN Acc_JournalEntries e ON e.Id = l.JournalEntryId " &
+                    "WHERE e.EntryDateUtc < @asOfUtc AND l.AccountCode IN ('1120', '2010', '1200', '2110', '1150');"
+                AddUtcDateTimeParam(glCtrlCmd, "@asOfUtc", asOfUtcExclusive)
+                Using reader As MySqlDataReader = Await glCtrlCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                    If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
+                        raw.GlArBalance = reader.GetDecimalSafe("GlAr")
+                        raw.GlApBalance = reader.GetDecimalSafe("GlAp")
+                        raw.GlInventoryBalance = reader.GetDecimalSafe("GlInv")
+                        raw.GlUnfiledNetVat = reader.GetDecimalSafe("GlUnfiledVat")
+                    End If
                 End Using
+            End Using
 
-                ' 3. Sub-ledger unfiled Net VAT (OutputVat - InputVat for Manila months not covered by a filed 2550M/2550Q)
-                Dim unfiledOutVat As Decimal = 0D
-                Using outVatCmd As MySqlCommand = conn.CreateCommand()
-                    outVatCmd.CommandText =
-                        "SELECT COALESCE(ROUND(SUM(rr.OutputVat), 2), 0.00) " &
-                        "FROM Acc_RevenueRecords rr " &
-                        "WHERE rr.RecordDate < @asOfUtc " &
-                        "AND NOT EXISTS (" &
-                        "    SELECT 1 FROM Acc_VatReturns vr " &
-                        "    WHERE vr.FilingStatus >= 2 " &
-                        "      AND ((vr.FormType = 0 AND vr.Year = YEAR(rr.RecordDate + INTERVAL 8 HOUR) AND vr.Period = MONTH(rr.RecordDate + INTERVAL 8 HOUR)) " &
-                        "        OR (vr.FormType = 1 AND vr.Year = YEAR(rr.RecordDate + INTERVAL 8 HOUR) AND vr.Period = QUARTER(rr.RecordDate + INTERVAL 8 HOUR)))" &
-                        ");"
-                    AddUtcDateTimeParam(outVatCmd, "@asOfUtc", asOfUtcExclusive)
-                    unfiledOutVat = Convert.ToDecimal(Await outVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+            ' 2. Sub-ledger AR, AP, Inventory batch GL cost
+            Using subBalCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then subBalCmd.Transaction = mysqlTx
+                subBalCmd.CommandText =
+                    "SELECT " &
+                    "COALESCE((SELECT ROUND(SUM(CurrentBalance), 2) FROM Pos_CreditAccounts WHERE IsDeleted = 0), 0.00) AS SubAr, " &
+                    "COALESCE((SELECT ROUND(SUM(CASE WHEN IsPaid = 0 THEN Balance ELSE 0.0000 END), 2) FROM Pur_AccountsPayable), 0.00) AS SubAp, " &
+                    "COALESCE((SELECT ROUND(SUM(RemainingGlCost), 2) FROM Inv_StockBatches WHERE QuantityRemaining > 0), 0.00) AS SubInv;"
+                Using reader As MySqlDataReader = Await subBalCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                    If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
+                        raw.SubLedgerArBalance = reader.GetDecimalSafe("SubAr")
+                        raw.SubLedgerApBalance = reader.GetDecimalSafe("SubAp")
+                        raw.SubLedgerInventoryBalance = reader.GetDecimalSafe("SubInv")
+                    End If
                 End Using
+            End Using
 
-                Dim unfiledInVatReceipts As Decimal = 0D
-                Using inVatCmd As MySqlCommand = conn.CreateCommand()
-                    inVatCmd.CommandText =
-                        "SELECT COALESCE(SUM(grl.VatAmount), 0.0000) " &
-                        "FROM Pur_GoodsReceiptLines grl " &
-                        "INNER JOIN Pur_GoodsReceipts gr ON gr.Id = grl.GoodsReceiptId " &
-                        "WHERE gr.ReceivedDate < @asOfUtc AND grl.VatClassification = 0 AND grl.QuantityReceived > 0 " &
-                        "AND NOT EXISTS (" &
-                        "    SELECT 1 FROM Acc_VatReturns vr " &
-                        "    WHERE vr.FilingStatus >= 2 " &
-                        "      AND ((vr.FormType = 0 AND vr.Year = YEAR(gr.ReceivedDate + INTERVAL 8 HOUR) AND vr.Period = MONTH(gr.ReceivedDate + INTERVAL 8 HOUR)) " &
-                        "        OR (vr.FormType = 1 AND vr.Year = YEAR(gr.ReceivedDate + INTERVAL 8 HOUR) AND vr.Period = QUARTER(gr.ReceivedDate + INTERVAL 8 HOUR)))" &
-                        ");"
-                    AddUtcDateTimeParam(inVatCmd, "@asOfUtc", asOfUtcExclusive)
-                    unfiledInVatReceipts = Convert.ToDecimal(Await inVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+            ' 3. Sub-ledger unfiled Net VAT (OutputVat - InputVat for Manila months not covered by a filed 2550M/2550Q)
+            Dim unfiledOutVat As Decimal = 0D
+            Using outVatCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then outVatCmd.Transaction = mysqlTx
+                outVatCmd.CommandText =
+                    "SELECT COALESCE(ROUND(SUM(rr.OutputVat), 2), 0.00) " &
+                    "FROM Acc_RevenueRecords rr " &
+                    "WHERE rr.RecordDate < @asOfUtc " &
+                    "AND NOT EXISTS (" &
+                    "    SELECT 1 FROM Acc_VatReturns vr " &
+                    "    WHERE vr.FilingStatus >= 2 " &
+                    "      AND ((vr.FormType = 0 AND vr.Year = YEAR(rr.RecordDate + INTERVAL 8 HOUR) AND vr.Period = MONTH(rr.RecordDate + INTERVAL 8 HOUR)) " &
+                    "        OR (vr.FormType = 1 AND vr.Year = YEAR(rr.RecordDate + INTERVAL 8 HOUR) AND vr.Period = QUARTER(rr.RecordDate + INTERVAL 8 HOUR)))" &
+                    ");"
+                AddUtcDateTimeParam(outVatCmd, "@asOfUtc", asOfUtcExclusive)
+                unfiledOutVat = Convert.ToDecimal(Await outVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+            End Using
+
+            Dim unfiledInVatReceipts As Decimal = 0D
+            Using inVatCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then inVatCmd.Transaction = mysqlTx
+                inVatCmd.CommandText =
+                    "SELECT COALESCE(SUM(grl.VatAmount), 0.0000) " &
+                    "FROM Pur_GoodsReceiptLines grl " &
+                    "INNER JOIN Pur_GoodsReceipts gr ON gr.Id = grl.GoodsReceiptId " &
+                    "WHERE gr.ReceivedDate < @asOfUtc AND grl.VatClassification = 0 AND grl.QuantityReceived > 0 " &
+                    "AND NOT EXISTS (" &
+                    "    SELECT 1 FROM Acc_VatReturns vr " &
+                    "    WHERE vr.FilingStatus >= 2 " &
+                    "      AND ((vr.FormType = 0 AND vr.Year = YEAR(gr.ReceivedDate + INTERVAL 8 HOUR) AND vr.Period = MONTH(gr.ReceivedDate + INTERVAL 8 HOUR)) " &
+                    "        OR (vr.FormType = 1 AND vr.Year = YEAR(gr.ReceivedDate + INTERVAL 8 HOUR) AND vr.Period = QUARTER(gr.ReceivedDate + INTERVAL 8 HOUR)))" &
+                    ");"
+                AddUtcDateTimeParam(inVatCmd, "@asOfUtc", asOfUtcExclusive)
+                unfiledInVatReceipts = Convert.ToDecimal(Await inVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+            End Using
+
+            Dim unfiledInVatReturns As Decimal = 0D
+            Using rtvVatCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then rtvVatCmd.Transaction = mysqlTx
+                rtvVatCmd.CommandText =
+                    "SELECT COALESCE(SUM(vrl.VatAmountReversal), 0.0000) " &
+                    "FROM Pur_VendorReturnLines vrl " &
+                    "INNER JOIN Pur_VendorReturns vr ON vr.Id = vrl.VendorReturnId " &
+                    "WHERE vr.ReturnDate < @asOfUtc AND vrl.VatClassification = 0 AND vrl.QuantityReturned > 0 " &
+                    "AND NOT EXISTS (" &
+                    "    SELECT 1 FROM Acc_VatReturns vatr " &
+                    "    WHERE vatr.FilingStatus >= 2 " &
+                    "      AND ((vatr.FormType = 0 AND vatr.Year = YEAR(vr.ReturnDate + INTERVAL 8 HOUR) AND vatr.Period = MONTH(vr.ReturnDate + INTERVAL 8 HOUR)) " &
+                    "        OR (vatr.FormType = 1 AND vatr.Year = YEAR(vr.ReturnDate + INTERVAL 8 HOUR) AND vatr.Period = QUARTER(vr.ReturnDate + INTERVAL 8 HOUR)))" &
+                    ");"
+                AddUtcDateTimeParam(rtvVatCmd, "@asOfUtc", asOfUtcExclusive)
+                unfiledInVatReturns = Convert.ToDecimal(Await rtvVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
+            End Using
+
+            Dim unfiledInVat As Decimal = Math.Round(unfiledInVatReceipts - unfiledInVatReturns, 2, MidpointRounding.ToEven)
+            raw.SubLedgerUnfiledNetVat = Math.Round(unfiledOutVat - unfiledInVat, 2, MidpointRounding.ToEven)
+
+            ' 4. Operational Revenue & Expenses for queried period (supports custom Expense accounts outside 6xxx)
+            Using opGlCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then opGlCmd.Transaction = mysqlTx
+                opGlCmd.CommandText =
+                    "SELECT " &
+                    "COALESCE(SUM(CASE WHEN l.AccountCode IN ('4010', '4020') THEN l.Credit - l.Debit ELSE 0.00 END), 0.00) AS GlOpRev, " &
+                    "COALESCE(SUM(CASE WHEN c.AccountType = 'Expense' AND l.AccountCode NOT IN ('5010', '5030', '6070', '6080') THEN l.Debit - l.Credit ELSE 0.00 END), 0.00) AS GlOpExp " &
+                    "FROM Acc_JournalEntryLines l " &
+                    "INNER JOIN Acc_JournalEntries e ON e.Id = l.JournalEntryId " &
+                    "INNER JOIN Acc_ChartOfAccounts c ON c.AccountCode = l.AccountCode " &
+                    "WHERE e.EntryType = 2 AND e.EntryDateUtc >= @startUtc AND e.EntryDateUtc < @endUtc;"
+                AddUtcDateTimeParam(opGlCmd, "@startUtc", startUtc)
+                AddUtcDateTimeParam(opGlCmd, "@endUtc", endUtcExclusive)
+                Using reader As MySqlDataReader = Await opGlCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                    If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
+                        raw.GlOperationalRevenue = reader.GetDecimalSafe("GlOpRev")
+                        raw.GlOperationalExpenses = reader.GetDecimalSafe("GlOpExp")
+                    End If
                 End Using
+            End Using
 
-                Dim unfiledInVatReturns As Decimal = 0D
-                Using rtvVatCmd As MySqlCommand = conn.CreateCommand()
-                    rtvVatCmd.CommandText =
-                        "SELECT COALESCE(SUM(vrl.VatAmountReversal), 0.0000) " &
-                        "FROM Pur_VendorReturnLines vrl " &
-                        "INNER JOIN Pur_VendorReturns vr ON vr.Id = vrl.VendorReturnId " &
-                        "WHERE vr.ReturnDate < @asOfUtc AND vrl.VatClassification = 0 AND vrl.QuantityReturned > 0 " &
-                        "AND NOT EXISTS (" &
-                        "    SELECT 1 FROM Acc_VatReturns vatr " &
-                        "    WHERE vatr.FilingStatus >= 2 " &
-                        "      AND ((vatr.FormType = 0 AND vatr.Year = YEAR(vr.ReturnDate + INTERVAL 8 HOUR) AND vatr.Period = MONTH(vr.ReturnDate + INTERVAL 8 HOUR)) " &
-                        "        OR (vatr.FormType = 1 AND vatr.Year = YEAR(vr.ReturnDate + INTERVAL 8 HOUR) AND vatr.Period = QUARTER(vr.ReturnDate + INTERVAL 8 HOUR)))" &
-                        ");"
-                    AddUtcDateTimeParam(rtvVatCmd, "@asOfUtc", asOfUtcExclusive)
-                    unfiledInVatReturns = Convert.ToDecimal(Await rtvVatCmd.ExecuteScalarAsync(ct).ConfigureAwait(False), CultureInfo.InvariantCulture)
-                End Using
-
-                Dim unfiledInVat As Decimal = Math.Round(unfiledInVatReceipts - unfiledInVatReturns, 2, MidpointRounding.ToEven)
-                raw.SubLedgerUnfiledNetVat = Math.Round(unfiledOutVat - unfiledInVat, 2, MidpointRounding.ToEven)
-
-                ' 4. Operational Revenue & Expenses for queried period
-                Using opGlCmd As MySqlCommand = conn.CreateCommand()
-                    opGlCmd.CommandText =
-                        "SELECT " &
-                        "COALESCE(SUM(CASE WHEN l.AccountCode IN ('4010', '4020') THEN l.Credit - l.Debit ELSE 0.00 END), 0.00) AS GlOpRev, " &
-                        "COALESCE(SUM(CASE WHEN l.AccountCode = '5020' OR (l.AccountCode LIKE '6%' AND l.AccountCode NOT IN ('6070', '6080')) THEN l.Debit - l.Credit ELSE 0.00 END), 0.00) AS GlOpExp " &
-                        "FROM Acc_JournalEntryLines l " &
-                        "INNER JOIN Acc_JournalEntries e ON e.Id = l.JournalEntryId " &
-                        "WHERE e.EntryType = 2 AND e.EntryDateUtc >= @startUtc AND e.EntryDateUtc < @endUtc;"
-                    AddUtcDateTimeParam(opGlCmd, "@startUtc", startUtc)
-                    AddUtcDateTimeParam(opGlCmd, "@endUtc", endUtcExclusive)
-                    Using reader As MySqlDataReader = Await opGlCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
-                        If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
-                            raw.GlOperationalRevenue = reader.GetDecimalSafe("GlOpRev")
-                            raw.GlOperationalExpenses = reader.GetDecimalSafe("GlOpExp")
-                        End If
-                    End Using
-                End Using
-
-                Using subPeriodCmd As MySqlCommand = conn.CreateCommand()
-                    subPeriodCmd.CommandText =
-                        "SELECT " &
-                        "COALESCE((SELECT ROUND(SUM(NetAmount - OutputVat), 2) FROM Acc_RevenueRecords WHERE RecordDate >= @startUtc AND RecordDate < @endUtc), 0.00) AS SubRev, " &
-                        "COALESCE((SELECT ROUND(SUM(Amount), 2) FROM Acc_ExpenseRecords WHERE RecordDate >= @startUtc AND RecordDate < @endUtc), 0.00) AS SubExp;"
-                    AddUtcDateTimeParam(subPeriodCmd, "@startUtc", startUtc)
-                    AddUtcDateTimeParam(subPeriodCmd, "@endUtc", endUtcExclusive)
-                    Using reader As MySqlDataReader = Await subPeriodCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
-                        If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
-                            raw.SubLedgerRevenue = reader.GetDecimalSafe("SubRev")
-                            raw.SubLedgerExpenses = reader.GetDecimalSafe("SubExp")
-                        End If
-                    End Using
+            Using subPeriodCmd As MySqlCommand = conn.CreateCommand()
+                If mysqlTx IsNot Nothing Then subPeriodCmd.Transaction = mysqlTx
+                subPeriodCmd.CommandText =
+                    "SELECT " &
+                    "COALESCE((SELECT ROUND(SUM(NetAmount - OutputVat), 2) FROM Acc_RevenueRecords WHERE RecordDate >= @startUtc AND RecordDate < @endUtc), 0.00) AS SubRev, " &
+                    "COALESCE((SELECT ROUND(SUM(Amount), 2) FROM Acc_ExpenseRecords WHERE RecordDate >= @startUtc AND RecordDate < @endUtc), 0.00) AS SubExp;"
+                AddUtcDateTimeParam(subPeriodCmd, "@startUtc", startUtc)
+                AddUtcDateTimeParam(subPeriodCmd, "@endUtc", endUtcExclusive)
+                Using reader As MySqlDataReader = Await subPeriodCmd.ExecuteReaderAsync(ct).ConfigureAwait(False)
+                    If Await reader.ReadAsync(ct).ConfigureAwait(False) Then
+                        raw.SubLedgerRevenue = reader.GetDecimalSafe("SubRev")
+                        raw.SubLedgerExpenses = reader.GetDecimalSafe("SubExp")
+                    End If
                 End Using
             End Using
 
@@ -998,7 +1169,9 @@ Namespace Repositories
                 .EntryDateUtc = reader.GetUtcDateTime("EntryDateUtc"),
                 .Description = reader.GetString("Description"),
                 .CreatedBy = reader.GetString("CreatedBy"),
-                .CreatedAt = reader.GetUtcDateTime("CreatedAt")
+                .CreatedAt = reader.GetUtcDateTime("CreatedAt"),
+                .ReversedJournalEntryId = reader.GetNullableInt32("ReversedJournalEntryId"),
+                .IsReversed = reader.GetBooleanSafe("IsReversed")
             }
         End Function
     End Class

@@ -5,6 +5,7 @@ Option Compare Binary
 Imports System.Drawing
 Imports System.Windows.Forms
 Imports VISTA.Inventory.Domain
+Imports VISTA.Inventory.Exporting
 Imports VISTA.Inventory.Services
 Imports VISTA.Shared.Data
 Imports VISTA.Shared.Enums
@@ -27,6 +28,7 @@ Public Class ShrinkageControl
     Private ReadOnly _authService As AuthenticationService
     Private ReadOnly _role As UserRole
     Private _loadingProducts As Boolean
+    Private _lastRecords As IReadOnlyList(Of ShrinkageRecord) = Array.Empty(Of ShrinkageRecord)()
 
     Public Sub New(
         shrinkageService As ShrinkageService,
@@ -66,6 +68,8 @@ Public Class ShrinkageControl
 
         VistaControlStyling.StyleDangerButton(btnRecord, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnExportTools, UiDensityProfile.ErpOperational)
+        cboBatch.DropDownWidth = VistaDpiHelper.ScalePx(420, Me)
 
         dgvShrinkage.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
     End Sub
@@ -148,9 +152,11 @@ Public Class ShrinkageControl
             Dim batches = Await _shrinkageService.GetSelectableBatchesAsync(pid)
             For Each b In batches
                 Dim expText As String = If(b.ExpiryDate.HasValue, $"Exp {InventoryDateNormalization.ToManilaDate(b.ExpiryDate.Value):yyyy-MM-dd}", "No Expiry")
+                Dim poTag As String = If(b.SourcePurchaseOrderId.HasValue, $", PO #{b.SourcePurchaseOrderId.Value}", String.Empty)
+                Dim lotTag As String = If(String.IsNullOrWhiteSpace(b.SupplierLotNumber), String.Empty, $", Lot {b.SupplierLotNumber.Trim()}")
                 cboBatch.Items.Add(New BatchChoiceItem() With {
                     .Batch = b,
-                    .DisplayText = $"#{b.Id} — Rem {b.QuantityRemaining} @ ₱{b.UnitCost:N2} ({expText})"
+                    .DisplayText = $"#{b.Id} — Rem {b.QuantityRemaining} @ ₱{b.UnitCost:N2} ({expText}{poTag}{lotTag})"
                 })
             Next
         End If
@@ -158,6 +164,7 @@ Public Class ShrinkageControl
     End Function
 
     Private Sub BindGrid(records As IReadOnlyList(Of ShrinkageRecord))
+        _lastRecords = If(records, Array.Empty(Of ShrinkageRecord)())
         dgvShrinkage.Rows.Clear()
         If records.Count = 0 Then
             dgvShrinkage.Visible = False
@@ -282,5 +289,23 @@ Public Class ShrinkageControl
         If conflictEx IsNot Nothing AndAlso InventoryShellHelper.ShowConcurrencyConflict(Me, conflictEx.Message) Then
             Await RefreshDataAsync()
         End If
+    End Sub
+
+    Private Sub btnExportTools_Click(sender As Object, e As EventArgs) Handles btnExportTools.Click
+        InventoryShellHelper.ShowToolsMenu(
+            btnExportTools,
+            {("Shrinkage / Disposal PDF...", _lastRecords IsNot Nothing AndAlso _lastRecords.Count > 0, AddressOf ExportDisposalPdf)})
+    End Sub
+
+    Private Sub ExportDisposalPdf()
+        If _lastRecords Is Nothing OrElse _lastRecords.Count = 0 Then Return
+        Try
+            Dim pdf = InventoryPdfReportExporter.GenerateShrinkageDisposalPdf(_lastRecords, "Shrinkage & Expiry Disposal Log")
+            Using dlg As New ReportPreviewDialog(pdf)
+                dlg.ShowDialog(FindForm())
+            End Using
+        Catch ex As Exception
+            InventoryShellHelper.ShowWarning(FindForm(), ex.Message)
+        End Try
     End Sub
 End Class

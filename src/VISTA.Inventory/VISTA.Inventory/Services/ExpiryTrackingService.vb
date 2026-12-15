@@ -65,6 +65,7 @@ Namespace Services
                     .DaysUntilExpiry = daysUntil,
                     .ExpiryBucket = bucket,
                     .SourcePurchaseOrderId = row.SourcePurchaseOrderId,
+                    .SupplierLotNumber = row.SupplierLotNumber,
                     .RowVersion = row.RowVersion
                 })
             Next

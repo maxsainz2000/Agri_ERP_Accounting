@@ -249,10 +249,12 @@ Namespace Domain
     Public Class FileVatReturnRequest
         Public Property VatReturnId As Integer
         Public Property ExpectedRowVersion As ULong
+        Public Property ExternalFilingReference As String
     End Class
 
     Public Class AmendVatReturnRequest
         Public Property SourceVatReturnId As Integer
+        Public Property ExternalFilingReference As String
     End Class
 
     Public Class VatReliefRowDto
@@ -643,5 +645,38 @@ Namespace Domain
         Public Property EngineUsed As String = String.Empty
         Public Property TableCount As Integer
         Public Property CompletedAtUtc As DateTime
+    End Class
+
+    Public Class PeriodCloseReadinessRawData
+        Public Property OpenCashierShiftCount As Integer
+        Public Property UnresolvedPaymentIntentCount As Integer
+        Public Property PendingPaymentIntentCount As Integer
+        Public Property UnverifiedReceivedPoCount As Integer
+        Public Property UncoveredBirPeriodCount As Integer
+        Public Property ReconciliationRaw As SubLedgerReconciliationRawData = New SubLedgerReconciliationRawData()
+    End Class
+
+    Public Class PeriodCloseReadinessInput
+        Public Property PeriodLabel As String = String.Empty
+        Public Property AsOfUtcExclusive As DateTime
+        Public Property OpenCashierShiftCount As Integer
+        Public Property UnresolvedPaymentIntentCount As Integer
+        Public Property PendingPaymentIntentCount As Integer
+        Public Property UnverifiedReceivedPoCount As Integer
+        Public Property UncoveredBirPeriodCount As Integer
+        Public Property Reconciliation As SubLedgerReconciliationSummary
+    End Class
+
+    Public Class PeriodCloseReadinessDto
+        Public Property PeriodLabel As String = String.Empty
+        Public Property CanClose As Boolean
+        Public Property Blockers As IReadOnlyList(Of String) = Array.Empty(Of String)()
+        Public Property Warnings As IReadOnlyList(Of String) = Array.Empty(Of String)()
+        Public Property OpenCashierShiftCount As Integer
+        Public Property UnresolvedPaymentIntentCount As Integer
+        Public Property PendingPaymentIntentCount As Integer
+        Public Property UnverifiedReceivedPoCount As Integer
+        Public Property UncoveredBirPeriodCount As Integer
+        Public Property Reconciliation As SubLedgerReconciliationSummary
     End Class
 End Namespace

@@ -27,8 +27,8 @@ Namespace Global.VISTA.Shared.Data
     ''' Read-only startup verification against __SchemaMigrations (never executes DDL).
     ''' </summary>
     Public NotInheritable Class SchemaVersionVerifier
-        Public Const AppMinRequiredScript As String = "08_procurement_closed_loop.sql"
-        Public Const MinRequiredMigrationCount As Integer = 8
+        Public Const AppMinRequiredScript As String = "09_cross_module_hardening.sql"
+        Public Const MinRequiredMigrationCount As Integer = 9
 
         Private Sub New()
         End Sub

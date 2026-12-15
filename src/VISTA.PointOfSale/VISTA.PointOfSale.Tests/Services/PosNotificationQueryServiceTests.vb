@@ -286,6 +286,9 @@ Namespace Services
             Public Function GetCreditTransactionsAsync(creditAccountId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of CreditTransactionHistoryItem)) Implements IPosCreditStore.GetCreditTransactionsAsync
                 Return Task.FromResult(Of IReadOnlyList(Of CreditTransactionHistoryItem))(Array.Empty(Of CreditTransactionHistoryItem)())
             End Function
+            Public Function GetCreditReturnsByAccountAsync(creditAccountId As Integer, Optional limit As Integer = 100, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of CreditReturnHistoryItem)) Implements IPosCreditStore.GetCreditReturnsByAccountAsync
+                Return Task.FromResult(Of IReadOnlyList(Of CreditReturnHistoryItem))(Array.Empty(Of CreditReturnHistoryItem)())
+            End Function
             Public Function GetArAgingCandidatesAsync(Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of ArAgingRowDto)) Implements IPosCreditStore.GetArAgingCandidatesAsync
                 Return Task.FromResult(AgingCandidates)
             End Function

@@ -38,7 +38,7 @@ Namespace Services
             SessionContext.InitializeSession(userId, username, role, PermissionCodes.AllCodes)
         End Sub
 
-        Private NotInheritable Class FakeTx
+        Friend NotInheritable Class FakeTx
             Implements IAccountingTransaction
 
             Public Function DisposeAsync() As ValueTask Implements IAsyncDisposable.DisposeAsync
@@ -46,7 +46,7 @@ Namespace Services
             End Function
         End Class
 
-        Private NotInheritable Class FakeTxRunner
+        Friend NotInheritable Class FakeTxRunner
             Implements IAccountingTransactionRunner
 
             Public Function RunInTransactionAsync(Of T)(work As Func(Of IAccountingTransaction, CancellationToken, Task(Of T)), Optional ct As CancellationToken = Nothing) As Task(Of T) Implements IAccountingTransactionRunner.RunInTransactionAsync
@@ -62,7 +62,16 @@ Namespace Services
             Implements ILedgerAndPeriodStore
 
             Public Property PeriodOpen As Boolean = True
-            Public Property PeriodToClose As FinancialPeriod = New FinancialPeriod() With {.Id = 1, .IsClosed = False, .RowVersion = 1UL}
+            Public Property PeriodToClose As FinancialPeriod = New FinancialPeriod() With {
+                .Id = 1,
+                .PeriodType = "Monthly",
+                .StartDate = AccountingDateNormalization.GetManilaMonthBoundsUtc(2026, 11).StartUtc,
+                .EndDate = AccountingDateNormalization.GetManilaMonthBoundsUtc(2026, 11).EndUtcExclusive,
+                .IsClosed = False,
+                .RowVersion = 1UL
+            }
+            Public Property TamperIncidentCount As Integer = 0
+            Public Property UnclosedPriorMonthlyCount As Integer = 0
             Public Property ThrowDuplicateOnInsertPeriod As Boolean = False
             Public Property CloseAffectedRows As Integer = 1
 
@@ -136,9 +145,17 @@ Namespace Services
                 End If
                 Return Task.FromResult(CloseAffectedRows)
             End Function
+
+            Public Function GetTamperIncidentCountAsync(Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.GetTamperIncidentCountAsync
+                Return Task.FromResult(TamperIncidentCount)
+            End Function
+
+            Public Function GetUnclosedPriorMonthlyPeriodCountAsync(manilaTodayStartUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.GetUnclosedPriorMonthlyPeriodCountAsync
+                Return Task.FromResult(UnclosedPriorMonthlyCount)
+            End Function
         End Class
 
-        Private NotInheritable Class FakeVatStore
+        Friend NotInheritable Class FakeVatStore
             Implements IVatReportingStore
 
             Public Property Config As VatConfigurationSnapshot = New VatConfigurationSnapshot() With {.Id = 1, .IsVatRegistered = True, .VatRate = 0.12D, .NonVatPercentageTaxRate = 0.03D, .EffectiveFrom = New DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)}

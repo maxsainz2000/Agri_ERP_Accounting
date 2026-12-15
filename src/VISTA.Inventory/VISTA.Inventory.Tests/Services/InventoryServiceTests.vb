@@ -389,10 +389,16 @@ Namespace Services
             Return Task.FromResult(CType(NetSales, IReadOnlyDictionary(Of Integer, Integer)))
         End Function
 
+        Public ReadOnly ShrinkageProductIds As New HashSet(Of Integer)()
+
         Public Function GetTotalShrinkageValueAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IInventoryAnalyticsStore.GetTotalShrinkageValueAsync
             LastShrinkageFromUtc = fromUtc
             LastShrinkageToUtcExclusive = toUtcExclusive
             Return Task.FromResult(MonthlyShrinkageValue)
+        End Function
+
+        Public Function GetProductIdsWithShrinkageAsync(fromUtc As DateTime, toUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlySet(Of Integer)) Implements IInventoryAnalyticsStore.GetProductIdsWithShrinkageAsync
+            Return Task.FromResult(Of IReadOnlySet(Of Integer))(ShrinkageProductIds)
         End Function
     End Class
 

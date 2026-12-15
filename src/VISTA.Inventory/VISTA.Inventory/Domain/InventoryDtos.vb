@@ -180,6 +180,7 @@ Namespace Domain
         Public Property ReceiptDate As DateTime
         Public Property ExpiryDate As DateTime
         Public Property SourcePurchaseOrderId As Integer?
+        Public Property SupplierLotNumber As String
         Public Property RowVersion As ULong
     End Class
 
@@ -197,6 +198,7 @@ Namespace Domain
         Public Property DaysUntilExpiry As Integer
         Public Property ExpiryBucket As ExpiryBucket
         Public Property SourcePurchaseOrderId As Integer?
+        Public Property SupplierLotNumber As String
         Public Property RowVersion As ULong
     End Class
 
@@ -205,5 +207,27 @@ Namespace Domain
         Public Property RequestedQuantity As Integer
         Public Property Urgency As String = RestockUrgency.Normal
         Public Property Reason As String = String.Empty
+    End Class
+
+    Public NotInheritable Class AuditPriorityInputItem
+        Public Property ProductId As Integer
+        Public Property Sku As String = String.Empty
+        Public Property ProductName As String = String.Empty
+        Public Property LastAuditedAtUtc As DateTime?
+        Public Property VelocityTier As VelocityTier
+        Public Property HasRecentShrinkage30d As Boolean
+        Public Property StockValue As Decimal
+    End Class
+
+    Public NotInheritable Class AuditPriorityItemDto
+        Public Property ProductId As Integer
+        Public Property Sku As String = String.Empty
+        Public Property ProductName As String = String.Empty
+        Public Property LastAuditedAtUtc As DateTime?
+        Public Property DaysSinceLastAudit As Integer?
+        Public Property VelocityTier As VelocityTier
+        Public Property StockValue As Decimal
+        Public Property PriorityScore As Integer
+        Public Property PriorityReason As String = String.Empty
     End Class
 End Namespace

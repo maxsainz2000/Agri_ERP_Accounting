@@ -486,6 +486,10 @@ Phases 1–5 must pass all five automated workspace gates before creating an ato
 *   **Layer-2 Scoped Visual Critic (Phases 2–5):** After Gate 4 exits `0`, the orchestrator dispatches the active phase's PNGs listed in `audit-report.json` in `4–6` PNG batches to a blind fresh-context Visual Critic subagent using `visual_critic_rubric.md`; require `0` `BLOCKER` and `0` `MAJOR` findings within at most `2` fix-critique cycles.
 *   **Manual Live High-DPI Smoke-Check (Phases 2–5):** Launch the overhauled phase executable on Windows Display Scale `125%` (`1600×900`+) and `150%` (`1920×1080`) and confirm zero clipped text, zero overlapping controls, zero horizontal grid scrollbars, and legible header/row heights on the primary workspace, one dense grid, and one modal dialog.
 
+## Wave 2 Visual Verification Addendum (2026-12-15)
+
+*   **Expanded Strict Capture Baseline (`175` PNGs):** [`scripts/preview_ui.ps1`](../../scripts/preview_ui.ps1) now captures `175` `Strict` PNGs across `4` single-process launches (`41` Procurement, `35` Inventory including [`AuditPriorityDialog.vb`](../../src/VISTA.Inventory/VISTA.Inventory/Dialogs/AuditPriorityDialog.vb), `40` POS, and `59` Accounting), passing Layer-1 `VistaLayoutAuditor` (`0` violations) and blind Layer-2 Visual Critic review (`0 BLOCKER, 0 MAJOR`).
+
 --------------------------------------------------------------------------------
 
 *Drafted with EGM*

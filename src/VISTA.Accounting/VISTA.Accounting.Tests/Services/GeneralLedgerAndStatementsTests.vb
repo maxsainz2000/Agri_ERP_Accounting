@@ -144,10 +144,24 @@ Namespace Services
                 Return Task.FromResult(LatestEntryByPrefix)
             End Function
 
+            Public ReadOnly ActivityLogs As New List(Of VISTA.Shared.Security.ActivityLogEntry)()
+            Public Property EntryByIdOverride As JournalEntry
+            Public Property AlreadyReversed As Boolean = False
+            Public Property ReadinessRaw As PeriodCloseReadinessRawData = New PeriodCloseReadinessRawData()
+
             Public Function InsertJournalEntryAsync(tx As IAccountingTransaction, draft As JournalPostingDraft, Optional ct As CancellationToken = Nothing) As Task(Of (EntryId As Integer, JournalNumber As String)) Implements IGeneralLedgerStore.InsertJournalEntryAsync
                 PostedDrafts.Add(draft)
                 Dim id As Integer = PostedDrafts.Count
                 Return Task.FromResult((id, $"JE-ACC-2026-{id:D4}"))
+            End Function
+
+            Public Function HasReversalEntryAsync(tx As IAccountingTransaction, journalEntryId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of Boolean) Implements IGeneralLedgerStore.HasReversalEntryAsync
+                Return Task.FromResult(AlreadyReversed)
+            End Function
+
+            Public Function InsertActivityLogAsync(tx As IAccountingTransaction, entry As VISTA.Shared.Security.ActivityLogEntry, Optional ct As CancellationToken = Nothing) As Task Implements IGeneralLedgerStore.InsertActivityLogAsync
+                ActivityLogs.Add(entry)
+                Return Task.CompletedTask
             End Function
 
             Public Function GetJournalEntriesAsync(filter As JournalEntryFilter, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of JournalEntry)) Implements IGeneralLedgerStore.GetJournalEntriesAsync
@@ -155,7 +169,10 @@ Namespace Services
                 Return Task.FromResult(list)
             End Function
 
-            Public Function GetJournalEntryByIdAsync(entryId As Integer, Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry) Implements IGeneralLedgerStore.GetJournalEntryByIdAsync
+            Public Function GetJournalEntryByIdAsync(entryId As Integer, Optional tx As IAccountingTransaction = Nothing, Optional lockMode As RowLockMode = RowLockMode.None, Optional ct As CancellationToken = Nothing) As Task(Of JournalEntry) Implements IGeneralLedgerStore.GetJournalEntryByIdAsync
+                If EntryByIdOverride IsNot Nothing Then
+                    Return Task.FromResult(EntryByIdOverride)
+                End If
                 Return Task.FromResult(New JournalEntry() With {.Id = entryId, .JournalNumber = "JE-ACC-2026-0001"})
             End Function
 
@@ -184,6 +201,11 @@ Namespace Services
 
             Public Function GetSubLedgerReconciliationRawAsync(startUtc As DateTime, endUtcExclusive As DateTime, asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of SubLedgerReconciliationRawData) Implements IGeneralLedgerStore.GetSubLedgerReconciliationRawAsync
                 Return Task.FromResult(SubLedgerRaw)
+            End Function
+
+            Public Function GetPeriodCloseReadinessRawAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of PeriodCloseReadinessRawData) Implements IGeneralLedgerStore.GetPeriodCloseReadinessRawAsync
+                ReadinessRaw.ReconciliationRaw = SubLedgerRaw
+                Return Task.FromResult(ReadinessRaw)
             End Function
 
             Public Function GetArAgingRawAsync(asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of RawArAgingCandidate)) Implements IGeneralLedgerStore.GetArAgingRawAsync

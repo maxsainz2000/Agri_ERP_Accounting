@@ -26,12 +26,13 @@ Namespace Services
             Dim nowUtc As DateTime = ManilaBusinessClock.UtcNow()
             Dim analyticsStore As New FakeAnalyticsStore()
             analyticsStore.Products.Add(New Product() With {.Id = 1, .Sku = "FERT-001", .Name = "Urea", .MinimumThreshold = 10, .IsActive = True})
+            analyticsStore.Products.Add(New Product() With {.Id = 2, .Sku = "SEED-001", .Name = "Seed A", .MinimumThreshold = 1, .IsActive = True})
+            analyticsStore.Products.Add(New Product() With {.Id = 3, .Sku = "SEED-002", .Name = "Seed B", .MinimumThreshold = 1, .IsActive = True})
             analyticsStore.Batches.Add(New StockBatch() With {.Id = 1, .ProductId = 1, .QuantityRemaining = 2, .UnitCost = 100D, .ReceiptDate = nowUtc.AddDays(-10)})
+            analyticsStore.Batches.Add(New StockBatch() With {.Id = 10, .ProductId = 2, .QuantityRemaining = 3, .UnitCost = 100D, .ReceiptDate = nowUtc.AddDays(-20), .ExpiryDate = nowUtc.AddDays(-2)})
+            analyticsStore.Batches.Add(New StockBatch() With {.Id = 11, .ProductId = 3, .QuantityRemaining = 5, .UnitCost = 100D, .ReceiptDate = nowUtc.AddDays(-10), .ExpiryDate = nowUtc.AddDays(7)})
 
             Dim opsStore As New FakeOperationsStore()
-            opsStore.ExpiryCandidates.Add(New ExpiryCandidateRow() With {.BatchId = 10, .ProductId = 2, .ProductName = "Seed A", .QuantityRemaining = 3, .ExpiryDate = nowUtc.AddDays(-2)})
-            opsStore.ExpiryCandidates.Add(New ExpiryCandidateRow() With {.BatchId = 11, .ProductId = 3, .ProductName = "Seed B", .QuantityRemaining = 5, .ExpiryDate = nowUtc.AddDays(7)})
-
             Dim dashSvc As New StockDashboardService(analyticsStore)
             Dim expSvc As New ExpiryTrackingService(New FakeInventoryTxRunner(), New FakeCatalogStore(), opsStore)
             Dim svc As New InventoryNotificationQueryService(dashSvc, expSvc)
@@ -80,5 +81,30 @@ Namespace Services
             Assert.Throws(Of ArgumentNullException)(Function() New InventoryNotificationQueryService(Nothing, expSvc))
             Assert.Throws(Of ArgumentNullException)(Function() New InventoryNotificationQueryService(dashSvc, Nothing))
         End Sub
+
+        <Fact>
+        Public Async Function GetNotificationsAsync_HonorsPerSkuExpiryAlertDaysParityWithDashboard() As Task
+            SessionContext.InitializeSession(5, "inv_clerk", UserRole.InventoryClerk, PermissionCodes.AllCodes)
+
+            Dim todayStartUtc As DateTime = InventoryDateNormalization.GetManilaTodayStartUtc()
+            Dim analyticsStore As New FakeAnalyticsStore()
+            analyticsStore.Products.Add(New Product() With {.Id = 1, .Sku = "PEST-007", .Name = "Short Window", .MinimumThreshold = 1, .IsActive = True})
+            analyticsStore.Products.Add(New Product() With {.Id = 2, .Sku = "PEST-045", .Name = "Long Window", .MinimumThreshold = 1, .IsActive = True})
+            analyticsStore.AlertConfigs(1) = New StockAlertConfig() With {.ProductId = 1, .ExpiryAlertDays = 7, .IsAlertEnabled = True}
+            analyticsStore.AlertConfigs(2) = New StockAlertConfig() With {.ProductId = 2, .ExpiryAlertDays = 45, .IsAlertEnabled = True}
+            analyticsStore.Batches.Add(New StockBatch() With {.Id = 1, .ProductId = 1, .QuantityRemaining = 5, .UnitCost = 50D, .ReceiptDate = todayStartUtc.AddDays(-10), .ExpiryDate = todayStartUtc.AddDays(15)})
+            analyticsStore.Batches.Add(New StockBatch() With {.Id = 2, .ProductId = 2, .QuantityRemaining = 5, .UnitCost = 50D, .ReceiptDate = todayStartUtc.AddDays(-10), .ExpiryDate = todayStartUtc.AddDays(40)})
+
+            Dim dashSvc As New StockDashboardService(analyticsStore)
+            Dim expSvc As New ExpiryTrackingService(New FakeInventoryTxRunner(), New FakeCatalogStore(), New FakeOperationsStore())
+            Dim svc As New InventoryNotificationQueryService(dashSvc, expSvc)
+
+            Dim dash = Await dashSvc.GetDashboardDataAsync()
+            Dim items = Await svc.GetNotificationsAsync()
+
+            Assert.Equal(1, dash.NearExpiryBatchCount)
+            Dim nearAlert = Assert.Single(items)
+            Assert.Equal("Near-Expiry Batches (1)", nearAlert.Title)
+        End Function
     End Class
 End Namespace
