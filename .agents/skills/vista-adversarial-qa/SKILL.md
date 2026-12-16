@@ -52,6 +52,7 @@ Defect & summary schema: [`references/defect_report_template.md`](references/def
 
 - **Antigravity (`cua-driver` MCP + Fresh Read-Only Subagent):** [`references/adapters/antigravity_cua.md`](references/adapters/antigravity_cua.md)
 - **ZCode Primary (`FlaUI.UIA3` CLI + Fresh Subagent Per Charter, Computer Use OFF):** [`references/adapters/flaui_cli.md`](references/adapters/flaui_cli.md) — default ZCode adapter; avoids modal post-click settle deadlocks and context bloat.
+- **Two-Machine Remote-Host Relay (`LAPTOP-329J1C6D` + Client):** [`vista-remote-host`](../vista-remote-host/SKILL.md) via [`Invoke-VistaHostGui.ps1`](../../../scripts/remote/Invoke-VistaHostGui.ps1) and [`Test-VistaRemoteCuj.ps1`](../../../scripts/remote/Test-VistaRemoteCuj.ps1).
 - **ZCode Legacy (Computer Use — Superseded on Windows WinForms):** [`references/adapters/zcode_standalone.md`](references/adapters/zcode_standalone.md) — superseded due to synchronous `ShowDialog()`/`MessageBox` broker hangs and main-agent-only restriction.
 
 ---

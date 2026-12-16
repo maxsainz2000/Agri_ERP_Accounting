@@ -1,7 +1,9 @@
+[CmdletBinding()]
 param(
     [string[]]$UiaArgs = @(),
     [ValidateSet('', 'VISTA.Procurement', 'VISTA.Inventory', 'VISTA.PointOfSale', 'VISTA.Accounting')]
     [string]$LaunchApp = '',
+    [string]$LaunchExePath = '',
     [string]$Command = '',
     [string]$PullScreenshot = '',
     [int]$TimeoutSeconds = 45
@@ -35,6 +37,12 @@ if ($UiaArgs.Count -gt 0) {
         kind    = 'uia'
         cliPath = "$hostWorkRoot\tools\vista-uia-cli\vista-uia-cli.exe"
         args    = $UiaArgs
+    }
+} elseif (-not [string]::IsNullOrWhiteSpace($LaunchExePath)) {
+    $jobObj = [ordered]@{
+        jobId   = $jobId
+        kind    = 'launch'
+        exePath = $LaunchExePath
     }
 } elseif (-not [string]::IsNullOrWhiteSpace($LaunchApp)) {
     $stagedExe = "$hostWorkRoot\stage\$LaunchApp\$LaunchApp.exe"
@@ -71,6 +79,7 @@ $dispatchScript = @"
 `$jobPath = Join-Path `$bridgeDir 'job.json'
 `$resultPath = Join-Path `$bridgeDir 'result.json'
 if (Test-Path `$resultPath) { Remove-Item -Path `$resultPath -Force }
+Stop-ScheduledTask -TaskName 'VISTA_GuiBridge' -ErrorAction SilentlyContinue
 `$jsonText = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$b64Job'))
 [System.IO.File]::WriteAllText(`$jobPath, `$jsonText, [System.Text.UTF8Encoding]::new(`$false))
 & schtasks /run /tn 'VISTA_GuiBridge' | Out-Null

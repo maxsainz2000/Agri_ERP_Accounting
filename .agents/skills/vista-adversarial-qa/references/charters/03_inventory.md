@@ -9,9 +9,9 @@
 
 ## Attack Steps (`<= 30` GUI Actions)
 
-1. **Inventory Clerk Login & Dashboard Velocity:**
+1. **Inventory Clerk Login, Dashboard Velocity & Wave 2 Lot Visibility:**
    - Sign in as `inv_clerk` / `Vista2026!` (`InventoryMainForm`).
-   - Inspect `btnNavDashboard` (`StockDashboardControl`): verify `Critical Stockout`, `Low-Stock Items`, and `Monthly Shrinkage (PHT)` KPIs, `cboFilterMode` (`Low Stock` / `Critical`), `FERT-001` (`35` units), `PEST-001` (excludes expired batch from sellable stock), and `SEED-001` (`3` units, low-stock alert) match `inv_ready.sql`.
+   - Inspect `btnNavDashboard` (`StockDashboardControl`): verify `Critical Stockout`, `Low-Stock Items`, and `Monthly Shrinkage (PHT)` KPIs, `cboFilterMode` (`Low Stock` / `Critical`), `FERT-001` (`35` units), `PEST-001` (excludes expired batch from sellable stock), and `SEED-001` (`3` units, low-stock alert) match `inv_ready.sql`. Verify `btnNotificationsBell` and Wave 2 batch lot numbers (`SupplierLotNumber`) render cleanly in batch views.
 2. **Product Catalog, Invalid Inputs & Search Race Probe:**
    - Open `btnNavProducts` (`ProductManagementControl`).
    - Rapidly type `FERT` -> backspace -> `PEST` -> clear in the search box (`txtSearch_TextChanged` debounced `150ms` rapid-typing race check) and verify no `ObjectDisposedException`, stale row bleed, or crash.

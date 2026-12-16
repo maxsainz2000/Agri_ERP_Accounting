@@ -17,9 +17,10 @@
    - Verify zero manual `Refresh` buttons (`btnRefresh` absent) across screens; confirm `F5` refreshes cleanly.
    - Open `btnNavSuppliersReorder` (`Supplier Directory` sub-tab): probe empty/invalid supplier save -> cancel/reopen `VendorEditorDialog` -> create or edit a test supplier cleanly.
    - Switch to `Supplier Catalog` sub-tab (`btnSegVendorCatalog`): link `AgriChem Supplies` to `FERT-001` (`Complete Fertilizer 14-14-14`) with unit cost `1000.00`.
-3. **PO Lifecycle, Filtering, Sorting & Receiving (`20%` Ex-VAT Markup):**
+3. **PO Lifecycle, Filtering, Sorting & Receiving (`20%` Ex-VAT Markup & Wave 1/2 Features):**
    - Open `btnNavPurchaseOrders`: verify `cboStatus` defaults to `"All"`, `cboSupplier` filters rows, column headers sort by typed values, and `btnExportTools` includes `"Print Selected PO..."`. Create draft PO for `AgriChem Supplies` (`10` units `FERT-001` @ `1000.00`), probe `0` / `-5` quantity rejection, save draft, and submit (`Status = Submitted`).
-   - Open `btnNavGoodsReceiving` (`Receiving`): receive `10` units of `FERT-001` directly from `Submitted` (VAT-registered intake vs ex-VAT markup check, transitioning PO to `Received`) -> verify `Inv_StockBatches` and `Pur_AccountsPayable` created (optionally verify/close PO via `btnVerify`/`btnClosePo` under `PUR_PO_APPROVE`).
+   - Open `btnNavGoodsReceiving` (`Receiving`): enter a Wave 2 `Lot #` (`SupplierLotNumber`) in `dgvIntake` and receive `10` units of `FERT-001` directly from `Submitted` (VAT-registered intake vs ex-VAT markup check, transitioning PO to `Received`) -> verify `Inv_StockBatches` (`SupplierLotNumber`) and `Pur_AccountsPayable` created (optionally verify/close PO via `btnVerify`/`btnClosePo` under `PUR_PO_APPROVE`, or inspect Wave 1 `btnReturnToSupplier` RTV flow).
+   - Click `btnNotificationsBell` (`Alerts`) to verify live notification bell refresh renders cleanly.
 4. **Partial AP Payment & Reorder Config:**
    - Open `btnNavAccountsPayable`: record partial payment (`5000.00`) -> probe overpayment `> Balance` rejection -> verify remaining balance updates.
    - Open `btnNavSuppliersReorder` -> switch to `Reorder Suggestions` sub-tab (`btnSegReorderSuggestions`): inspect reorder config/suggestions without crashing.

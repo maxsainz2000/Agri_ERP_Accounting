@@ -5,6 +5,7 @@
 - **Pre-Condition:**
   - `stage_qa.ps1 -Fixture clean -SkipPasswordRotation` (zero synthetic transactional fixtures)
   - `printer_ctl.ps1 -Action use-null` before Hop 3 (`VISTA.PointOfSale`)
+  - **Optional Two-Machine Mode:** Host (`LAPTOP-329J1C6D`) runs MariaDB `vista_test` + Hops 1/3/4 via [`Invoke-VistaHostGui.ps1`](../../../../../scripts/remote/Invoke-VistaHostGui.ps1); Client runs Hop 2 (`VISTA.Inventory.exe`) + cross-machine [`qa_probe.ps1`](../../../../../scripts/qa/qa_probe.ps1) audits over Wi-Fi (`vista_qa_admin`).
 - **Authoritative Spec:** [`vista_4app_architecture.md`](../../../../../docs/designs/vista_4app_architecture.md) · [`vista_adversarial_desktop_qa.md`](../../../../../docs/designs/vista_adversarial_desktop_qa.md)
 
 ---

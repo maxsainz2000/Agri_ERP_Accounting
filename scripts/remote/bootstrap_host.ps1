@@ -438,9 +438,48 @@ try {
                 throw "vista-uia-cli not found at '$cli'"
             }
             $uiaArgs = @($job.args)
-            $outLines = & $cli @uiaArgs 2>&1
-            $exitCode = $LASTEXITCODE
-            $stdout = ($outLines | Out-String)
+            $escapedArgs = foreach ($a in $uiaArgs) {
+                $s = [string]$a
+                if ($s -match '[\s"]') {
+                    '"' + ($s -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
+                } elseif ([string]::IsNullOrEmpty($s)) {
+                    '""'
+                } else {
+                    $s
+                }
+            }
+            $argString = ($escapedArgs -join ' ')
+            $outFile = Join-Path $bridgeDir "$($job.jobId).out.txt"
+            $errFile = Join-Path $bridgeDir "$($job.jobId).err.txt"
+            $spArgs = @{
+                FilePath               = $cli
+                NoNewWindow            = $true
+                PassThru               = $true
+                RedirectStandardOutput = $outFile
+                RedirectStandardError  = $errFile
+            }
+            if (-not [string]::IsNullOrWhiteSpace($argString)) {
+                $spArgs['ArgumentList'] = $argString
+            }
+            $proc = Start-Process @spArgs
+            $proc.WaitForExit()
+            $exitCode = [int]$proc.ExitCode
+            if (Test-Path $outFile) {
+                $fs = [System.IO.FileStream]::new($outFile, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                try {
+                    $sr = [System.IO.StreamReader]::new($fs, [System.Text.Encoding]::UTF8)
+                    try { $stdout = $sr.ReadToEnd() } finally { $sr.Dispose() }
+                } finally { $fs.Dispose() }
+                Remove-Item -Path $outFile -Force -ErrorAction SilentlyContinue
+            }
+            if (Test-Path $errFile) {
+                $fs = [System.IO.FileStream]::new($errFile, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                try {
+                    $sr = [System.IO.StreamReader]::new($fs, [System.Text.Encoding]::UTF8)
+                    try { $stderr = $sr.ReadToEnd() } finally { $sr.Dispose() }
+                } finally { $fs.Dispose() }
+                Remove-Item -Path $errFile -Force -ErrorAction SilentlyContinue
+            }
         }
         'launch' {
             $exe = [string]$job.exePath
