@@ -44,9 +44,10 @@ Status: **active** operational guide for developing VISTA on the client laptop w
 
 ## 4. Daily Development & Troubleshooting Commands
 
-- **Health & Diagnostics (Host):**
+- **Health & Pre-Defense Readiness (Host):**
   ```powershell
-  powershell -File scripts/remote/Invoke-VistaHost.ps1 -HealthCheck
+  powershell -ExecutionPolicy Bypass -File scripts/remote/Invoke-VistaHost.ps1 -HealthCheck
+  powershell -ExecutionPolicy Bypass -File scripts/remote/Invoke-VistaHost.ps1 -DefenseReady
   ```
 - **Sync Code + Host F5 Configs + Optional Host Build / `vista-uia-cli`:**
   ```powershell
@@ -78,5 +79,6 @@ Status: **active** operational guide for developing VISTA on the client laptop w
 ## 5. Standalone School Defense F5 Checklist (`LAPTOP-329J1C6D` Only)
 
 1. Run `powershell -File scripts/remote/Sync-VistaHost.ps1 -SyncHostAppSettings -BuildHost` before leaving home.
-2. Optionally run `powershell -File scripts/remote/Invoke-VistaHostDb.ps1 -Action SeedDefense -Database vista_central -ConfirmCentralMutation`.
-3. At school on `LAPTOP-329J1C6D`, verify XAMPP `mysql` is Running, open any `.slnx` under `C:\dev\Agri_ERP_Accounting\src\` in **Visual Studio 2026 Community**, and press **F5** (all 4 `appsettings.json` files on the host stay pinned to `127.0.0.1`).
+2. Optionally run `powershell -ExecutionPolicy Bypass -File scripts/remote/Invoke-VistaHostDb.ps1 -Action SeedDefense -Database vista_central -SkipPasswordRotation -ConfirmCentralMutation`.
+3. Verify `powershell -ExecutionPolicy Bypass -File scripts/remote/Invoke-VistaHost.ps1 -DefenseReady` passes (`fail=0`).
+4. At school on `LAPTOP-329J1C6D`, verify XAMPP `mysql` is Running, open any `.slnx` under `C:\dev\Agri_ERP_Accounting\src\` in **Visual Studio 2026 Community**, and press **F5** (all 4 `appsettings.json` files on the host stay pinned to `127.0.0.1`). See [`defense_demo_playbook.md`](defense_demo_playbook.md) for the timed 20-minute 3-evaluator script.

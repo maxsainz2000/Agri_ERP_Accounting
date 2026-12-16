@@ -54,6 +54,7 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 | Document | Primary Scope | Audience / Usage |
 | :--- | :--- | :--- |
 | [**`remote_host_workflow.md`**](plans/remote_host_workflow.md) | **Two-Machine Host/Client Dev & Defense F5 Workflow**<br>OpenSSH + `VISTA_GuiBridge` remote control of `LAPTOP-329J1C6D`, `scripts/remote/` toolkit, scoped `vista_qa_admin`, client XAMPP disablement, and Visual Studio 2026 F5 sync. | Daily two-laptop development, remote CUJ/QA, and standalone school defense. |
+| [**`defense_demo_playbook.md`**](plans/defense_demo_playbook.md) | **Timed 20-Minute 3-Evaluator Capstone Defense Playbook**<br>T-15 min pre-flight checklist, exact `seed_defense_demo.ps1` baseline numbers, Store Operator / Professor-IT / Accountant / Owner cues, fallback cards, and Groups 5–8 Q&A push-backs. | Jan 25–29, 2027 capstone defense rehearsal & live presentation. |
 
 ---
 
