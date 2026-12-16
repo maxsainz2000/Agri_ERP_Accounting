@@ -44,3 +44,5 @@ artifacts/qa-reports/
 scripts/remote/host_profile.local.json
 scripts/remote/*.local.json
 artifacts/remote-captures/
+artifacts/demo-rehearsal/
+artifacts/demo-stage/

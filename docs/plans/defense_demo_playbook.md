@@ -74,7 +74,7 @@ Use these exact figures to verify live numbers on screen during Q&A:
    - Open `Suppliers & Reorder` -> show `Open` `Critical` Restock Request for `Hog Grower Pellets` (`20` bags) and `RTV-2026-0001` (`₱336.00` AP credit).
    - Click `Alerts` bell -> click price-change alert -> show direct navigation to `Receiving`.
 2. **`VISTA.Inventory` (`inv_clerk`):**
-   - Open `Stock Dashboard` -> point out the Two-Row KPI Band (`Critical Stockout`, `Low-Stock Items`, `Monthly Shrinkage (PHT)` = `₱600.00`, `Near-Expiry Batches` = `Hybrid Rice RC222`).
+   - Open `Stock Dashboard` -> point out the Two-Row KPI Band (`Critical Stockout`, `Low-Stock Items`, `Monthly Shrinkage (PHT)` = `₱600.00`, `Near-Expiry Batches` = `Hybrid Rice RC222` — note: `exp 2027-02-05` enters the `<= 30`-day window automatically starting `2027-01-06`, showing `0` in Dec 2026 rehearsals and `1` on Jan 25–29 defense day).
    - Open `Stock Batches` -> show `LOT-AC-2026-F14` (`14` bags), `LOT-AC-2026-M57` (`7` bottles), `LOT-FF-2026-RC22` (`12` kg).
 
 ### Block 2 (`4:30–10:30`) — Professor / IT Evaluator (Xendit, RBAC, Tamper Audit & Backup)
