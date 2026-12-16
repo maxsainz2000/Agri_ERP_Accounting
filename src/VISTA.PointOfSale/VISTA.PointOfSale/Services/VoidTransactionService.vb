@@ -154,10 +154,7 @@ Namespace Services
                     ct).ConfigureAwait(False)
 
                 ' External Gateway Refund Call (No MariaDB Lock Held)
-                Dim targetRef As String = If(
-                    Not String.IsNullOrWhiteSpace(phase1Intent.GatewayReferenceNumber),
-                    phase1Intent.GatewayReferenceNumber,
-                    phase1Intent.GatewaySessionId)
+                Dim targetRef As String = PaymentIntentService.ResolveRefundTargetReference(phase1Intent)
                 If String.IsNullOrWhiteSpace(targetRef) Then
                     Throw New InvalidOperationException($"Payment intent #{phase1Intent.Id} has no gateway reference for refund.")
                 End If

@@ -1021,5 +1021,53 @@ Namespace Services
             Dim checkoutLog = rig.CatStore.ActivityLogs.Last(Function(l) l.ActionType = ActivityActionTypes.POS_CHECKOUT)
             Assert.Contains("Loyalty / Suki", checkoutLog.Summary, StringComparison.Ordinal)
         End Function
+
+        <Fact>
+        Public Sub ResolveRefundTargetReference_PrefersInvoiceSessionIdOverEwcAndPreservesPaymentRequestId()
+            Assert.Equal(String.Empty, PaymentIntentService.ResolveRefundTargetReference(Nothing))
+
+            Dim ewcIntent As New PaymentIntent() With {
+                .GatewaySessionId = "6b22671771b2f6e2aba8828f",
+                .GatewayReferenceNumber = "ewc_25cd909b-1614-4a82-a6c2-389cd1660871"
+            }
+            Assert.Equal("6b22671771b2f6e2aba8828f", PaymentIntentService.ResolveRefundTargetReference(ewcIntent))
+
+            Dim prIntent As New PaymentIntent() With {
+                .GatewaySessionId = "6b22671771b2f6e2aba8828f",
+                .GatewayReferenceNumber = "pr-90392f42-d98a-49ef-a7f3-abcezas123"
+            }
+            Assert.Equal("pr-90392f42-d98a-49ef-a7f3-abcezas123", PaymentIntentService.ResolveRefundTargetReference(prIntent))
+
+            Dim fallbackIntent As New PaymentIntent() With {
+                .GatewaySessionId = "",
+                .GatewayReferenceNumber = "ewc_only_ref"
+            }
+            Assert.Equal("ewc_only_ref", PaymentIntentService.ResolveRefundTargetReference(fallbackIntent))
+        End Sub
+
+        <Fact>
+        Public Async Function XenditGatewayClient_CreateRefundAsync_PollsPendingToSucceeded() As Task
+            Dim pollCount As Integer = 0
+            Dim handler As New FakeHttpMessageHandler(
+                Function(req As HttpRequestMessage, body As String) As HttpResponseMessage
+                    If req.Method = HttpMethod.Post AndAlso req.RequestUri.AbsolutePath = "/refunds" Then
+                        Return JsonResponse(HttpStatusCode.OK, New With {.id = "rfd_poll_1", .status = "PENDING"})
+                    End If
+                    If req.Method = HttpMethod.Get AndAlso req.RequestUri.AbsolutePath = "/refunds/rfd_poll_1" Then
+                        pollCount += 1
+                        Dim st As String = If(pollCount >= 2, "SUCCEEDED", "PENDING")
+                        Return JsonResponse(HttpStatusCode.OK, New With {.id = "rfd_poll_1", .status = st})
+                    End If
+                    Return JsonResponse(HttpStatusCode.NotFound, New With {.message = "Not found"})
+                End Function)
+
+            Dim opts As New PaymentGatewayOptions() With {.Provider = "Xendit", .SecretKey = "xnd_dev_poll", .BaseUrl = "https://api.xendit.co"}
+            Using client As New XenditGatewayClient(opts, handler, refundPollDelayMs:=10)
+                Dim res = Await client.CreateRefundAsync("6b22671771b2f6e2aba8828f", 1187.50D, "Void test", "vista-refund-poll-1")
+                Assert.Equal(GatewayRefundStatus.Succeeded, res.Status)
+                Assert.Equal("rfd_poll_1", res.RefundId)
+                Assert.Equal(2, pollCount)
+            End Using
+        End Function
     End Class
 End Namespace

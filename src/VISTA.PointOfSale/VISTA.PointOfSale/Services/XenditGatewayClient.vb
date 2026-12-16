@@ -22,11 +22,17 @@ Namespace Services
         Private ReadOnly _options As PaymentGatewayOptions
         Private ReadOnly _httpClient As HttpClient
         Private ReadOnly _baseUrl As String
+        Private ReadOnly _refundPollDelayMs As Integer
 
-        Public Sub New(options As PaymentGatewayOptions, Optional messageHandler As HttpMessageHandler = Nothing)
+        Public Sub New(
+            options As PaymentGatewayOptions,
+            Optional messageHandler As HttpMessageHandler = Nothing,
+            Optional refundPollDelayMs As Integer = 1000)
+
             _options = If(options, New PaymentGatewayOptions())
             Dim rawBase As String = If(String.IsNullOrWhiteSpace(_options.BaseUrl), "https://api.xendit.co", _options.BaseUrl.Trim())
             _baseUrl = rawBase.TrimEnd("/"c)
+            _refundPollDelayMs = Math.Max(0, refundPollDelayMs)
 
             _httpClient = If(
                 messageHandler IsNot Nothing,
@@ -227,7 +233,25 @@ Namespace Services
                 Using resp As HttpResponseMessage = Await _httpClient.SendAsync(req, ct).ConfigureAwait(False)
                     Dim raw As String = Await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(False)
                     If resp.IsSuccessStatusCode Then
-                        Return ParseRefundResponse(raw)
+                        Dim initial As GatewayRefundResult = ParseRefundResponse(raw)
+                        If initial.Status = GatewayRefundStatus.Pending AndAlso Not String.IsNullOrWhiteSpace(initial.RefundId) Then
+                            For attempt As Integer = 1 To 3
+                                If _refundPollDelayMs > 0 Then
+                                    Await Task.Delay(_refundPollDelayMs, ct).ConfigureAwait(False)
+                                End If
+                                Try
+                                    Dim polled As GatewayRefundResult = Await GetRefundStatusAsync(initial.RefundId, ct).ConfigureAwait(False)
+                                    If polled.Status <> GatewayRefundStatus.Pending Then
+                                        Return polled
+                                    End If
+                                Catch ex As OperationCanceledException When ct.IsCancellationRequested
+                                    Throw
+                                Catch
+                                    ' Preserve initial Pending refund result if transient status poll fails.
+                                End Try
+                            Next
+                        End If
+                        Return initial
                     End If
 
                     Dim statusCodeInt As Integer = CInt(resp.StatusCode)

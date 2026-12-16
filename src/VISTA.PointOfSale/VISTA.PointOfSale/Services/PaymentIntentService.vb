@@ -835,7 +835,7 @@ Namespace Services
                 Return
             End If
 
-            Dim targetRef As String = If(Not String.IsNullOrWhiteSpace(intent.GatewayReferenceNumber), intent.GatewayReferenceNumber, intent.GatewaySessionId)
+            Dim targetRef As String = ResolveRefundTargetReference(intent)
             If String.IsNullOrWhiteSpace(targetRef) Then
                 result.StillPendingRecoveryCount += 1
                 Return
@@ -953,12 +953,30 @@ Namespace Services
                 ct).ConfigureAwait(False)
         End Function
 
+        ''' <summary>
+        ''' Resolves the gateway identifier accepted by Xendit POST /refunds:
+        ''' unified payment_request_id ("pr-...") when present, otherwise invoice_id (GatewaySessionId)
+        ''' so e-wallet charge IDs ("ewc_...") are not sent as invoice_id.
+        ''' </summary>
+        Friend Shared Function ResolveRefundTargetReference(intent As PaymentIntent) As String
+            If intent Is Nothing Then Return String.Empty
+            Dim refNum As String = If(intent.GatewayReferenceNumber, String.Empty).Trim()
+            Dim sessId As String = If(intent.GatewaySessionId, String.Empty).Trim()
+            If refNum.StartsWith("pr-", StringComparison.OrdinalIgnoreCase) Then
+                Return refNum
+            End If
+            If Not String.IsNullOrWhiteSpace(sessId) Then
+                Return sessId
+            End If
+            Return refNum
+        End Function
+
         Private Async Function ExecuteRefundingUnreconciledGatewayCallAsync(
             intent As PaymentIntent,
             reason As String,
             ct As CancellationToken) As Task(Of PaymentIntent)
 
-            Dim targetRef As String = If(Not String.IsNullOrWhiteSpace(intent.GatewayReferenceNumber), intent.GatewayReferenceNumber, intent.GatewaySessionId)
+            Dim targetRef As String = ResolveRefundTargetReference(intent)
             If String.IsNullOrWhiteSpace(targetRef) Then
                 Throw New InvalidOperationException($"Payment intent #{intent.Id} has no gateway reference for refund.")
             End If
