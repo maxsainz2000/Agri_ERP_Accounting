@@ -39,3 +39,8 @@ ACTION_ENVELOPE.xml
 artifacts/ui-previews/
 artifacts/qa-stage/
 artifacts/qa-reports/
+
+## VISTA Remote Host Local Profiles & Pulled GUI Captures
+scripts/remote/host_profile.local.json
+scripts/remote/*.local.json
+artifacts/remote-captures/

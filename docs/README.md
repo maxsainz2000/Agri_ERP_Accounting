@@ -54,6 +54,7 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 | Document | Primary Scope | Audience / Usage |
 | :--- | :--- | :--- |
 | [**`demo_deployment.md`**](plans/demo_deployment.md) | **Two-Laptop Defense Demo Deployment**<br>Host/client topology, `scripts/demo/prepare_demo_kit.ps1` kit build, self-contained publishes, `vista_central` dump/restore, `Host='%'` grants, Mobile Hotspot networking, TCP 3306 firewall rule, cross-machine smoke test, and contingency ladder. | Professor's 2026-12-15 system check; archive after the defense. |
+| [**`remote_host_workflow.md`**](plans/remote_host_workflow.md) | **Two-Machine Host/Client Dev & Defense F5 Workflow**<br>OpenSSH + `VISTA_GuiBridge` remote control of `LAPTOP-329J1C6D`, `scripts/remote/` toolkit, scoped `vista_qa_admin`, client XAMPP disablement, and Visual Studio 2026 F5 sync. | Daily two-laptop development, remote CUJ/QA, and standalone school defense. |
 
 ---
 

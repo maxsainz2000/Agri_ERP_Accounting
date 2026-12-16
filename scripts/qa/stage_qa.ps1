@@ -3,6 +3,7 @@ param(
     [ValidateSet('clean', 'inv_ready', 'pos_ready_nonvat', 'pos_ready_vat', 'acc_ready')]
     [string]$Fixture = 'clean',
     [switch]$SkipPasswordRotation,
+    [switch]$SkipProvision,
     [string]$DbHost = '127.0.0.1',
     [int]$Port = 3306,
     [string]$AdminUser = 'root',
@@ -259,22 +260,26 @@ foreach ($m in $moduleSpecs) {
 }
 
 # 7. Provision isolated vista_test database
-Write-Output "Provisioning isolated '$Database' database..."
-$provArgs = @{
-    Database  = $Database
-    DbHost    = $DbHost
-    Port      = $Port
-    AdminUser = $AdminUser
-    AdminPwd  = $AdminPwd
-    Recreate  = $true
-}
-if (-not [string]::IsNullOrWhiteSpace($ClientExe)) {
-    $provArgs['ClientExe'] = $ClientExe
-}
-& (Join-Path $repoRoot 'scripts\provision_db.ps1') @provArgs
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "scripts/provision_db.ps1 failed for '$Database'."
-    exit 1
+if (-not $SkipProvision) {
+    Write-Output "Provisioning isolated '$Database' database..."
+    $provArgs = @{
+        Database  = $Database
+        DbHost    = $DbHost
+        Port      = $Port
+        AdminUser = $AdminUser
+        AdminPwd  = $AdminPwd
+        Recreate  = $true
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ClientExe)) {
+        $provArgs['ClientExe'] = $ClientExe
+    }
+    & (Join-Path $repoRoot 'scripts\provision_db.ps1') @provArgs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "scripts/provision_db.ps1 failed for '$Database'."
+        exit 1
+    }
+} else {
+    Write-Output "Skipping local provision_db.ps1 (-SkipProvision); assuming '$Database' is already provisioned on ${DbHost}:${Port}."
 }
 
 # 8. Optional password rotation bypass for non-auth charters

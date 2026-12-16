@@ -1,5 +1,6 @@
 param(
     [switch]$IncludeCuj,
+    [switch]$SkipProvision,
     [string]$DbHost = '127.0.0.1',
     [int]$Port = 3306,
     [string]$AdminUser = 'root',
@@ -117,16 +118,20 @@ foreach ($mod in $modules) {
 }
 
 if ($IncludeCuj) {
-    $provisionScript = Join-Path $PSScriptRoot 'provision_db.ps1'
-    if (-not (Test-Path $provisionScript)) {
-        Write-Error "Cannot run -IncludeCuj: scripts/provision_db.ps1 is not yet created (Phase 2A)."
-        exit 1
-    }
+    if (-not $SkipProvision) {
+        $provisionScript = Join-Path $PSScriptRoot 'provision_db.ps1'
+        if (-not (Test-Path $provisionScript)) {
+            Write-Error "Cannot run -IncludeCuj: scripts/provision_db.ps1 is not yet created (Phase 2A)."
+            exit 1
+        }
 
-    & $provisionScript -Database 'vista_test' -DbHost $DbHost -Port $Port -AdminUser $AdminUser -AdminPwd $AdminPwd -ClientExe $ClientExe -Recreate
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "Database provisioning for vista_test failed."
-        exit 1
+        & $provisionScript -Database 'vista_test' -DbHost $DbHost -Port $Port -AdminUser $AdminUser -AdminPwd $AdminPwd -ClientExe $ClientExe -Recreate
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Database provisioning for vista_test failed."
+            exit 1
+        }
+    } else {
+        Write-Output "Skipping local provision_db.ps1 (-SkipProvision); assuming vista_test is already provisioned on ${DbHost}:${Port}."
     }
 
     $connTail = "AllowZeroDateTime=True;ConvertZeroDateTime=True;UseAffectedRows=True;DefaultCommandTimeout=10;SslMode=Preferred;"
