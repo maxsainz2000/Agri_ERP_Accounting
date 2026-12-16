@@ -163,7 +163,7 @@ Namespace Services
                     targetRef,
                     preRead.TotalAmount,
                     reason,
-                    $"vista-refund-{phase1Intent.Id}",
+                    PaymentIntentService.BuildRefundIdempotencyKey(phase1Intent.Id, targetRef),
                     ct).ConfigureAwait(False)
 
                 If refundRes.Status = GatewayRefundStatus.Failed Then

@@ -847,7 +847,7 @@ Namespace Services
                     targetRef,
                     intent.Amount,
                     reason,
-                    $"vista-refund-{intent.Id}",
+                    BuildRefundIdempotencyKey(intent.Id, targetRef),
                     ct).ConfigureAwait(False)
 
                 If refundRes.Status = GatewayRefundStatus.Succeeded Then
@@ -971,6 +971,16 @@ Namespace Services
             Return refNum
         End Function
 
+        ''' <summary>
+        ''' Builds a Xendit-safe (&lt;= 64 chars) idempotency key scoped by both local intent ID and gateway reference
+        ''' so database resets do not collide with prior sandbox/live refund keys.
+        ''' </summary>
+        Friend Shared Function BuildRefundIdempotencyKey(intentId As Integer, targetRef As String) As String
+            Dim trimmedRef As String = If(targetRef, String.Empty).Trim()
+            Dim raw As String = If(String.IsNullOrWhiteSpace(trimmedRef), $"vista-refund-{intentId}", $"vista-refund-{intentId}-{trimmedRef}")
+            Return If(raw.Length <= 64, raw, raw.Substring(0, 64))
+        End Function
+
         Private Async Function ExecuteRefundingUnreconciledGatewayCallAsync(
             intent As PaymentIntent,
             reason As String,
@@ -985,7 +995,7 @@ Namespace Services
                 targetRef,
                 intent.Amount,
                 reason,
-                $"vista-refund-{intent.Id}",
+                BuildRefundIdempotencyKey(intent.Id, targetRef),
                 ct).ConfigureAwait(False)
 
             If refundRes.Status = GatewayRefundStatus.Failed Then

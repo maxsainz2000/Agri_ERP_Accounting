@@ -553,7 +553,7 @@ Namespace Services
             SignInManager()
             Dim refundedViaGw = Await rig.IntentSvc.RefundUnreconciledViaGatewayAsync(intent2.Id, "Stock out")
             Assert.Equal(PaymentIntentStatus.Refunded, refundedViaGw.Status)
-            Assert.Equal("vista-refund-" & intent2.Id.ToString(), rig.Gateway.RefundCalls.Last().IdempotencyKey)
+            Assert.Equal(PaymentIntentService.BuildRefundIdempotencyKey(refundedViaGw.Id, PaymentIntentService.ResolveRefundTargetReference(refundedViaGw)), rig.Gateway.RefundCalls.Last().IdempotencyKey)
             Dim gwRefJe = rig.CatStore.JournalEntries.Last()
             Assert.Equal(1120D, gwRefJe.Lines.Single(Function(l) l.AccountCode = GlAccountCodes.UnreconciledEWalletLiability).Debit)
             Assert.Equal(1120D, gwRefJe.Lines.Single(Function(l) l.AccountCode = GlAccountCodes.EWalletClearing).Credit)
@@ -1043,6 +1043,7 @@ Namespace Services
                 .GatewayReferenceNumber = "ewc_only_ref"
             }
             Assert.Equal("ewc_only_ref", PaymentIntentService.ResolveRefundTargetReference(fallbackIntent))
+            Assert.Equal("vista-refund-1-6b226bad756d5b74e49dea76", PaymentIntentService.BuildRefundIdempotencyKey(1, "6b226bad756d5b74e49dea76"))
         End Sub
 
         <Fact>
