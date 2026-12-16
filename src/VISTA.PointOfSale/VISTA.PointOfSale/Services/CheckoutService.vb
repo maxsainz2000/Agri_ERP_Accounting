@@ -389,8 +389,9 @@ Namespace Services
                     ' 9. Sequences locked immediately before persistence/commit
                     Dim txNumber As String = Await _catalogStore.AllocateTransactionNumberAsync(tx, terminalId, manilaYear, currentUser, utcNow, attemptCt).ConfigureAwait(False)
                     Dim seqHead As ReceiptSequenceHead = Await _receiptStore.LockReceiptSequenceHeadAsync(tx, attemptCt).ConfigureAwait(False)
-                    Dim effectiveNextOr As Integer = If(seqHead.FiscalYear < manilaYear, 1, seqHead.NextValue)
-                    Dim orNumber As String = $"OR-{manilaYear}-{effectiveNextOr:D4}"
+                    Dim effectiveFiscalYear As Integer = Math.Max(seqHead.FiscalYear, manilaYear)
+                    Dim effectiveNextOr As Integer = If(seqHead.FiscalYear < effectiveFiscalYear, 1, seqHead.NextValue)
+                    Dim orNumber As String = $"OR-{effectiveFiscalYear}-{effectiveNextOr:D4}"
 
                     ' 10. Insert Transaction & Lines
                     Dim txRecord As New SalesTransaction() With {
@@ -521,7 +522,7 @@ Namespace Services
                     integrity.Id = Await _receiptStore.InsertReceiptIntegrityAsync(tx, integrity, attemptCt).ConfigureAwait(False)
 
                     Dim seqAffected As Integer = Await _receiptStore.UpdateReceiptSequenceHeadAsync(
-                        tx, manilaYear, effectiveNextOr + 1, integrityHash, seqHead.RowVersion, currentUser, utcNow, attemptCt).ConfigureAwait(False)
+                        tx, effectiveFiscalYear, effectiveNextOr + 1, integrityHash, seqHead.RowVersion, currentUser, utcNow, attemptCt).ConfigureAwait(False)
                     If seqAffected <> 1 Then
                         Throw New ConcurrencyConflictException("Pos_ReceiptSequence", "1")
                     End If

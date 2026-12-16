@@ -689,6 +689,36 @@ Namespace Services
         End Function
 
         <Fact>
+        Public Async Function CheckoutService_DoesNotRegressReceiptFiscalYearWhenSeqHeadIsAheadOfClock() As Task
+            Dim h = BuildHarness()
+            Dim chk As New CheckoutService(h.Runner, h.Cat, h.Cred, h.Rec)
+            SignInAs(UserRole.Cashier)
+            Dim prevHashAnchor As String = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+            h.Rec.SeqHead.FiscalYear = 2027
+            h.Rec.SeqHead.NextValue = 2
+            h.Rec.SeqHead.LastIntegrityHash = prevHashAnchor
+
+            ManilaBusinessClock.SetUtcNowProvider(Function() New DateTime(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc))
+            Try
+                Dim res = Await chk.CompleteCheckoutAsync(New CheckoutRequest() With {
+                    .TerminalId = "POS-01",
+                    .PaymentMethod = PaymentMethod.Cash,
+                    .AmountTendered = 1344D,
+                    .ExpectedIsVatRegistered = True,
+                    .ExpectedVatAmount = 144D,
+                    .ExpectedGrandTotal = 1344D,
+                    .Items = {New CheckoutItemRequest() With {.ProductId = 1, .Quantity = 1, .ExpectedUnitPrice = 1344D}}
+                })
+                Assert.Equal("OR-2027-0002", res.Receipt.ReceiptNumber)
+                Assert.Equal(2027, h.Rec.SeqHead.FiscalYear)
+                Assert.Equal(3, h.Rec.SeqHead.NextValue)
+                Assert.Equal(prevHashAnchor, res.Integrity.PreviousHash)
+            Finally
+                ManilaBusinessClock.ResetClock()
+            End Try
+        End Function
+
+        <Fact>
         Public Async Function CreditManagementService_ValidatesCrudPaymentsAndOverdueStats() As Task
             Dim h = BuildHarness()
             Dim svc As New CreditManagementService(h.Runner, h.Cred, h.Cat)
