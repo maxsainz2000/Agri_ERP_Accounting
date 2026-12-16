@@ -118,7 +118,7 @@ function Invoke-VistaHostSsh {
 
     $sshExe = Resolve-SshExecutable -Name 'ssh'
     $encoded = ConvertTo-EncodedPsCommand -ScriptText $ScriptText
-    $remoteCmd = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded"
+    $remoteCmd = "powershell.exe -NoProfile -NonInteractive -OutputFormat Text -ExecutionPolicy Bypass -EncodedCommand $encoded"
 
     $target = [string]$Profile.hostAlias
     $argList = [System.Collections.Generic.List[string]]::new()

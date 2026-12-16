@@ -88,9 +88,9 @@ Write-Output "PASS: Saved gitignored host profile to $profilePath."
 Update-ClientSshConfig -HostAlias $HostAlias -HostIp $HostIp -HostUser $HostUser -SshKeyPath $keyPath
 Write-Output "PASS: Updated $sshDir\config with Host '$HostAlias' -> ${HostUser}@${HostIp}."
 
-# 5. Configure Git remote 'host' using ssh:// URL
+# 5. Configure Git remote 'host' using SCP-style SSH path (avoids leading slash on Windows drive letters)
 $repoUriPath = $HostRepoPath.Replace('\', '/')
-$gitRemoteUrl = "ssh://$HostAlias/$repoUriPath"
+$gitRemoteUrl = "${HostAlias}:$repoUriPath"
 $existingRemotes = @(& git -C $repoRoot remote)
 if ($existingRemotes -contains 'host') {
     & git -C $repoRoot remote set-url host $gitRemoteUrl
@@ -130,7 +130,7 @@ Write-Output ''
 Write-Output '=== STEP 0: Paste this ONCE in an Elevated PowerShell (Run as Administrator) on LAPTOP-329J1C6D ==='
 Write-Output ''
 $snippet = @"
-Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null
+winget install --id Microsoft.OpenSSH.Preview --source winget --exact --silent --accept-package-agreements --accept-source-agreements
 Set-Service sshd -StartupType Automatic; Start-Service sshd
 New-Item -Path 'HKLM:\SOFTWARE\OpenSSH' -Force | Out-Null
 New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -Value 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -PropertyType String -Force | Out-Null

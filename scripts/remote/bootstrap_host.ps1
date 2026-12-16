@@ -27,8 +27,21 @@ if (-not $isAdmin) {
 function Refresh-SessionPath {
     $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $parts = @($machinePath, $userPath) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+    $extraPaths = @('C:\Program Files\Git\cmd', 'C:\Program Files\dotnet', 'C:\Program Files\OpenSSH') | Where-Object { Test-Path $_ }
+    $parts = @($machinePath, $userPath) + $extraPaths | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
     $env:Path = ($parts -join ';')
+}
+
+function Resolve-Winget {
+    $cmd = Get-Command 'winget' -ErrorAction SilentlyContinue
+    if ($null -ne $cmd) {
+        return $cmd.Source
+    }
+    $appAlias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe'
+    if (Test-Path $appAlias) {
+        return $appAlias
+    }
+    return $null
 }
 
 function Escape-MySqlLiteral([string]$val) {
@@ -94,9 +107,26 @@ Write-Output "=== VISTA Host Bootstrap ($env:COMPUTERNAME / $env:USERNAME) ==="
 # 1. OpenSSH Server + Key Auth + Firewall
 $sshdSvc = Get-Service -Name 'sshd' -ErrorAction SilentlyContinue
 if ($null -eq $sshdSvc) {
-    Write-Output 'Installing Windows OpenSSH Server capability...'
+    Write-Output 'Installing Windows OpenSSH Server...'
     if (-not $WhatIf) {
-        Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null
+        $capInstalled = $false
+        try {
+            Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 -ErrorAction Stop | Out-Null
+            $capInstalled = $true
+        } catch {
+            Write-Warning "Add-WindowsCapability failed ($($_.Exception.Message)); falling back to winget Microsoft.OpenSSH.Preview..."
+        }
+        if (-not $capInstalled) {
+            $wingetExe = Resolve-Winget
+            if ([string]::IsNullOrWhiteSpace($wingetExe)) {
+                throw 'Cannot install OpenSSH Server: Add-WindowsCapability failed and winget was not found.'
+            }
+            & $wingetExe install --id Microsoft.OpenSSH.Preview --source winget --exact --silent --accept-package-agreements --accept-source-agreements
+            if ($LASTEXITCODE -ne 0) {
+                throw "winget install Microsoft.OpenSSH.Preview failed with exit code $LASTEXITCODE."
+            }
+            Refresh-SessionPath
+        }
     }
 }
 if (-not $WhatIf) {
@@ -182,14 +212,14 @@ if (-not $SkipFirewall) {
 
 # 3. Git & .NET 10 SDK (includes Windows Desktop Runtime for WinForms & vista-uia-cli)
 if (-not $SkipWinget) {
-    $wingetCmd = Get-Command 'winget' -ErrorAction SilentlyContinue
-    if ($null -eq $wingetCmd) {
+    $wingetExe = Resolve-Winget
+    if ([string]::IsNullOrWhiteSpace($wingetExe)) {
         Write-Warning 'winget was not found. Install Git for Windows and .NET 10 SDK manually if missing.'
     } else {
         if ($null -eq (Get-Command 'git' -ErrorAction SilentlyContinue)) {
             Write-Output 'Installing Git.Git via winget...'
             if (-not $WhatIf) {
-                & winget install --id Git.Git --exact --silent --accept-package-agreements --accept-source-agreements
+                & $wingetExe install --id Git.Git --source winget --exact --silent --accept-package-agreements --accept-source-agreements
                 Refresh-SessionPath
             }
         }
@@ -205,7 +235,7 @@ if (-not $SkipWinget) {
         if ($needDotNet10Sdk) {
             Write-Output 'Installing Microsoft.DotNet.SDK.10 via winget...'
             if (-not $WhatIf) {
-                & winget install --id Microsoft.DotNet.SDK.10 --exact --silent --accept-package-agreements --accept-source-agreements
+                & $wingetExe install --id Microsoft.DotNet.SDK.10 --source winget --exact --silent --accept-package-agreements --accept-source-agreements
                 Refresh-SessionPath
             }
         }
@@ -236,6 +266,8 @@ if (-not $SkipMariaDbConfig) {
     $desired = [ordered]@{
         'bind-address'             = '0.0.0.0'
         'port'                     = [string]$DbPort
+        'skip_name_resolve'        = '1'
+        'max_connect_errors'       = '10000'
         'max_connections'          = '300'
         'max_allowed_packet'       = '16M'
         'innodb_lock_wait_timeout' = '5'
@@ -330,6 +362,7 @@ CREATE USER IF NOT EXISTS 'vista_qa_admin'@'%' IDENTIFIED BY '$escapedPwd';
 ALTER USER 'vista_qa_admin'@'%' IDENTIFIED BY '$escapedPwd';
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'vista_qa_admin'@'%';
 GRANT ALL PRIVILEGES ON vista_test.* TO 'vista_qa_admin'@'%';
+GRANT ALL PRIVILEGES ON vista_restore_test.* TO 'vista_qa_admin'@'%';
 GRANT SELECT ON mysql.user TO 'vista_qa_admin'@'%';
 FLUSH PRIVILEGES;
 "@
@@ -339,12 +372,15 @@ FLUSH PRIVILEGES;
     }
 }
 
-# 5. AC Power Policy
+# 5. AC Power Policy & Wi-Fi Maximum Performance
 if (-not $SkipPower -and -not $WhatIf) {
     & powercfg /change standby-timeout-ac 0
     & powercfg /change hibernate-timeout-ac 0
     & powercfg /change monitor-timeout-ac 15
-    Write-Output 'PASS: AC standby/hibernate disabled (monitor timeout 15 min).'
+    & powercfg /setacvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0
+    & powercfg /setdcvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0
+    & powercfg /setactive SCHEME_CURRENT
+    Write-Output 'PASS: AC standby/hibernate disabled and Wi-Fi Power Saving set to Maximum Performance (AC+DC).'
 }
 
 # 6. Host directories & Git sync target

@@ -32,7 +32,8 @@ if ($LASTEXITCODE -ne 0) {
 
 if ($Mode -eq 'Cuj') {
     Write-Output "Running scripts/test_all.ps1 -IncludeCuj -SkipProvision against $($profile.hostIp):$($profile.dbPort)..."
-    & (Join-Path $repoRoot 'scripts\test_all.ps1') `
+    $testScript = Join-Path $repoRoot 'scripts\test_all.ps1'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $testScript `
         -IncludeCuj `
         -SkipProvision `
         -DbHost ([string]$profile.hostIp) `
@@ -42,17 +43,19 @@ if ($Mode -eq 'Cuj') {
     exit $LASTEXITCODE
 }
 
-$stageArgs = @{
-    Fixture       = $Fixture
-    SkipProvision = $true
-    DbHost        = [string]$profile.hostIp
-    Port          = [int]$profile.dbPort
-    AdminUser     = [string]$profile.qaAdminUser
-    AdminPwd      = [string]$profile.qaAdminPwd
-}
-if ($Build) { $stageArgs['Build'] = $true }
-if ($SkipPasswordRotation) { $stageArgs['SkipPasswordRotation'] = $true }
+$stageScript = Join-Path $repoRoot 'scripts\qa\stage_qa.ps1'
+$stageCliArgs = @(
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $stageScript,
+    '-Fixture', $Fixture,
+    '-SkipProvision',
+    '-DbHost', ([string]$profile.hostIp),
+    '-Port', ([string]$profile.dbPort),
+    '-AdminUser', ([string]$profile.qaAdminUser),
+    '-AdminPwd', ([string]$profile.qaAdminPwd)
+)
+if ($Build) { $stageCliArgs += '-Build' }
+if ($SkipPasswordRotation) { $stageCliArgs += '-SkipPasswordRotation' }
 
 Write-Output "Staging Release binaries on client against remote vista_test ($($profile.hostIp):$($profile.dbPort), fixture=$Fixture)..."
-& (Join-Path $repoRoot 'scripts\qa\stage_qa.ps1') @stageArgs
+& powershell.exe @stageCliArgs
 exit $LASTEXITCODE

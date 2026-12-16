@@ -90,6 +90,18 @@ if (-not [string]::IsNullOrWhiteSpace($res.StdOut)) {
     Write-Output $res.StdOut.TrimEnd()
 }
 if (-not [string]::IsNullOrWhiteSpace($res.StdErr)) {
-    Write-Error $res.StdErr.TrimEnd()
+    if ($res.ExitCode -ne 0) {
+        Write-Error $res.StdErr.TrimEnd()
+    } else {
+        $filteredErr = ($res.StdErr -split "`r?`n" | Where-Object {
+            -not [string]::IsNullOrWhiteSpace($_) -and
+            $_ -notmatch '^#< CLIXML' -and
+            $_ -notmatch '^<Objs ' -and
+            $_ -notmatch '^Warning: Permanently added '
+        }) -join "`n"
+        if (-not [string]::IsNullOrWhiteSpace($filteredErr)) {
+            Write-Warning $filteredErr.TrimEnd()
+        }
+    }
 }
 exit $res.ExitCode

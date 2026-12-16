@@ -40,9 +40,14 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $verifyScript = @"
-`$ErrorActionPreference = 'Stop'
-git -C '$hostRepo' checkout '$Branch' 2>`$null | Out-Null
+`$ErrorActionPreference = 'Continue'
+`$curBranch = (git -C '$hostRepo' rev-parse --abbrev-ref HEAD 2>`$null).Trim()
+if (`$curBranch -ne '$Branch') {
+    git -C '$hostRepo' checkout '$Branch' --quiet
+    if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }
+}
 `$remoteHead = (git -C '$hostRepo' rev-parse HEAD).Trim()
+if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }
 Write-Output `$remoteHead
 "@
 $res = Invoke-VistaHostSsh -Profile $profile -ScriptText $verifyScript -ThrowOnError

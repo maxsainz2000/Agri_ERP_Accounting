@@ -68,6 +68,7 @@ CREATE USER IF NOT EXISTS '$escapedUser'@'%' IDENTIFIED BY '$escapedPwd';
 ALTER USER '$escapedUser'@'%' IDENTIFIED BY '$escapedPwd';
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM '$escapedUser'@'%';
 GRANT ALL PRIVILEGES ON vista_test.* TO '$escapedUser'@'%';
+GRANT ALL PRIVILEGES ON vista_restore_test.* TO '$escapedUser'@'%';
 GRANT SELECT ON mysql.user TO '$escapedUser'@'%';
 FLUSH PRIVILEGES;
 `"@

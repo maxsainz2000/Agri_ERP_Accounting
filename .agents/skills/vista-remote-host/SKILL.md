@@ -16,7 +16,7 @@ See [`docs/plans/remote_host_workflow.md`](../../../docs/plans/remote_host_workf
 1. **Host Filesystem Scope:** Operate only inside `C:\dev\Agri_ERP_Accounting`, `C:\VISTA_Host\`, `C:\xampp\mysql\`, `VISTA*`/`OpenSSH*` firewall rules, and `VISTA_*` Scheduled Tasks on the host.
 2. **`vista_central` Protection:** `vista_test` is freely disposable. Never run destructive `Provision`, `SeedDefense`, or mutating `Query` commands against `vista_central` without explicit user confirmation (`-ConfirmCentralMutation`).
 3. **Zero Committed Secrets:** Never stage or commit [`scripts/remote/host_profile.local.json`](../../../scripts/remote/), `**/appsettings.json`, SSH private keys, or `artifacts/remote-captures/`.
-4. **MariaDB `vista_qa_admin` Naming Invariant:** Remote CUJ/QA admin access uses `'vista_qa_admin'@'%'` (scoped to `vista_test.*` + `SELECT ON mysql.user`). Never rename it to `vista_test_*`, because `AccountingDbContractTests` asserts exactly `4` `vista_test_%` rows in `mysql.user`.
+4. **MariaDB `vista_qa_admin` Naming Invariant:** Remote CUJ/QA admin access uses `'vista_qa_admin'@'%'` (scoped to `vista_test.*`, `vista_restore_test.*`, and `SELECT ON mysql.user`). Never rename it to `vista_test_*`, because `AccountingDbContractTests` asserts exactly `4` `vista_test_%` rows in `mysql.user`.
 5. **Local XAMPP Disabled on Client:** Keep local `127.0.0.1:3306` stopped/disabled on this client laptop so live DB tests and client apps always hit `LAPTOP-329J1C6D` over the network.
 
 ---
