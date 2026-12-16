@@ -237,7 +237,7 @@ function Get-AllowlistedWhereClause {
     param([string]$TargetTable)
 
     if (-not $rowVersionAllowlist.ContainsKey($TargetTable)) {
-        Write-Error "Table '$TargetTable' is NOT in the closed 20-table RowVersion allowlist."
+        Write-Error "Table '$TargetTable' is NOT in the closed 22-table RowVersion allowlist."
         exit 1
     }
     $meta = $rowVersionAllowlist[$TargetTable]
@@ -1084,7 +1084,8 @@ SELECT ROW_COUNT() AS Affected;
 SELECT
     (SELECT COUNT(*) FROM Pos_OfficialReceipts) AS ReceiptsCnt,
     (SELECT COUNT(*) FROM Pos_ReceiptIntegrity) AS IntegrityCnt,
-    (SELECT COUNT(*) FROM Acc_TamperAuditLog) AS TamperCnt;
+    (SELECT COUNT(*) FROM Acc_TamperAuditLog) AS TamperCnt,
+    (SELECT COUNT(*) FROM Sys_ActivityLogs) AS ActivityCnt;
 "@
                 $c = $counts[0]
                 if ([int]$c.ReceiptsCnt -lt 1 -or [int]$c.IntegrityCnt -lt 1) {
@@ -1100,6 +1101,15 @@ VALUES
 "@
                     [void](Invoke-VistaSql -SqlContent $seedTamper -User $AdminUser -Password $AdminPwd)
                 }
+                if ([int]$c.ActivityCnt -lt 1) {
+                    $seedActivity = @"
+INSERT INTO Sys_ActivityLogs
+(OccurredAt, SourceApp, Username, ActionType, Summary, MachineName, IsSuccess)
+VALUES
+(UTC_TIMESTAMP(6), 'VISTA.QA', 'qa_probe', 'LOGIN_SUCCESS', 'TriggerProbe', 'QA-HOST', 1);
+"@
+                    [void](Invoke-VistaSql -SqlContent $seedActivity -User $AdminUser -Password $AdminPwd)
+                }
 
                 $probes = @(
                     @{ Name = 'tr_pos_receipts_no_update';  Sql = "START TRANSACTION; UPDATE Pos_OfficialReceipts SET TotalAmount = TotalAmount + 1.0000 LIMIT 1; ROLLBACK;"; Msg = 'BIR-official-receipt-immutable' },
@@ -1109,7 +1119,9 @@ VALUES
                     @{ Name = 'tr_acc_tamper_no_update';    Sql = "START TRANSACTION; UPDATE Acc_TamperAuditLog SET TamperKind = 'Modified' LIMIT 1; ROLLBACK;"; Msg = 'tamper-audit-immutable' },
                     @{ Name = 'tr_acc_tamper_no_delete';    Sql = "START TRANSACTION; DELETE FROM Acc_TamperAuditLog LIMIT 1; ROLLBACK;"; Msg = 'tamper-audit-immutable' },
                     @{ Name = 'trg_Acc_ChartOfAccounts_ProtectSystem'; Sql = "START TRANSACTION; UPDATE Acc_ChartOfAccounts SET IsActive = 0 WHERE IsSystem = 1 LIMIT 1; ROLLBACK;"; Msg = 'System chart-of-accounts rows cannot be structurally altered or deactivated' },
-                    @{ Name = 'trg_Acc_ChartOfAccounts_NoDelete';      Sql = "START TRANSACTION; DELETE FROM Acc_ChartOfAccounts LIMIT 1; ROLLBACK;"; Msg = 'Chart-of-accounts rows cannot be deleted' }
+                    @{ Name = 'trg_Acc_ChartOfAccounts_NoDelete';      Sql = "START TRANSACTION; DELETE FROM Acc_ChartOfAccounts LIMIT 1; ROLLBACK;"; Msg = 'Chart-of-accounts rows cannot be deleted' },
+                    @{ Name = 'trg_Sys_ActivityLogs_NoUpdate';         Sql = "START TRANSACTION; UPDATE Sys_ActivityLogs SET Summary = 'Modified' LIMIT 1; ROLLBACK;"; Msg = 'Sys_ActivityLogs is append-only; UPDATE is prohibited.' },
+                    @{ Name = 'trg_Sys_ActivityLogs_NoDelete';         Sql = "START TRANSACTION; DELETE FROM Sys_ActivityLogs LIMIT 1; ROLLBACK;"; Msg = 'Sys_ActivityLogs is append-only; DELETE is prohibited.' }
                 )
                 $jeCountRes = Invoke-AuditRows "SELECT COUNT(*) AS JeCnt FROM Acc_JournalEntries;"
                 if ([int]$jeCountRes[0].JeCnt -ge 1) {
@@ -1118,6 +1130,18 @@ VALUES
                         @{ Name = 'trg_Acc_JournalEntries_NoDelete';    Sql = "START TRANSACTION; DELETE FROM Acc_JournalEntries LIMIT 1; ROLLBACK;"; Msg = 'GL journal entries are immutable' },
                         @{ Name = 'trg_Acc_JournalEntryLines_NoUpdate'; Sql = "START TRANSACTION; UPDATE Acc_JournalEntryLines SET Debit = Debit + 1.00 LIMIT 1; ROLLBACK;"; Msg = 'GL journal lines are immutable' },
                         @{ Name = 'trg_Acc_JournalEntryLines_NoDelete'; Sql = "START TRANSACTION; DELETE FROM Acc_JournalEntryLines LIMIT 1; ROLLBACK;"; Msg = 'GL journal lines are immutable' }
+                    )
+                }
+                $rtvCountRes = Invoke-AuditRows "SELECT (SELECT COUNT(*) FROM Pur_VendorReturns) AS RtvCnt, (SELECT COUNT(*) FROM Pur_VendorReturnLines) AS RtvLineCnt;"
+                if ([int]$rtvCountRes[0].RtvCnt -ge 1) {
+                    $probes += @(
+                        @{ Name = 'trg_Pur_VendorReturns_NoDelete'; Sql = "START TRANSACTION; DELETE FROM Pur_VendorReturns LIMIT 1; ROLLBACK;"; Msg = 'Pur_VendorReturns is immutable; DELETE is prohibited.' }
+                    )
+                }
+                if ([int]$rtvCountRes[0].RtvLineCnt -ge 1) {
+                    $probes += @(
+                        @{ Name = 'trg_Pur_VendorReturnLines_NoUpdate'; Sql = "START TRANSACTION; UPDATE Pur_VendorReturnLines SET QuantityReturned = QuantityReturned + 1 LIMIT 1; ROLLBACK;"; Msg = 'Pur_VendorReturnLines is append-only; UPDATE is prohibited.' },
+                        @{ Name = 'trg_Pur_VendorReturnLines_NoDelete'; Sql = "START TRANSACTION; DELETE FROM Pur_VendorReturnLines LIMIT 1; ROLLBACK;"; Msg = 'Pur_VendorReturnLines is append-only; DELETE is prohibited.' }
                     )
                 }
 

@@ -1,6 +1,6 @@
 # Charter 05: `VISTA.Accounting` Adversarial Audit
 
-- **Purpose:** Probe `Owner` executive oversight, `FinancialStatementsControl` (`IncomeStatementControl`) P&L reconciliation & `'Operating'` expense posting, `Acc_FinancialPeriods` close lock, BIR `2550M`/`2551Q` & `SLS`/`SLP` RELIEF CSV/PDF exports, `SuperAdmin` RBAC edits, 12 BIR/GL/CoA immutability triggers, and `TamperAuditControl` SHA-256 detection.
+- **Purpose:** Probe `Owner` executive oversight, `FinancialStatementsControl` (`IncomeStatementControl`) P&L reconciliation & `'Operating'` expense posting, `Acc_FinancialPeriods` close lock, BIR `2550M`/`2551Q` & `SLS`/`SLP` RELIEF CSV/PDF exports, `SuperAdmin` RBAC edits, 14 base BIR/GL/CoA/`Sys_ActivityLogs` immutability triggers (plus 3 conditional RTV triggers when `Pur_VendorReturns` rows exist), and `TamperAuditControl` SHA-256 detection.
 - **Target Binary:** `artifacts/qa-stage/VISTA.Accounting/VISTA.Accounting.exe`
 - **Pre-Condition:** `stage_qa.ps1 -Fixture acc_ready -SkipPasswordRotation`
 - **Authoritative Spec:** [`vista_accounting.md`](../../../../../docs/designs/vista_accounting.md)
@@ -23,7 +23,7 @@
    - Switch to `BIR RELIEF (SLS/SLP)` sub-tab (`VatReliefControl`): verify `Year` `DropDownList`, preview `SLS` and `SLP` -> export CSV into `exports/` (parent verifies UTF-8 BOM + `%PDF-` header bytes); check `Tax Settings` sub-tab (`Pos_VatConfiguration`) is editable for `accountant`.
 4. **BIR/GL/CoA Immutability Triggers, Pre-Tamper Audit & Live Tamper Detection:**
    - Open `btnNavAuditAdmin` (`AuditAndAdminCompositeControl` -> `Tamper Audit` sub-tab, `TamperAuditControl`): run audit -> verify `2/2` receipts valid (`0` tamper incidents).
-   - Signal parent to run pre-tamper SQL parity audit (`qa_probe.ps1 -Mode audit -Scope accounting -Label pre_tamper`, expecting `exit 0` / `PASS`) and `READY_FOR_CONFLICT probe-bir-triggers` -> wait for `TRIGGER_REJECTED_45000 (12/12 verified)`.
+   - Signal parent to run pre-tamper SQL parity audit (`qa_probe.ps1 -Mode audit -Scope accounting -Label pre_tamper`, expecting `exit 0` / `PASS`) and `READY_FOR_CONFLICT probe-bir-triggers` -> wait for `TRIGGER_REJECTED_45000 (14/14 verified)` (or `17/17` when `Pur_VendorReturns` rows exist).
    - Signal parent: `READY_FOR_CONFLICT tamper-sale-line -LineId 1` -> wait for `INJECTED`.
    - Re-run audit in `TamperAuditControl` -> **Expected:** `TamperAuditControl` flags `OR-2026-000001` as `PayloadMismatch` and logs an `Acc_TamperAuditLog` entry. Click `btnSignOut`.
 5. **`SuperAdmin` RBAC Administration:**

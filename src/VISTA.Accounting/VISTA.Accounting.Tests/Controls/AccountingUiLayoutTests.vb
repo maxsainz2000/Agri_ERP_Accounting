@@ -428,6 +428,12 @@ Namespace Controls
             Dim m = GetType(ActivityLogsControl).GetMethod("FormatTargetDisplay", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Static)
             Assert.NotNull(m)
             Assert.Equal("DB Backup #snap.sql", Convert.ToString(m.Invoke(Nothing, New Object() {"DatabaseBackup", "snap.sql"})))
+            Assert.Equal("Supplier Return #1", Convert.ToString(m.Invoke(Nothing, New Object() {"Pur_VendorReturns", "1"})))
+            Assert.Equal("Restock Request #2", Convert.ToString(m.Invoke(Nothing, New Object() {"Pur_RestockRequests", "2"})))
+            Assert.Equal("Journal Entry #3", Convert.ToString(m.Invoke(Nothing, New Object() {"JournalEntry", "3"})))
+            Assert.Equal("Expense #4", Convert.ToString(m.Invoke(Nothing, New Object() {"ExpenseRecord", "4"})))
+            Assert.Equal("Financial Period #5", Convert.ToString(m.Invoke(Nothing, New Object() {"FinancialPeriod", "5"})))
+            Assert.Equal("BIR Tax Return #6", Convert.ToString(m.Invoke(Nothing, New Object() {"VatReturn", "6"})))
         End Sub
 
         <Fact>
@@ -442,6 +448,16 @@ Namespace Controls
 
             Using logsCtrl As New ActivityLogsControl(Nothing)
                 Assert.Equal(AutoScaleMode.Dpi, logsCtrl.AutoScaleMode)
+                Dim cboActionType = DirectCast(logsCtrl.Controls.Find("cboActionType", True)(0), ComboBox)
+                Dim allActionCodes = GetType(ActivityActionTypes).
+                    GetFields(Reflection.BindingFlags.Public Or Reflection.BindingFlags.Static).
+                    Where(Function(f) f.IsLiteral AndAlso f.FieldType Is GetType(String)).
+                    Select(Function(f) Convert.ToString(f.GetRawConstantValue())).
+                    ToList()
+                Assert.Equal(allActionCodes.Count + 1, cboActionType.Items.Count)
+                For Each code As String In allActionCodes
+                    Assert.True(cboActionType.Items.Contains(code), $"Expected cboActionType to include {code}.")
+                Next
             End Using
 
             Using backupCtrl As New DatabaseBackupControl(Nothing)

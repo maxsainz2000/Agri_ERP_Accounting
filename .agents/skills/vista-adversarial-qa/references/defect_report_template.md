@@ -65,7 +65,7 @@ PASS: 0 BLOCKER, 0 MAJOR, 0 MINOR findings.
 # VISTA Adversarial Desktop QA Run Summary
 
 - **Run ID:** `<YYYYMMDD-HHmmss>_<git-short-sha>`
-- **Runner:** `<Antigravity cua-driver | ZCode Standalone>`
+- **Runner:** `<Antigravity cua-driver | ZCode FlaUI CLI | Remote-Host Relay>`
 - **Git Status Clean:** `<true | false>`
 
 | Phase | Charter | Status | BLOCKER | MAJOR | MINOR | NIT | SQL Audit | Crash Events |

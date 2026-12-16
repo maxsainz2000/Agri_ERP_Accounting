@@ -278,7 +278,7 @@ Namespace Services
 
             Dim manilaToday As Date = InventoryDateNormalization.ManilaToday()
             Dim manilaTodayStartUtc As DateTime = InventoryDateNormalization.GetManilaTodayStartUtc()
-            Dim lookbackStartUtc As DateTime = manilaTodayStartUtc.AddDays(-30)
+            Dim lookbackStartUtc As DateTime = manilaTodayStartUtc.AddDays(-29)
             Dim lookbackEndUtc As DateTime = manilaTodayStartUtc.AddDays(1)
 
             Dim snapshot = Await _analyticsStore.GetActiveDashboardSnapshotAsync(ct).ConfigureAwait(False)

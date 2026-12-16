@@ -69,13 +69,27 @@ Public Class ActivityLogsControl
             ActivityActionTypes.DB_BACKUP,
             ActivityActionTypes.PO_SUBMITTED,
             ActivityActionTypes.PO_RECEIVED,
+            ActivityActionTypes.PO_CANCELLED,
+            ActivityActionTypes.VENDOR_RETURN_POSTED,
+            ActivityActionTypes.RESTOCK_REQUESTED,
+            ActivityActionTypes.RESTOCK_REQUEST_RESOLVED,
             ActivityActionTypes.SHRINKAGE_RECORDED,
             ActivityActionTypes.INVENTORY_AUDIT_POSTED,
             ActivityActionTypes.POS_CHECKOUT,
             ActivityActionTypes.POS_RETURN,
-            ActivityActionTypes.POS_VOID
+            ActivityActionTypes.POS_VOID,
+            ActivityActionTypes.GL_ADJUSTING_POSTED,
+            ActivityActionTypes.GL_REVERSAL_POSTED,
+            ActivityActionTypes.GL_OPENING_POSTED,
+            ActivityActionTypes.TAX_REMITTANCE_POSTED,
+            ActivityActionTypes.EXPENSE_POSTED,
+            ActivityActionTypes.PERIOD_CLOSED,
+            ActivityActionTypes.FISCAL_YEAR_CLOSED,
+            ActivityActionTypes.VAT_RETURN_FILED,
+            ActivityActionTypes.VAT_RETURN_AMENDED
         })
         cboActionType.SelectedIndex = 0
+        cboActionType.DropDownWidth = VistaDpiHelper.ScalePx(216, Me)
 
         Dim todayManila As Date = ManilaBusinessClock.TodayManila()
         dtpFrom.Value = todayManila.AddDays(-7)
@@ -188,24 +202,36 @@ Public Class ActivityLogsControl
         If String.IsNullOrWhiteSpace(entityType) Then Return "—"
         Dim label As String
         Select Case entityType.Trim()
-            Case "Sys_UserAccounts"
+            Case "Sys_UserAccounts", "UserAccount"
                 label = "User Account"
             Case "Sys_RolePermissions"
                 label = "Role Permissions"
             Case "Pos_VatConfiguration"
                 label = "Tax Config"
-            Case "Pos_SalesTransactions"
+            Case "Pos_SalesTransactions", "SalesTransaction"
                 label = "POS Sale"
             Case "Pos_SalesReturns"
                 label = "POS Return"
-            Case "Pur_PurchaseOrders"
+            Case "Pur_PurchaseOrders", "PurchaseOrder"
                 label = "Purchase Order"
-            Case "Pur_GoodsReceipts"
+            Case "Pur_GoodsReceipts", "GoodsReceipt"
                 label = "Goods Receipt"
-            Case "Inv_ShrinkageRecords"
+            Case "Pur_RestockRequests", "RestockRequest"
+                label = "Restock Request"
+            Case "Pur_VendorReturns"
+                label = "Supplier Return"
+            Case "Inv_ShrinkageRecords", "ShrinkageRecord"
                 label = "Shrinkage"
             Case "Inv_StockAuditRecords"
                 label = "Stock Audit"
+            Case "JournalEntry"
+                label = "Journal Entry"
+            Case "ExpenseRecord"
+                label = "Expense"
+            Case "FinancialPeriod"
+                label = "Financial Period"
+            Case "VatReturn"
+                label = "BIR Tax Return"
             Case "DatabaseBackup"
                 label = "DB Backup"
             Case Else

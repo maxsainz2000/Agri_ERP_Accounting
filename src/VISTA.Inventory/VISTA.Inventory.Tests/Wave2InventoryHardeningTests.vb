@@ -80,6 +80,8 @@ Namespace Wave2
             Dim svc As New InventoryAuditService(New Services.FakeInventoryTxRunner(), New Services.FakeCatalogStore(), ops, analytics)
 
             Dim queue = Await svc.GetAuditPriorityQueueAsync()
+            Assert.Equal(todayStartUtc.AddDays(-29), analytics.LastWindowStartUtc)
+            Assert.Equal(todayStartUtc.AddDays(1), analytics.LastWindowEndUtcExclusive)
             Dim top = Assert.Single(queue)
             Assert.Equal(1, top.ProductId)
             Assert.Equal(120, top.PriorityScore)
