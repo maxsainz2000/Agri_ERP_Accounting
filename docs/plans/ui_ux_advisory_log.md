@@ -2,8 +2,8 @@
 
 * **Policy:** Opt-in, non-blocking UX/craft advisory pass ([`ux_advisory_rubric.md`](../../.agents/skills/vista-winforms-design/references/ux_advisory_rubric.md)). Only decided rows (`Approved`, `Dismissed`, `Deferred`, `Implemented`) are committed here; raw `Pending` drafts stay in conversation artifacts.
 * **Pre-Defense Freeze Date:** `2027-01-15` (10 days before Jan 25–29, 2027 defense)
-* **WIP Cap:** `Pending <= 10` (`Pending = 0`, `Approved = 0`, `Implemented = 31`, `Deferred = 4`, `Dismissed = 1`)
-* **Metrics:** `batches_run = 5` | `unique_pngs_evaluated = 27` | `defect_escalations = 0` | `false_positive_harness = 0`
+* **WIP Cap:** `Pending <= 10` (`Pending = 0`, `Approved = 0`, `Implemented = 36`, `Deferred = 4`, `Dismissed = 1`)
+* **Metrics:** `batches_run = 6` | `unique_pngs_evaluated = 33` | `defect_escalations = 0` | `false_positive_harness = 0`
 
 ---
 
@@ -14,7 +14,8 @@
   * **Batch 1 (`6` screens — `VISTA.Procurement` + `VISTA.Inventory`):** **Completed** (`2026-12-16`, `HEAD 3fa3208`: `PurchasingDashboardControl`, `GoodsReceivingControl`, `ReorderSuggestionsControl`, `VendorReturnHistoryDialog`, `ProductDetailDialog`, `ExpiryMonitorControl`).
   * **Batch 2 (`5` screens — `VISTA.PointOfSale`):** **Completed** (`2026-12-16`, `HEAD 21728f5`: `ShiftManagementControl`, `EWalletPaymentDialog`, `TransactionHistoryControl`, `VoidTransactionDialog`, `ReceiptPreviewDialog`).
   * **Batch 3 (`6` screens — `VISTA.Accounting`):** **Completed** (`2026-12-16`, `HEAD a3abf16`: `GeneralLedgerControl`, `FinancialPeriodsDialog`, `BirTaxAndReliefCompositeControl`, `TaxSettingsControl`, `ActivityLogsControl`, `DatabaseBackupControl`).
-* **Tier C — Remaining Backlog (`~70` unique PNGs):** **Deferred (post-defense)**.
+* **Tier C — Remaining Backlog (Strata 1 + 2 = `63` PNGs / Batches `C1–C12`; `9` Stratum 3 role-shell variants skipped as aliases):** **In Progress**
+  * **Batch C1 (`6` screens — `VISTA.Procurement`):** **Completed** (`2026-12-17`, `HEAD cab2f8b -> eb446bf`: `VendorDirectoryControl`, `VendorCatalogControl`, `AccountsPayableControl`, `PurchaseOrderEditorDialog`, `VendorEditorDialog`, `AddCatalogProductDialog`).
 * **Post-Defense Harness Note:** `preview_ui.ps1` forces `ClientSize = 1280×720` (`1012px` inner width), whereas live `1280×720` outer frames expose `1264×681` (`996px` inner / `979px` with vertical scrollbar). Evaluate aligning the preview harness with live client-size bounds post-defense.
 * **Alias Map (Same-App `PreviewHarness.vb` Duplicates — Skip Alias Keys):**
   * `PosMainForm` == `SalesCartControl`
@@ -22,7 +23,7 @@
   * `AccountingOwnerShellForm` == `OwnerDashboardControl` == `OwnerOverviewCompositeControl`
   * `FinancialStatementsControl` == `IncomeStatementControl` (only review non-P&L sub-tabs in Tier B)
   * `AuditAndAdminCompositeControl` == `TamperAuditControl`
-  * `BirTaxAndReliefCompositeControl` == `VatReturnControl` == `VatReliefControl`
+  * `BirTaxAndReliefCompositeControl` == `VatReturnControl` == `VatReliefControl` == `VatReturnControl` (`empty`/`error`, SHA-256 `2418226143f3`)
   * `AccountingSuperAdminShellForm` == `UserPermissionManagementControl`
 
 ---
@@ -67,3 +68,8 @@
 | `ADV-033` | `VISTA.Accounting\|BirTaxAndReliefCompositeControl\|Screen\|populated` | `acc_BirTaxAndReliefCompositeControl_1280x720.png` | Demote `btnGenerate` to Secondary when `hasFiled` (checks `_history` + `_currentReturn.FilingStatus`), sync `PreviewHarness.vb` `Filed` status | Form Ergonomics & Affordances | Micro-UX / Interaction | Worth Discussing | 1 screen (`Accounting`) | `M` | `Implemented` | `a3abf16` | `68e22a5fc7f9` | `2026-12-16 / c4f8f8d` | Preserves `btnAmend` as Secondary; BIR immutability intact |
 | `ADV-034` | `VISTA.Accounting\|TaxSettingsControl\|Screen\|populated` | `acc_TaxSettingsControl_1280x720.png` | Rename `lblPctRateCap` to `"Non-VAT Percentage Rate (decimal)"` and widen `tlpForm` col 0 (`220 -> 240`) / `tblCenter` col 1 (`680 -> 700`) | Form Ergonomics & Affordances | Visual / Layout Craft | Quick Wins | 1 screen (`Accounting`) | `S` | `Implemented` | `a3abf16` | `d1009843b41c` | `2026-12-16 / c4f8f8d` | Zero BIR math or RBAC impact |
 | `ADV-035` | `VISTA.Accounting\|DatabaseBackupControl\|Screen\|populated` | `acc_DatabaseBackupControl_1280x720.png` | Widen card (`760 -> 860`, inner `700 -> 800`) to fix `-ViewsAndTriggersOnly` wrap + add `SuperAdmin`-gated `Copy Runbook` button | Workflow & Task Speed | Micro-UX / Interaction | Worth Discussing | 1 screen (`Accounting`) | `M` | `Implemented` | `a3abf16` | `35910ced3717` | `2026-12-16 / c4f8f8d` | Placeholder `'...'` tokens only; inline clipboard status |
+| `ADV-036` | `VISTA.Procurement\|VendorCatalogControl\|Screen\|populated` | `pur_VendorCatalogControl_1280x720.png` | Align `colRemove` row button text (`"Remove"` -> `"Archive"`) with `"Archive"` column header | Visual Hierarchy & Spacing | Visual / Layout Craft | Quick Wins | 1 screen (`Procurement`) | `S` | `Implemented` | `cab2f8b` | `67e1acd54191` | `2026-12-17 / eb446bf` | Preserves `"Restore"` on archived rows & `colRemove` RBAC |
+| `ADV-037` | `VISTA.Procurement\|VendorEditorDialog\|Dialog\|default` | `pur_VendorEditorDialog_natural.png` | Stacked row swap: move `TIN (Optional)` above `Lead Time (days)` and `Payment Terms (days)` | Visual Hierarchy & Spacing | Visual / Layout Craft | Quick Wins | 1 dialog (`Procurement`) | `S` | `Implemented` | `cab2f8b` | `8226d14ad488` | `2026-12-17 / eb446bf` | Keeps Lead Time & Payment Terms on separate rows |
+| `ADV-038` | `VISTA.Procurement\|AddCatalogProductDialog\|Dialog\|default` | `pur_AddCatalogProductDialog_natural.png` | Clarify cost field currency label (`"Last Unit Cost *"` -> `"Last Unit Cost (₱) *"`) | Visual Hierarchy & Spacing | Visual / Layout Craft | Quick Wins | 1 dialog (`Procurement`) | `S` | `Implemented` | `cab2f8b` | `93bd2c979140` | `2026-12-17 / eb446bf` | Pure label-copy clarity |
+| `ADV-039` | `VISTA.Procurement\|VendorDirectoryControl\|Screen\|populated` | `pur_VendorDirectoryControl_1280x720.png` | Add right-aligned `Terms (d)` (`colTerms`, `80px`) next to `Lead (d)` within `932px <= 940px` budget | Workflow & Task Speed | Micro-UX / Interaction | Worth Discussing | 1 screen (`Procurement`) | `M` | `Implemented` | `cab2f8b` | `9a69e7a0ee9e` | `2026-12-17 / eb446bf` | Zero-hscroll Strict audit pass (`0` BLOCKER/`0` MAJOR) |
+| `ADV-040` | `VISTA.Procurement\|AddCatalogProductDialog\|Dialog\|default` | `pur_AddCatalogProductDialog_natural.png` | Display `SKU — Name` via `ProductLookupDto.DisplayLabel` in product picker list | Form Ergonomics & Affordances | Micro-UX / Interaction | Worth Discussing | 1 dialog (`Procurement`) | `M` | `Implemented` | `cab2f8b` | `93bd2c979140` | `2026-12-17 / eb446bf` | Preserves SKU/Name search filter & `ProductLookupDto` selection |
