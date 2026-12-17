@@ -52,6 +52,7 @@ Public Class StockAuditControl
 
         lblExpectedVal.Font = UiThemePalette.HeaderFont
         lblExpectedVal.ForeColor = UiThemePalette.Text
+        lblVariancePreview.Font = UiThemePalette.CaptionFont
         lblBatchHistoryStatus.Font = UiThemePalette.CaptionFont
         lblBatchHistoryStatus.ForeColor = UiThemePalette.Muted
 
@@ -144,20 +145,42 @@ Public Class StockAuditControl
         UpdateConditionalInputs()
     End Function
 
+    Public Shared Function FormatVariancePreview(variance As Integer) As String
+        If variance = 0 Then Return "Var: 0"
+        If variance > 0 Then Return $"+{variance} Surplus"
+        Return $"{variance} Shortage"
+    End Function
+
     Private Sub UpdateConditionalInputs()
         If _currentPrep Is Nothing Then
             nudSurplusCost.Enabled = False
             dtpSurplusExpiry.Enabled = False
+            lblVariancePreview.Text = String.Empty
+            lblVariancePreview.Visible = False
             lblBatchHistoryStatus.Text = String.Empty
             Return
         End If
-        Dim isSurplus As Boolean = (CInt(nudCounted.Value) > _currentPrep.ExpectedQuantity)
+        Dim variance As Integer = CInt(nudCounted.Value) - _currentPrep.ExpectedQuantity
+        lblVariancePreview.Visible = True
+        lblVariancePreview.Text = FormatVariancePreview(variance)
+        If variance = 0 Then
+            lblVariancePreview.BackColor = UiThemePalette.SuccessBg
+            lblVariancePreview.ForeColor = UiThemePalette.SuccessText
+        ElseIf variance > 0 Then
+            lblVariancePreview.BackColor = UiThemePalette.InfoBg
+            lblVariancePreview.ForeColor = UiThemePalette.InfoText
+        Else
+            lblVariancePreview.BackColor = UiThemePalette.DangerBg
+            lblVariancePreview.ForeColor = UiThemePalette.DangerText
+        End If
+
+        Dim isSurplus As Boolean = (variance > 0)
         nudSurplusCost.Enabled = (isSurplus AndAlso Not _currentPrep.HasPriorBatchHistory)
         dtpSurplusExpiry.Enabled = (isSurplus AndAlso _currentPrep.HasExpiry)
         If _currentPrep.HasPriorBatchHistory AndAlso _currentPrep.LatestRecordedUnitCost.HasValue Then
             lblBatchHistoryStatus.Text = $"Prior Cost: ₱{_currentPrep.LatestRecordedUnitCost.Value:N2}"
         Else
-            lblBatchHistoryStatus.Text = "No Prior Batches (Enter Cost)"
+            lblBatchHistoryStatus.Text = "No prior cost (enter)"
         End If
     End Sub
 

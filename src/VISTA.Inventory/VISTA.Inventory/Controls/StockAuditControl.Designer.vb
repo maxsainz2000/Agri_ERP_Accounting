@@ -25,6 +25,7 @@ Partial Class StockAuditControl
     Friend WithEvents lblExpectedVal As System.Windows.Forms.Label
     Friend WithEvents lblCounted As System.Windows.Forms.Label
     Friend WithEvents nudCounted As System.Windows.Forms.NumericUpDown
+    Friend WithEvents lblVariancePreview As System.Windows.Forms.Label
     Friend WithEvents lblSurplusCost As System.Windows.Forms.Label
     Friend WithEvents nudSurplusCost As System.Windows.Forms.NumericUpDown
     Friend WithEvents lblSurplusExpiry As System.Windows.Forms.Label
@@ -56,6 +57,7 @@ Partial Class StockAuditControl
         Me.lblExpectedVal = New System.Windows.Forms.Label()
         Me.lblCounted = New System.Windows.Forms.Label()
         Me.nudCounted = New System.Windows.Forms.NumericUpDown()
+        Me.lblVariancePreview = New System.Windows.Forms.Label()
         Me.lblSurplusCost = New System.Windows.Forms.Label()
         Me.nudSurplusCost = New System.Windows.Forms.NumericUpDown()
         Me.lblSurplusExpiry = New System.Windows.Forms.Label()
@@ -126,48 +128,54 @@ Partial Class StockAuditControl
         Me.flpEntryRow1.WrapContents = False
         Me.flpEntryRow1.Controls.AddRange(New System.Windows.Forms.Control() {
             Me.lblProduct, Me.cboProduct, Me.lblExpectedCap, Me.lblExpectedVal,
-            Me.lblCounted, Me.nudCounted, Me.lblSurplusCost, Me.nudSurplusCost
+            Me.lblCounted, Me.nudCounted, Me.lblVariancePreview, Me.lblSurplusCost, Me.nudSurplusCost, Me.lblBatchHistoryStatus
         })
 
         Me.lblProduct.Name = "lblProduct"
         Me.lblProduct.AutoSize = True
-        Me.lblProduct.Margin = New System.Windows.Forms.Padding(0, 6, 4, 0)
+        Me.lblProduct.Margin = New System.Windows.Forms.Padding(0, 6, 3, 0)
         Me.lblProduct.Text = "Product:"
 
         Me.cboProduct.Name = "cboProduct"
-        Me.cboProduct.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
-        Me.cboProduct.Size = New System.Drawing.Size(235, 24)
+        Me.cboProduct.Margin = New System.Windows.Forms.Padding(0, 3, 8, 3)
+        Me.cboProduct.Size = New System.Drawing.Size(220, 24)
         Me.cboProduct.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
 
         Me.lblExpectedCap.Name = "lblExpectedCap"
         Me.lblExpectedCap.AutoSize = True
-        Me.lblExpectedCap.Margin = New System.Windows.Forms.Padding(0, 6, 4, 0)
+        Me.lblExpectedCap.Margin = New System.Windows.Forms.Padding(0, 6, 3, 0)
         Me.lblExpectedCap.Text = "Expected:"
 
         Me.lblExpectedVal.Name = "lblExpectedVal"
         Me.lblExpectedVal.AutoSize = True
-        Me.lblExpectedVal.Margin = New System.Windows.Forms.Padding(0, 6, 12, 0)
+        Me.lblExpectedVal.Margin = New System.Windows.Forms.Padding(0, 6, 8, 0)
         Me.lblExpectedVal.Text = "0"
 
         Me.lblCounted.Name = "lblCounted"
         Me.lblCounted.AutoSize = True
-        Me.lblCounted.Margin = New System.Windows.Forms.Padding(0, 6, 4, 0)
+        Me.lblCounted.Margin = New System.Windows.Forms.Padding(0, 6, 3, 0)
         Me.lblCounted.Text = "Counted:"
 
         Me.nudCounted.Name = "nudCounted"
-        Me.nudCounted.Margin = New System.Windows.Forms.Padding(0, 3, 12, 3)
-        Me.nudCounted.Size = New System.Drawing.Size(85, 24)
+        Me.nudCounted.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
+        Me.nudCounted.Size = New System.Drawing.Size(64, 24)
         Me.nudCounted.Minimum = New Decimal(0)
         Me.nudCounted.Maximum = New Decimal(999999)
 
+        Me.lblVariancePreview.Name = "lblVariancePreview"
+        Me.lblVariancePreview.AutoSize = True
+        Me.lblVariancePreview.Margin = New System.Windows.Forms.Padding(0, 4, 8, 0)
+        Me.lblVariancePreview.Padding = New System.Windows.Forms.Padding(5, 2, 5, 2)
+        Me.lblVariancePreview.Text = String.Empty
+
         Me.lblSurplusCost.Name = "lblSurplusCost"
         Me.lblSurplusCost.AutoSize = True
-        Me.lblSurplusCost.Margin = New System.Windows.Forms.Padding(0, 6, 4, 0)
+        Me.lblSurplusCost.Margin = New System.Windows.Forms.Padding(0, 6, 3, 0)
         Me.lblSurplusCost.Text = "Surplus Cost:"
 
         Me.nudSurplusCost.Name = "nudSurplusCost"
-        Me.nudSurplusCost.Margin = New System.Windows.Forms.Padding(0, 3, 0, 3)
-        Me.nudSurplusCost.Size = New System.Drawing.Size(90, 24)
+        Me.nudSurplusCost.Margin = New System.Windows.Forms.Padding(0, 3, 6, 3)
+        Me.nudSurplusCost.Size = New System.Drawing.Size(76, 24)
         Me.nudSurplusCost.DecimalPlaces = 2
         Me.nudSurplusCost.Minimum = New Decimal(0)
         Me.nudSurplusCost.Maximum = New Decimal(9999999)
@@ -180,7 +188,7 @@ Partial Class StockAuditControl
         Me.flpEntryRow2.Margin = New System.Windows.Forms.Padding(0)
         Me.flpEntryRow2.WrapContents = False
         Me.flpEntryRow2.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.lblSurplusExpiry, Me.dtpSurplusExpiry, Me.lblNotes, Me.txtNotes, Me.btnPostCount, Me.lblBatchHistoryStatus
+            Me.lblSurplusExpiry, Me.dtpSurplusExpiry, Me.lblNotes, Me.txtNotes, Me.btnPostCount
         })
 
         Me.lblSurplusExpiry.Name = "lblSurplusExpiry"
@@ -205,7 +213,7 @@ Partial Class StockAuditControl
 
         Me.btnPostCount.Name = "btnPostCount"
         Me.btnPostCount.AutoSize = True
-        Me.btnPostCount.Margin = New System.Windows.Forms.Padding(0, 0, 12, 0)
+        Me.btnPostCount.Margin = New System.Windows.Forms.Padding(0)
         Me.btnPostCount.Text = "Post Count"
 
         Me.lblBatchHistoryStatus.Name = "lblBatchHistoryStatus"

@@ -279,6 +279,91 @@ Namespace Controls
             End Using
         End Sub
 
+        <Fact>
+        Public Sub StockAuditControl_FormatVariancePreview_AndRow1FitsWithin920PxWorstCase()
+            Assert.Equal("Var: 0", StockAuditControl.FormatVariancePreview(0))
+            Assert.Equal("+3 Surplus", StockAuditControl.FormatVariancePreview(3))
+            Assert.Equal("-2 Shortage", StockAuditControl.FormatVariancePreview(-2))
+
+            Using ctrl As New StockAuditControl(Nothing, Nothing, UserRole.InventoryClerk)
+                ctrl.LoadPreviewSampleData(UserRole.InventoryClerk)
+
+                Dim row1 As FlowLayoutPanel = Assert.Single(ctrl.Controls.Find("flpEntryRow1", True).OfType(Of FlowLayoutPanel)())
+                Dim row2 As FlowLayoutPanel = Assert.Single(ctrl.Controls.Find("flpEntryRow2", True).OfType(Of FlowLayoutPanel)())
+                Dim lblVar As Label = Assert.Single(ctrl.Controls.Find("lblVariancePreview", True).OfType(Of Label)())
+                Dim lblHist As Label = Assert.Single(ctrl.Controls.Find("lblBatchHistoryStatus", True).OfType(Of Label)())
+                Dim lblExp As Label = Assert.Single(ctrl.Controls.Find("lblExpectedVal", True).OfType(Of Label)())
+                Dim nudCounted As NumericUpDown = Assert.Single(ctrl.Controls.Find("nudCounted", True).OfType(Of NumericUpDown)())
+                Dim btnPost As Button = Assert.Single(ctrl.Controls.Find("btnPostCount", True).OfType(Of Button)())
+
+                Assert.Contains(lblVar, row1.Controls.Cast(Of Control)())
+                Assert.Contains(lblHist, row1.Controls.Cast(Of Control)())
+                Assert.Same(btnPost, row2.Controls(row2.Controls.Count - 1))
+
+                Assert.Equal("Var: 0", lblVar.Text)
+                Assert.Equal(UiThemePalette.SuccessBg, lblVar.BackColor)
+                Assert.Equal(UiThemePalette.SuccessText, lblVar.ForeColor)
+
+                nudCounted.Value = 45
+                Assert.Equal("+3 Surplus", lblVar.Text)
+                Assert.Equal(UiThemePalette.InfoBg, lblVar.BackColor)
+                Assert.Equal(UiThemePalette.InfoText, lblVar.ForeColor)
+
+                nudCounted.Value = 40
+                Assert.Equal("-2 Shortage", lblVar.Text)
+                Assert.Equal(UiThemePalette.DangerBg, lblVar.BackColor)
+                Assert.Equal(UiThemePalette.DangerText, lblVar.ForeColor)
+
+                lblExp.Text = "99,999"
+                lblVar.Text = "-999 Shortage"
+                lblHist.Text = "Prior Cost: ₱99,999.99"
+                ctrl.PerformLayout()
+                Assert.True(row1.PreferredSize.Width <= 920, $"Worst-case Row 1 width {row1.PreferredSize.Width}px > 920px.")
+
+                lblHist.Text = "No prior cost (enter)"
+                ctrl.PerformLayout()
+                Assert.True(row1.PreferredSize.Width <= 920, $"Worst-case Row 1 width (no prior) {row1.PreferredSize.Width}px > 920px.")
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub ProductEditorDialog_PlacesMarginInfoDirectlyBelowRetailPriceAndPreservesErrorHeadroom()
+            Dim catSvc As New ProductCatalogService(New StubTxRunner(), New StubCatalogStore(), New StubOpsStore())
+            Dim existing As New Product() With {
+                .Id = 1,
+                .Sku = "FERT-001",
+                .Name = "Complete Fertilizer 14-14-14",
+                .CategoryId = 1,
+                .Unit = "bag",
+                .DefaultVatTreatment = VatTreatment.Vatable,
+                .RetailPrice = 1250D,
+                .MinimumThreshold = 10,
+                .IsActive = True
+            }
+            Using dlg As New ProductEditorDialog(catSvc, Nothing, {New ProductCategory() With {.Id = 1, .Name = "Fertilizers"}}, existing)
+                Dim tlp As TableLayoutPanel = Assert.Single(dlg.Controls.Find("tlpRoot", True).OfType(Of TableLayoutPanel)())
+                Dim nudPrice As Control = Assert.Single(dlg.Controls.Find("nudRetailPrice", True))
+                Dim lblMargin As Label = Assert.Single(dlg.Controls.Find("lblMarginInfo", True).OfType(Of Label)())
+                Dim lblErr As Label = Assert.Single(dlg.Controls.Find("lblError", True).OfType(Of Label)())
+
+                Assert.Equal(tlp.GetRow(nudPrice) + 1, tlp.GetRow(lblMargin))
+                Assert.Equal(tlp.GetColumn(nudPrice), tlp.GetColumn(lblMargin))
+                Assert.Equal(1, tlp.GetColumnSpan(lblMargin))
+                Assert.Equal(535, dlg.ClientSize.Height)
+
+                Dim flpButtons As Control = Assert.Single(dlg.Controls.Find("flpButtons", True))
+
+                lblMargin.Text = "Ex-VAT ₱1,116.07 | FIFO Cost ₱1,000.00 | Margin: ₱116.07"
+                lblErr.Text = "A Price Change Reason is required when changing Retail Price."
+                lblErr.Visible = True
+                dlg.CreateControl()
+                dlg.PerformLayout()
+
+                Assert.True(lblErr.Bottom <= flpButtons.Top, $"Error label bottom ({lblErr.Bottom}px) overlaps buttons top ({flpButtons.Top}px).")
+                Assert.True(flpButtons.Bottom + dlg.Padding.Bottom <= dlg.ClientSize.Height, $"Dialog buttons bottom ({flpButtons.Bottom + dlg.Padding.Bottom}px) exceeds ClientSize.Height {dlg.ClientSize.Height}px.")
+            End Using
+        End Sub
+
         Private NotInheritable Class StubTx
             Implements IInventoryTransaction
 

@@ -112,15 +112,14 @@ Partial Class ProductEditorDialog
         Me.tlpRoot.Controls.Add(Me.cboVat, 1, 5)
         Me.tlpRoot.Controls.Add(Me.lblRetailPrice, 0, 6)
         Me.tlpRoot.Controls.Add(Me.nudRetailPrice, 1, 6)
-        Me.tlpRoot.Controls.Add(Me.lblMinThreshold, 0, 7)
-        Me.tlpRoot.Controls.Add(Me.nudMinThreshold, 1, 7)
-        Me.tlpRoot.Controls.Add(Me.flpFlags, 1, 8)
-        Me.tlpRoot.Controls.Add(Me.lblDescription, 0, 9)
-        Me.tlpRoot.Controls.Add(Me.txtDescription, 1, 9)
-        Me.tlpRoot.Controls.Add(Me.lblPriceReason, 0, 10)
-        Me.tlpRoot.Controls.Add(Me.txtPriceReason, 1, 10)
-        Me.tlpRoot.Controls.Add(Me.lblMarginInfo, 0, 11)
-        Me.tlpRoot.SetColumnSpan(Me.lblMarginInfo, 2)
+        Me.tlpRoot.Controls.Add(Me.lblMarginInfo, 1, 7)
+        Me.tlpRoot.Controls.Add(Me.lblMinThreshold, 0, 8)
+        Me.tlpRoot.Controls.Add(Me.nudMinThreshold, 1, 8)
+        Me.tlpRoot.Controls.Add(Me.flpFlags, 1, 9)
+        Me.tlpRoot.Controls.Add(Me.lblDescription, 0, 10)
+        Me.tlpRoot.Controls.Add(Me.txtDescription, 1, 10)
+        Me.tlpRoot.Controls.Add(Me.lblPriceReason, 0, 11)
+        Me.tlpRoot.Controls.Add(Me.txtPriceReason, 1, 11)
         Me.tlpRoot.Controls.Add(Me.lblError, 0, 12)
         Me.tlpRoot.SetColumnSpan(Me.lblError, 2)
         Me.tlpRoot.Controls.Add(Me.pnlSpacer, 0, 13)
@@ -185,11 +184,11 @@ Partial Class ProductEditorDialog
 
         Me.lblRetailPrice.Name = "lblRetailPrice"
         Me.lblRetailPrice.AutoSize = True
-        Me.lblRetailPrice.Margin = New System.Windows.Forms.Padding(0, 6, 8, 8)
+        Me.lblRetailPrice.Margin = New System.Windows.Forms.Padding(0, 6, 8, 2)
         Me.lblRetailPrice.Text = "Retail Price (₱) *"
 
         Me.nudRetailPrice.Name = "nudRetailPrice"
-        Me.nudRetailPrice.Margin = New System.Windows.Forms.Padding(0, 2, 0, 8)
+        Me.nudRetailPrice.Margin = New System.Windows.Forms.Padding(0, 2, 0, 2)
         Me.nudRetailPrice.Size = New System.Drawing.Size(160, 24)
         Me.nudRetailPrice.DecimalPlaces = 2
         Me.nudRetailPrice.Minimum = New Decimal(New Integer() {1, 0, 0, 131072})
@@ -251,8 +250,8 @@ Partial Class ProductEditorDialog
 
         Me.lblMarginInfo.Name = "lblMarginInfo"
         Me.lblMarginInfo.AutoSize = True
-        Me.lblMarginInfo.Margin = New System.Windows.Forms.Padding(0, 4, 0, 6)
-        Me.lblMarginInfo.MaximumSize = New System.Drawing.Size(530, 0)
+        Me.lblMarginInfo.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
+        Me.lblMarginInfo.MaximumSize = New System.Drawing.Size(370, 0)
         Me.lblMarginInfo.Text = String.Empty
 
         Me.lblError.Name = "lblError"
@@ -289,7 +288,7 @@ Partial Class ProductEditorDialog
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
         Me.AutoScroll = True
         Me.CancelButton = Me.btnCancel
-        Me.ClientSize = New System.Drawing.Size(580, 590)
+        Me.ClientSize = New System.Drawing.Size(580, 535)
         Me.Controls.Add(Me.tlpRoot)
         Me.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog
         Me.MaximizeBox = False
