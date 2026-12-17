@@ -1,7 +1,7 @@
 # VISTA Adversarial Test Integrity Audit & Inline Test-Integrity Checklist
 
 *   **Author:** Max
-*   **Status:** In Progress
+*   **Status:** In Progress (Phase 1 Offline Complete — Awaiting Review for Phase 2)
 *   **Date:** 2026-12-17
 
 --------------------------------------------------------------------------------
@@ -350,13 +350,20 @@ Before touching any Phase 2 file, run the mandatory remote pre-flight sequence a
 
 | Probe ID | Invariant # | Target File & Symbol (Worktree) | Injected Fault | Pre-Hardening Result (`ESCAPE` / `CAUGHT`) | Hardened Test File & Method | Post-Hardening Result (`KILL`) | Worktree Revert & DB Reset Verified |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| *(Populate during Workstreams B–C)* | | | | | | | |
+| `P01` | `#5` | `src/VISTA.Procurement/VISTA.Procurement/Shared/Security/SessionWriteGuard.vb` (`AssertCanWrite`) | `CurrentRole = UserRole.Owner` -> `False` | `CAUGHT` (exit `1`, `SessionWriteGuardTests`) | `Shared/SessionWriteGuardTests.vb` (`AssertCanWrite_OwnerRole_AlwaysThrowsEvenIfListed`) — no edit needed | `CAUGHT` (exit `1`) | Reverted (`git checkout -- .`); offline |
+| `P02` | `#2` | `src/VISTA.Procurement/VISTA.Procurement/Services/GoodsReceivingService.vb` (`ReceiveGoodsAsync`) | `GlAccountCodes.AccountsPayable` -> `CashOnHand` | `ESCAPE` (exit `0`) | `ProcurementServiceTests.vb` (`GoodsReceivingService_EnforcesGuardsAndComputesVatMarkupAndAlerts`) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); offline |
+| `P03` | `#2` | `src/VISTA.Procurement/VISTA.Procurement/Services/AccountsPayableService.vb` (`RecordPaymentAsync`) | `GlAccountCodes.CashOnHand` -> `CashInBank` | `ESCAPE` (exit `0`) | `ProcurementServiceTests.vb` (`AccountsPayableService_FiltersAndSettlement_Work`) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); offline |
+| `P04` | `#2` | `src/VISTA.Inventory/VISTA.Inventory/Services/ShrinkageService.vb` (`RecordShrinkageAsync`) | `GlAccountCodes.ShrinkageExpense` -> `AuditVariance` | `ESCAPE` (exit `0`) | `InventoryServiceTests.vb` (`ExpiryAndShrinkageServices_EnforceGuardsConcurrencyAndGlPosting`) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); offline |
+| `P05` | `#6` | `src/VISTA.PointOfSale/VISTA.PointOfSale/Calculators/CanonicalReceiptPayloadBuilder.vb` (`ComputeIntegrityHash`) | `canonicalPayload & previousHash` -> `previousHash & canonicalPayload` | `ESCAPE` (exit `0`) | `PosCalculatorAndPayloadTests.vb` (`CanonicalPayloadAndHash_NormalizesMicrosecondTinScaleAndOrder` golden SHA-256) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); offline |
+| `P06` | `#1` | `src/VISTA.PointOfSale/VISTA.PointOfSale/Calculators/PosVatAndDiscountCalculator.vb` (`ComputeCheckoutLines`) | `MidpointRounding.ToEven` -> `AwayFromZero` | `ESCAPE` (exit `0`) | `PosCalculatorAndPayloadTests.vb` (`ComputeCheckoutLines_MixedVatProrationAndNonVatEffectiveTreatment` exact VAT + 2-dp `ToEven` proration; initial `VatCalculator` probe also killed at L84) | `KILL` (via `VatCalculator` L84; 2-dp proration verified passing) | Reverted (`git checkout -- .`); offline |
+| `P07` | `#2` | `src/VISTA.Accounting/VISTA.Accounting/Services/IncomeStatementService.vb` (`RecordOperatingExpenseAsync`) | `GlAccountCodes.CashOnHand` -> `CashInBank` | `ESCAPE` (exit `0`) | `AccountingServiceTests.vb` (`IncomeStatementService_HandlesScopesValidationsAndPeriodConcurrency`) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); offline |
+| `P08` | `#6` | `src/VISTA.Accounting/VISTA.Accounting/Calculators/CanonicalReceiptPayloadBuilder.vb` (`ComputeIntegrityHash`) | `canonicalPayload & previousHash` -> `previousHash & canonicalPayload` | `ESCAPE` (exit `0`) | `AccountingCalculatorAndExportTests.vb` (`CanonicalReceiptPayloadBuilder_AndDateNormalization_ProduceExactHashesAndBounds` golden SHA-256) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); offline |
 
 #### Deferred Real-Defect Register (Log First, Fix Separately)
 
 | Defect ID | Severity (`BLOCKER`–`NIT`) | `GEMINI.md` §2.5 Tier | File & Line | Minimal Repro & Failing Assertion | Disposition (`fix:` SHA / Deferred) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| *(Populate only if a real production/SQL/DDL bug is exposed)* | | | | | |
+| `None` | — | — | — | `0` confirmed production/SQL/DDL defects exposed during Phase 1 offline audit. | Ready for Phase 2 (`vista_test`) |
 
 ### Verification Plan
 
