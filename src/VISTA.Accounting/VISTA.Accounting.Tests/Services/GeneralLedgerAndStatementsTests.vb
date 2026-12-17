@@ -176,27 +176,38 @@ Namespace Services
                 Return Task.FromResult(New JournalEntry() With {.Id = entryId, .JournalNumber = "JE-ACC-2026-0001"})
             End Function
 
+            Public Property OpeningBalancesByAccount As New Dictionary(Of String, Decimal)(StringComparer.Ordinal)
+            Public Property LedgerRowsByAccount As New Dictionary(Of String, IReadOnlyList(Of GlAccountLedgerRawRow))(StringComparer.Ordinal)
+            Public Property BeginningCashBalance As Decimal = 0D
+            Public Property EndingCashBalance As Decimal = 0D
+
             Public Function GetAccountOpeningBalanceAsync(accountCode As String, normalBalance As GlNormalBalance, startUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IGeneralLedgerStore.GetAccountOpeningBalanceAsync
-                Return Task.FromResult(100D)
+                Dim bal As Decimal = 0D
+                OpeningBalancesByAccount.TryGetValue(accountCode, bal)
+                Return Task.FromResult(bal)
             End Function
 
             Public Function GetAccountLedgerRawRowsAsync(accountCode As String, startUtc As DateTime, endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of GlAccountLedgerRawRow)) Implements IGeneralLedgerStore.GetAccountLedgerRawRowsAsync
-                Dim list As IReadOnlyList(Of GlAccountLedgerRawRow) = New GlAccountLedgerRawRow() {
-                    New GlAccountLedgerRawRow() With {.JournalEntryId = 1, .JournalNumber = "JE-ACC-2026-0001", .EntryDateUtc = startUtc, .Debit = 50D}
-                }
-                Return Task.FromResult(list)
+                Dim rows As IReadOnlyList(Of GlAccountLedgerRawRow) = Nothing
+                If LedgerRowsByAccount.TryGetValue(accountCode, rows) Then
+                    Return Task.FromResult(rows)
+                End If
+                Return Task.FromResult(Of IReadOnlyList(Of GlAccountLedgerRawRow))(Array.Empty(Of GlAccountLedgerRawRow)())
             End Function
 
             Public Function GetGlActivityByAccountAndTypeAsync(startUtc As DateTime?, endUtcExclusive As DateTime, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of GlAccountActivityRow)) Implements IGeneralLedgerStore.GetGlActivityByAccountAndTypeAsync
+                If Not startUtc.HasValue AndAlso endUtcExclusive <= New DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) Then
+                    Return Task.FromResult(Of IReadOnlyList(Of GlAccountActivityRow))(Array.Empty(Of GlAccountActivityRow)())
+                End If
                 Return Task.FromResult(Of IReadOnlyList(Of GlAccountActivityRow))(ActivityRows)
             End Function
 
             Public Function GetBeginningCashBalanceAsync(startUtc As DateTime, endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IGeneralLedgerStore.GetBeginningCashBalanceAsync
-                Return Task.FromResult(500D)
+                Return Task.FromResult(BeginningCashBalance)
             End Function
 
             Public Function GetEndingCashBalanceAsync(endUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Decimal) Implements IGeneralLedgerStore.GetEndingCashBalanceAsync
-                Return Task.FromResult(500D)
+                Return Task.FromResult(EndingCashBalance)
             End Function
 
             Public Function GetSubLedgerReconciliationRawAsync(startUtc As DateTime, endUtcExclusive As DateTime, asOfUtcExclusive As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of SubLedgerReconciliationRawData) Implements IGeneralLedgerStore.GetSubLedgerReconciliationRawAsync
@@ -231,6 +242,10 @@ Namespace Services
 
             ' Owner is strictly read-only
             SignInAs(UserRole.Owner, 2, "owner")
+            glStore.OpeningBalancesByAccount(GlAccountCodes.CashOnHand) = 100D
+            glStore.LedgerRowsByAccount(GlAccountCodes.CashOnHand) = New GlAccountLedgerRawRow() {
+                New GlAccountLedgerRawRow() With {.JournalEntryId = 1, .JournalNumber = "JE-ACC-2026-0001", .EntryDateUtc = New DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc), .Debit = 50D}
+            }
             Assert.NotEmpty(Await svc.GetChartOfAccountsAsync())
             Assert.NotEmpty(Await svc.GetJournalEntriesAsync(New JournalEntryFilter()))
             Assert.NotNull(Await svc.GetJournalEntryByIdAsync(1))
@@ -417,12 +432,27 @@ Namespace Services
             Dim svc As New FinancialStatementsService(glStore)
 
             SignInAs(UserRole.Owner, 2, "owner")
+            glStore.ActivityRows.AddRange({
+                New GlAccountActivityRow() With {.AccountCode = GlAccountCodes.CashOnHand, .EntryType = JournalEntryType.Opening, .TotalDebit = 1000D},
+                New GlAccountActivityRow() With {.AccountCode = GlAccountCodes.OwnersCapital, .EntryType = JournalEntryType.Opening, .TotalCredit = 1000D},
+                New GlAccountActivityRow() With {.AccountCode = GlAccountCodes.CashOnHand, .EntryType = JournalEntryType.Operational, .TotalDebit = 500D, .TotalCredit = 200D},
+                New GlAccountActivityRow() With {.AccountCode = GlAccountCodes.SalesRevenue, .EntryType = JournalEntryType.Operational, .TotalCredit = 500D},
+                New GlAccountActivityRow() With {.AccountCode = GlAccountCodes.OperatingExpenses, .EntryType = JournalEntryType.Operational, .TotalDebit = 200D}
+            })
+            glStore.BeginningCashBalance = 1000D
+            glStore.EndingCashBalance = 1300D
+
             Dim tb = Await svc.GetTrialBalanceAsync(TrialBalanceMode.Adjusted, New Date(2026, 12, 31))
             Assert.True(tb.IsBalanced)
+            Assert.Equal(1500D, tb.TotalDebit)
+            Assert.Equal(1500D, tb.TotalCredit)
             Dim bs = Await svc.GetBalanceSheetAsync(New Date(2026, 12, 31))
             Assert.True(bs.IsBalanced)
+            Assert.Equal(1300D, bs.TotalAssets)
+            Assert.Equal(1300D, bs.TotalLiabilities + bs.TotalEquity)
             Dim cfMonth = Await svc.GetCashFlowStatementAsync(ReportPeriodScope.Monthly, 2026, 12)
             Assert.True(cfMonth.IsReconciled)
+            Assert.Equal(1300D, cfMonth.EndingCash)
             Dim cfQtr = Await svc.GetCashFlowStatementAsync(ReportPeriodScope.Quarterly, 2026, 4)
             Assert.Equal("2026-Q4 (PHT)", cfQtr.PeriodLabel)
             Dim cfYear = Await svc.GetCashFlowStatementAsync(ReportPeriodScope.Annual, 2026)

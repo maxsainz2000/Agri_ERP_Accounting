@@ -139,10 +139,11 @@ Namespace Services
             End Function
 
             Public Function CloseFinancialPeriodAsync(tx As IAccountingTransaction, id As Integer, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements ILedgerAndPeriodStore.CloseFinancialPeriodAsync
-                If CloseAffectedRows = 1 AndAlso PeriodToClose IsNot Nothing Then
-                    PeriodToClose.IsClosed = True
-                    PeriodToClose.RowVersion += 1UL
+                If CloseAffectedRows = 0 OrElse PeriodToClose Is Nothing OrElse PeriodToClose.RowVersion <> expectedRowVersion Then
+                    Return Task.FromResult(0)
                 End If
+                PeriodToClose.IsClosed = True
+                PeriodToClose.RowVersion += 1UL
                 Return Task.FromResult(CloseAffectedRows)
             End Function
 
@@ -501,9 +502,17 @@ Namespace Services
             Await Assert.ThrowsAsync(Of ArgumentOutOfRangeException)(Function() svc.RecordOperatingExpenseAsync(New RecordOperatingExpenseRequest() With {.RecordDateManila = New Date(2026, 11, 1), .Amount = 10D, .Description = "Bad Tender", .PaymentMethod = PaymentMethod.Credit}))
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.RecordOperatingExpenseAsync(New RecordOperatingExpenseRequest() With {.RecordDateManila = New Date(2026, 11, 1), .Amount = 10D, .Description = "Bad Acct", .ExpenseAccountCode = GlAccountCodes.CostOfGoodsSold}))
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.RecordOperatingExpenseAsync(New RecordOperatingExpenseRequest() With {.RecordDateManila = New Date(2026, 11, 1), .Amount = 10D, .Description = "Inactive", .ExpenseAccountCode = "6099"}))
+            Dim draftsBefore As Integer = glStore.PostedDrafts.Count
             Assert.Equal(10, Await svc.RecordOperatingExpenseAsync(New RecordOperatingExpenseRequest() With {.RecordDateManila = New Date(2026, 11, 1), .Amount = 200D, .Description = "Electric"}))
             Assert.Equal(10, Await svc.RecordOperatingExpenseAsync(New RecordOperatingExpenseRequest() With {.RecordDateManila = New Date(2026, 11, 1), .Amount = 100D, .Description = "Bank", .PaymentMethod = PaymentMethod.BankTransfer}))
             Assert.Equal(10, Await svc.RecordOperatingExpenseAsync(New RecordOperatingExpenseRequest() With {.RecordDateManila = New Date(2026, 11, 1), .Amount = 50D, .Description = "GCash", .PaymentMethod = PaymentMethod.GCash}))
+            Assert.Equal(draftsBefore + 3, glStore.PostedDrafts.Count)
+            Assert.Contains(glStore.PostedDrafts(draftsBefore).Lines, Function(l) l.AccountCode = GlAccountCodes.OperatingExpenses AndAlso l.Debit = 200D)
+            Assert.Contains(glStore.PostedDrafts(draftsBefore).Lines, Function(l) l.AccountCode = GlAccountCodes.CashOnHand AndAlso l.Credit = 200D)
+            Assert.Contains(glStore.PostedDrafts(draftsBefore + 1).Lines, Function(l) l.AccountCode = GlAccountCodes.OperatingExpenses AndAlso l.Debit = 100D)
+            Assert.Contains(glStore.PostedDrafts(draftsBefore + 1).Lines, Function(l) l.AccountCode = GlAccountCodes.CashInBank AndAlso l.Credit = 100D)
+            Assert.Contains(glStore.PostedDrafts(draftsBefore + 2).Lines, Function(l) l.AccountCode = GlAccountCodes.OperatingExpenses AndAlso l.Debit = 50D)
+            Assert.Contains(glStore.PostedDrafts(draftsBefore + 2).Lines, Function(l) l.AccountCode = GlAccountCodes.EWalletClearing AndAlso l.Credit = 50D)
 
             Dim createdPeriod = Await svc.CreateFinancialPeriodAsync(New CreateFinancialPeriodRequest() With {.Year = 2031, .Month = 1})
             Assert.Equal(61, createdPeriod.Id)

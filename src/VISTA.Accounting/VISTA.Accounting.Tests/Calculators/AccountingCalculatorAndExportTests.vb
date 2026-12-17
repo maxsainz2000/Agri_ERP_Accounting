@@ -177,6 +177,19 @@ Namespace Calculators
                 CanonicalReceiptPayloadBuilder.ComputeIntegrityHash(p1.Replace("123-456", ""), "abc"),
                 CanonicalReceiptPayloadBuilder.ComputeIntegrityHash(p2, "abc"))
 
+            ' Cross-app golden SHA-256 vector (shared with VISTA.PointOfSale)
+            Dim goldenIssueUtc As DateTime = New DateTime(2026, 11, 29, 8, 30, 15, DateTimeKind.Utc).AddTicks(1234560)
+            Dim goldenLines As IReadOnlyList(Of ReceiptChainLineRow) = New ReceiptChainLineRow() {
+                New ReceiptChainLineRow() With {.ProductId = 11, .Quantity = 1, .UnitPrice = 656D, .LineTotal = 623.2D},
+                New ReceiptChainLineRow() With {.ProductId = 1, .Quantity = 1, .UnitPrice = 1344D, .LineTotal = 1276.8D}
+            }
+            Dim goldenPayload As String = CanonicalReceiptPayloadBuilder.BuildCanonicalPayload("OR-2026-0001", goldenIssueUtc, 42, " 123-456-789-000 ", 1900D, 136.8D, goldenLines)
+            Const expectedGoldenPayload As String = "{""ReceiptNumber"":""OR-2026-0001"",""IssueDate"":""2026-11-29T08:30:15.123456Z"",""TransactionId"":42,""BusinessTIN"":""123-456-789-000"",""TotalAmount"":""1900.0000"",""VatAmount"":""136.8000"",""Items"":[{""ProductId"":1,""Qty"":1,""UnitPrice"":""1344.0000"",""LineTotal"":""1276.8000""},{""ProductId"":11,""Qty"":1,""UnitPrice"":""656.0000"",""LineTotal"":""623.2000""}]}"
+            Assert.Equal(expectedGoldenPayload, goldenPayload)
+            Assert.Equal(
+                "232eb73881754d131844566824aec53a25c8edd895d01f0894414a518410a148",
+                CanonicalReceiptPayloadBuilder.ComputeIntegrityHash(goldenPayload, New String("0"c, 64)))
+
             Assert.Throws(Of ArgumentNullException)(Function() CanonicalReceiptPayloadBuilder.BuildCanonicalPayload("OR", issueUtc, 1, "", 0D, 0D, Nothing))
             Assert.Throws(Of ArgumentNullException)(Function() CanonicalReceiptPayloadBuilder.ComputeIntegrityHash(Nothing, "a"))
             Assert.Throws(Of ArgumentNullException)(Function() CanonicalReceiptPayloadBuilder.ComputeIntegrityHash("a", Nothing))
