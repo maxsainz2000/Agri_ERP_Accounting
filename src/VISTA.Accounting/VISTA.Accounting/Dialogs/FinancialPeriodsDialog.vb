@@ -27,6 +27,7 @@ Public Class FinancialPeriodsDialog
         numMonth.Value = ManilaBusinessClock.TodayManila().Month
         ApplyTheme()
         ConfigureGrid()
+        UpdateSelectionButtons()
         AddHandler Shown, Async Sub(s, e)
                                 _initialLoadTask = LoadPeriodsAsync()
                                 Await _initialLoadTask
@@ -57,11 +58,11 @@ Public Class FinancialPeriodsDialog
         colPeriod.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
         colPeriod.Width = VistaDpiHelper.ScalePx(118, Me)
 
-        Dim colStart = dgvPeriods.AddNotSortableColumn("colStart", "Start (UTC)", 148, VistaColumnKind.CriticalData)
+        Dim colStart = dgvPeriods.AddNotSortableColumn("colStart", "Start (PHT)", 148, VistaColumnKind.CriticalData)
         colStart.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
         colStart.Width = VistaDpiHelper.ScalePx(148, Me)
 
-        Dim colEnd = dgvPeriods.AddNotSortableColumn("colEnd", "End (UTC)", 148, VistaColumnKind.CriticalData)
+        Dim colEnd = dgvPeriods.AddNotSortableColumn("colEnd", "End (PHT)", 148, VistaColumnKind.CriticalData)
         colEnd.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
         colEnd.Width = VistaDpiHelper.ScalePx(148, Me)
 
@@ -74,6 +75,28 @@ Public Class FinancialPeriodsDialog
         colModBy.MinimumWidth = VistaDpiHelper.ScalePx(100, Me)
     End Sub
 
+    Friend Shared Function FormatPeriodBoundsPht(startUtc As DateTime, endUtcExclusive As DateTime) As (StartPht As String, EndPht As String)
+        Dim manilaStart As DateTime = AccountingDateNormalization.ToManilaDateTime(startUtc)
+        Dim manilaEnd As DateTime = AccountingDateNormalization.ToManilaDateTime(endUtcExclusive)
+        Dim displayEnd As DateTime = If(manilaEnd.TimeOfDay = TimeSpan.Zero AndAlso manilaEnd > manilaStart,
+                                        manilaEnd.AddMinutes(-1),
+                                        manilaEnd)
+        Return (
+            manilaStart.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+            displayEnd.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
+    End Function
+
+    Private Sub UpdateSelectionButtons()
+        Dim selected As FinancialPeriod = If(dgvPeriods.SelectedRows.Count > 0, TryCast(dgvPeriods.SelectedRows(0).Tag, FinancialPeriod), Nothing)
+        Dim hasSelection As Boolean = (selected IsNot Nothing)
+        btnCheckReadiness.Enabled = hasSelection
+        btnCloseSelected.Enabled = hasSelection AndAlso Not selected.IsClosed
+    End Sub
+
+    Private Sub dgvPeriods_SelectionChanged(sender As Object, e As EventArgs) Handles dgvPeriods.SelectionChanged
+        UpdateSelectionButtons()
+    End Sub
+
     Private Async Function LoadPeriodsAsync() As Task
         If _incomeService Is Nothing Then Return
         Try
@@ -81,10 +104,11 @@ Public Class FinancialPeriodsDialog
             dgvPeriods.Rows.Clear()
             For Each p As FinancialPeriod In _periods
                 Dim manilaStart As DateTime = AccountingDateNormalization.ToManilaDateTime(p.StartDate)
+                Dim bounds = FormatPeriodBoundsPht(p.StartDate, p.EndDate)
                 Dim rowIdx As Integer = dgvPeriods.Rows.Add(
                     manilaStart.ToString("yyyy-MM", CultureInfo.InvariantCulture),
-                    p.StartDate.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-                    p.EndDate.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    bounds.StartPht,
+                    bounds.EndPht,
                     If(p.IsClosed, "Closed", "Open"),
                     If(p.ModifiedBy, String.Empty))
                 dgvPeriods.Rows(rowIdx).Tag = p
@@ -92,6 +116,8 @@ Public Class FinancialPeriodsDialog
             Next
         Catch ex As Exception
             UiPreviewContext.ShowWarning(Me, ex.Message, "Financial Periods")
+        Finally
+            UpdateSelectionButtons()
         End Try
     End Function
 
@@ -123,7 +149,7 @@ Public Class FinancialPeriodsDialog
         Catch ex As Exception
             UiPreviewContext.ShowWarning(Me, ex.Message, "Period Close Readiness")
         Finally
-            btnCheckReadiness.Enabled = True
+            UpdateSelectionButtons()
         End Try
     End Sub
 
@@ -176,15 +202,13 @@ Public Class FinancialPeriodsDialog
             readiness = Await _incomeService.GetPeriodCloseReadinessAsync(selected.Id)
         Catch ex As Exception
             UiPreviewContext.ShowWarning(Me, ex.Message, "Close Period Readiness")
-            btnCloseSelected.Enabled = True
-            btnCheckReadiness.Enabled = True
+            UpdateSelectionButtons()
             Return
         End Try
 
         If Not readiness.CanClose Then
             ShowReadinessSummary(readiness)
-            btnCloseSelected.Enabled = True
-            btnCheckReadiness.Enabled = True
+            UpdateSelectionButtons()
             Return
         End If
 
@@ -200,8 +224,7 @@ Public Class FinancialPeriodsDialog
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning)
         If confirm <> DialogResult.Yes Then
-            btnCloseSelected.Enabled = True
-            btnCheckReadiness.Enabled = True
+            UpdateSelectionButtons()
             Return
         End If
 
@@ -217,8 +240,7 @@ Public Class FinancialPeriodsDialog
         Catch ex As Exception
             UiPreviewContext.ShowWarning(Me, ex.Message, "Close Period")
         Finally
-            btnCloseSelected.Enabled = True
-            btnCheckReadiness.Enabled = True
+            UpdateSelectionButtons()
         End Try
         If shouldReload Then
             Await LoadPeriodsAsync()

@@ -41,7 +41,11 @@ Partial Class VatReturnControl
     Friend WithEvents btnExportCsv As System.Windows.Forms.Button
     Friend WithEvents btnExportPdf As System.Windows.Forms.Button
     Friend WithEvents pnlSummaryCard As Global.VISTA.Shared.UI.VistaCardPanel
+    Friend WithEvents tlpSummary As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblSummary As System.Windows.Forms.Label
+    Friend WithEvents tlpPayableCallout As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents lblPayableCap As System.Windows.Forms.Label
+    Friend WithEvents lblPayableVal As System.Windows.Forms.Label
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents dgvLines As System.Windows.Forms.DataGridView
     Friend WithEvents stateOverlay As Global.VISTA.Shared.UI.VistaStateOverlay
@@ -72,7 +76,11 @@ Partial Class VatReturnControl
         Me.btnExportCsv = New System.Windows.Forms.Button()
         Me.btnExportPdf = New System.Windows.Forms.Button()
         Me.pnlSummaryCard = New Global.VISTA.Shared.UI.VistaCardPanel()
+        Me.tlpSummary = New System.Windows.Forms.TableLayoutPanel()
         Me.lblSummary = New System.Windows.Forms.Label()
+        Me.tlpPayableCallout = New System.Windows.Forms.TableLayoutPanel()
+        Me.lblPayableCap = New System.Windows.Forms.Label()
+        Me.lblPayableVal = New System.Windows.Forms.Label()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.dgvLines = New System.Windows.Forms.DataGridView()
         Me.stateOverlay = New Global.VISTA.Shared.UI.VistaStateOverlay()
@@ -84,6 +92,8 @@ Partial Class VatReturnControl
         Me.flpActionsLeft.SuspendLayout()
         Me.flpActionsRight.SuspendLayout()
         Me.pnlSummaryCard.SuspendLayout()
+        Me.tlpSummary.SuspendLayout()
+        Me.tlpPayableCallout.SuspendLayout()
         Me.pnlGridCard.SuspendLayout()
         CType(Me.dgvLines, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.SuspendLayout()
@@ -272,13 +282,55 @@ Partial Class VatReturnControl
         Me.pnlSummaryCard.Dock = System.Windows.Forms.DockStyle.Top
         Me.pnlSummaryCard.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
         Me.pnlSummaryCard.Name = "pnlSummaryCard"
-        Me.pnlSummaryCard.Controls.Add(Me.lblSummary)
+        Me.pnlSummaryCard.Controls.Add(Me.tlpSummary)
 
+        Me.tlpSummary.AutoSize = True
+        Me.tlpSummary.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.tlpSummary.ColumnCount = 2
+        Me.tlpSummary.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.tlpSummary.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpSummary.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.tlpSummary.Margin = New System.Windows.Forms.Padding(0)
+        Me.tlpSummary.Name = "tlpSummary"
+        Me.tlpSummary.RowCount = 1
+        Me.tlpSummary.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpSummary.Controls.Add(Me.lblSummary, 0, 0)
+        Me.tlpSummary.Controls.Add(Me.tlpPayableCallout, 1, 0)
+
+        Me.lblSummary.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblSummary.AutoSize = True
-        Me.lblSummary.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.lblSummary.Margin = New System.Windows.Forms.Padding(0, 0, 12, 0)
         Me.lblSummary.Name = "lblSummary"
         Me.lblSummary.UseMnemonic = False
         Me.lblSummary.Text = "Select Year, Form, and Period."
+
+        Me.tlpPayableCallout.Anchor = System.Windows.Forms.AnchorStyles.Right
+        Me.tlpPayableCallout.AutoSize = True
+        Me.tlpPayableCallout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.tlpPayableCallout.ColumnCount = 1
+        Me.tlpPayableCallout.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpPayableCallout.Margin = New System.Windows.Forms.Padding(0)
+        Me.tlpPayableCallout.Name = "tlpPayableCallout"
+        Me.tlpPayableCallout.RowCount = 2
+        Me.tlpPayableCallout.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpPayableCallout.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpPayableCallout.Visible = False
+        Me.tlpPayableCallout.Controls.Add(Me.lblPayableCap, 0, 0)
+        Me.tlpPayableCallout.Controls.Add(Me.lblPayableVal, 0, 1)
+
+        Me.lblPayableCap.Anchor = System.Windows.Forms.AnchorStyles.Right
+        Me.lblPayableCap.AutoSize = True
+        Me.lblPayableCap.Margin = New System.Windows.Forms.Padding(0)
+        Me.lblPayableCap.Name = "lblPayableCap"
+        Me.lblPayableCap.Text = "Tax Payable"
+        Me.lblPayableCap.UseMnemonic = False
+
+        Me.lblPayableVal.Anchor = System.Windows.Forms.AnchorStyles.Right
+        Me.lblPayableVal.AutoSize = True
+        Me.lblPayableVal.Margin = New System.Windows.Forms.Padding(0)
+        Me.lblPayableVal.Name = "lblPayableVal"
+        Me.lblPayableVal.Text = "₱0.00"
+        Me.lblPayableVal.UseMnemonic = False
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlGridCard.Margin = New System.Windows.Forms.Padding(0)
@@ -313,6 +365,10 @@ Partial Class VatReturnControl
         Me.flpActionsRight.PerformLayout()
         Me.pnlSummaryCard.ResumeLayout(False)
         Me.pnlSummaryCard.PerformLayout()
+        Me.tlpSummary.ResumeLayout(False)
+        Me.tlpSummary.PerformLayout()
+        Me.tlpPayableCallout.ResumeLayout(False)
+        Me.tlpPayableCallout.PerformLayout()
         Me.pnlGridCard.ResumeLayout(False)
         CType(Me.dgvLines, System.ComponentModel.ISupportInitialize).EndInit()
         Me.ResumeLayout(False)

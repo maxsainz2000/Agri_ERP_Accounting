@@ -222,7 +222,7 @@ Namespace Preview
 
             Public Function GetVatReturnHistoryAsync(year As Integer, period As Integer, periodType As VatReturnPeriodType, formType As BirFormType, Optional tx As IAccountingTransaction = Nothing, Optional ct As CancellationToken = Nothing) As Task(Of IReadOnlyList(Of VatReturnVersionOption)) Implements IVatReportingStore.GetVatReturnHistoryAsync
                 Dim list As IReadOnlyList(Of VatReturnVersionOption) = New VatReturnVersionOption() {
-                    New VatReturnVersionOption() With {.VatReturnId = 1, .AmendmentNumber = 0, .FilingStatus = VatFilingStatus.Generated, .GeneratedAt = ManilaBusinessClock.UtcNow(), .RowVersion = 1UL}
+                    New VatReturnVersionOption() With {.VatReturnId = 1, .AmendmentNumber = 0, .FilingStatus = VatFilingStatus.Filed, .GeneratedAt = ManilaBusinessClock.UtcNow(), .RowVersion = 1UL}
                 }
                 Return Task.FromResult(list)
             End Function

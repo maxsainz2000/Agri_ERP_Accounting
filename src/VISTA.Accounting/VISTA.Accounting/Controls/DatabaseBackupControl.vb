@@ -46,6 +46,7 @@ Public Class DatabaseBackupControl
         lblStatus.Font = UiThemePalette.BodyFont
         lblStatus.ForeColor = UiThemePalette.Text
 
+        tlpRunbookHeader.BackColor = UiThemePalette.Surface
         lblRunbookHeader.Font = UiThemePalette.HeaderFont
         lblRunbookHeader.ForeColor = UiThemePalette.Text
 
@@ -54,6 +55,7 @@ Public Class DatabaseBackupControl
         txtRunbook.ForeColor = UiThemePalette.Text
 
         VistaControlStyling.StylePrimaryButton(btnExportBackup, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnCopyRunbook, UiDensityProfile.ErpOperational)
     End Sub
 
     Private Sub PopulateRunbookText()
@@ -71,6 +73,8 @@ Public Class DatabaseBackupControl
 
         btnExportBackup.Visible = isSuperAdmin
         btnExportBackup.Enabled = isSuperAdmin
+        btnCopyRunbook.Visible = isSuperAdmin
+        btnCopyRunbook.Enabled = isSuperAdmin
         If Not isSuperAdmin Then
             lblStatus.Text = "Restricted: Only SuperAdmin may export database backups."
             lblStatus.ForeColor = UiThemePalette.DangerText
@@ -95,6 +99,18 @@ Public Class DatabaseBackupControl
     Public Sub LoadPreviewSampleData()
         lblStatus.Text = "Last snapshot: vista_backup_20261214_100000.sql | Engine: MySqlConnector | 48 base tables | 142.8 KB | 2026-12-14 10:00 PHT"
         lblStatus.ForeColor = UiThemePalette.SuccessText
+    End Sub
+
+    Private Sub btnCopyRunbook_Click(sender As Object, e As EventArgs) Handles btnCopyRunbook.Click
+        If String.IsNullOrWhiteSpace(txtRunbook.Text) Then Return
+        Try
+            Clipboard.SetText(txtRunbook.Text)
+            lblStatus.Text = "Post-restore runbook copied to clipboard."
+            lblStatus.ForeColor = UiThemePalette.SuccessText
+        Catch ex As Exception
+            lblStatus.Text = $"Unable to copy runbook: {ex.Message}"
+            lblStatus.ForeColor = UiThemePalette.DangerText
+        End Try
     End Sub
 
     Private Async Sub btnExportBackup_Click(sender As Object, e As EventArgs) Handles btnExportBackup.Click

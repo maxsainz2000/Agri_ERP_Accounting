@@ -535,5 +535,130 @@ Namespace Controls
                 UiPreviewContext.IsPreviewMode = prevPreview
             End Try
         End Sub
+
+        <Fact>
+        Public Sub FinancialPeriodsDialog_FormatsPhtBoundsAndGatesCloseButtonBySelection()
+            Dim octBounds = FinancialPeriodsDialog.FormatPeriodBoundsPht(
+                New DateTime(2026, 9, 30, 16, 0, 0, DateTimeKind.Utc),
+                New DateTime(2026, 10, 31, 16, 0, 0, DateTimeKind.Utc))
+            Assert.Equal("2026-10-01 00:00", octBounds.StartPht)
+            Assert.Equal("2026-10-31 23:59", octBounds.EndPht)
+
+            Dim nonMidnight = FinancialPeriodsDialog.FormatPeriodBoundsPht(
+                New DateTime(2026, 9, 30, 16, 0, 0, DateTimeKind.Utc),
+                New DateTime(2026, 10, 31, 15, 30, 0, DateTimeKind.Utc))
+            Assert.Equal("2026-10-31 23:30", nonMidnight.EndPht)
+
+            Dim equalBounds = FinancialPeriodsDialog.FormatPeriodBoundsPht(
+                New DateTime(2026, 9, 30, 16, 0, 0, DateTimeKind.Utc),
+                New DateTime(2026, 9, 30, 16, 0, 0, DateTimeKind.Utc))
+            Assert.Equal(("2026-10-01 00:00", "2026-10-01 00:00"), equalBounds)
+
+            SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
+            Using dlg As New FinancialPeriodsDialog(Nothing)
+                Dim dgv = DirectCast(dlg.Controls.Find("dgvPeriods", True)(0), DataGridView)
+                Dim btnReady = DirectCast(dlg.Controls.Find("btnCheckReadiness", True)(0), Button)
+                Dim btnClose = DirectCast(dlg.Controls.Find("btnCloseSelected", True)(0), Button)
+
+                Assert.Equal("Start (PHT)", dgv.Columns("colStart").HeaderText)
+                Assert.Equal("End (PHT)", dgv.Columns("colEnd").HeaderText)
+                Assert.False(btnReady.Enabled)
+                Assert.False(btnClose.Enabled)
+
+                Dim closedRow As Integer = dgv.Rows.Add("2026-10", octBounds.StartPht, octBounds.EndPht, "Closed", "acc")
+                dgv.Rows(closedRow).Tag = New FinancialPeriod() With {.Id = 1, .IsClosed = True}
+                Dim openRow As Integer = dgv.Rows.Add("2026-11", "2026-11-01 00:00", "2026-11-30 23:59", "Open", "acc")
+                dgv.Rows(openRow).Tag = New FinancialPeriod() With {.Id = 2, .IsClosed = False}
+
+                dgv.ClearSelection()
+                Assert.False(btnReady.Enabled)
+                Assert.False(btnClose.Enabled)
+
+                dgv.Rows(closedRow).Selected = True
+                Assert.True(btnReady.Enabled)
+                Assert.False(btnClose.Enabled)
+
+                dgv.Rows(openRow).Selected = True
+                Assert.True(btnReady.Enabled)
+                Assert.True(btnClose.Enabled)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub VatReturnControl_HighlightsTaxPayableAndDemotesGenerateWhenFiled()
+            SessionContext.InitializeSession(7, "accountant", UserRole.Accountant, PermissionCodes.AllCodes)
+            Using vatCtrl As New VatReturnControl(Nothing)
+                Dim bindMethod = GetType(VatReturnControl).GetMethod("BindReturn", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                Dim curField = GetType(VatReturnControl).GetField("_currentReturn", Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance)
+                Dim callout = DirectCast(vatCtrl.Controls.Find("tlpPayableCallout", True)(0), TableLayoutPanel)
+                Dim lblVal = DirectCast(vatCtrl.Controls.Find("lblPayableVal", True)(0), Label)
+                Dim lblSummary = DirectCast(vatCtrl.Controls.Find("lblSummary", True)(0), Label)
+                Dim btnGen = DirectCast(vatCtrl.Controls.Find("btnGenerate", True)(0), Button)
+                Dim btnAmend = DirectCast(vatCtrl.Controls.Find("btnAmend", True)(0), Button)
+
+                curField.SetValue(vatCtrl, Nothing)
+                bindMethod.Invoke(vatCtrl, New Object() {Nothing})
+                Assert.False(callout.Visible)
+                Assert.True(btnGen.Enabled)
+                Assert.Equal(UiThemePalette.Primary, btnGen.BackColor)
+
+                Dim filedRet As New VatReturn() With {
+                    .Id = 1,
+                    .Year = 2026,
+                    .Period = 12,
+                    .FormType = BirFormType.Form2550M,
+                    .FilingStatus = VatFilingStatus.Filed,
+                    .TotalVatableSales = 85000D,
+                    .TotalVatExemptSales = 24000D,
+                    .TotalOutputVat = 10200D,
+                    .TotalVatablePurchases = 50000D,
+                    .TotalInputVat = 6000D,
+                    .VatPayable = 4200D,
+                    .Lines = Array.Empty(Of VatReturnLine)()
+                }
+                curField.SetValue(vatCtrl, filedRet)
+                bindMethod.Invoke(vatCtrl, New Object() {filedRet})
+
+                Assert.True(callout.Visible)
+                Assert.Equal("₱4,200.00", lblVal.Text)
+                Assert.DoesNotContain("Tax Payable", lblSummary.Text, StringComparison.Ordinal)
+                Assert.False(btnGen.Enabled)
+                Assert.Equal(UiThemePalette.Surface, btnGen.BackColor)
+                Assert.True(btnAmend.Enabled)
+                Assert.Equal(UiThemePalette.Surface, btnAmend.BackColor)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub TaxSettingsAndDatabaseBackup_ApplyWidenedWidthsAndSuperAdminCopyGate()
+            SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.ACC_VIEW})
+            Using taxCtrl As New TaxSettingsControl(Nothing)
+                Dim lblPct = DirectCast(taxCtrl.Controls.Find("lblPctRateCap", True)(0), Label)
+                Dim tlpForm = DirectCast(taxCtrl.Controls.Find("tlpForm", True)(0), TableLayoutPanel)
+                Dim tblCenter = DirectCast(taxCtrl.Controls.Find("tblCenter", True)(0), TableLayoutPanel)
+                Assert.Equal("Non-VAT Percentage Rate (decimal)", lblPct.Text)
+                Assert.Equal(240.0F, tlpForm.ColumnStyles(0).Width)
+                Assert.Equal(700.0F, tblCenter.ColumnStyles(1).Width)
+            End Using
+
+            Using backupOwner As New DatabaseBackupControl(Nothing)
+                backupOwner.ApplyRoleAccess()
+                Dim tblCenter = DirectCast(backupOwner.Controls.Find("tblCenter", True)(0), TableLayoutPanel)
+                Dim txtRunbook = DirectCast(backupOwner.Controls.Find("txtRunbook", True)(0), TextBox)
+                Dim btnCopy = DirectCast(backupOwner.Controls.Find("btnCopyRunbook", True)(0), Button)
+                Assert.Equal(860.0F, tblCenter.ColumnStyles(1).Width)
+                Assert.Equal(800, txtRunbook.Width)
+                Assert.False(btnCopy.Visible)
+                Assert.False(btnCopy.Enabled)
+            End Using
+
+            SessionContext.InitializeSession(3, "superadmin", UserRole.SuperAdmin, PermissionCodes.AllCodes)
+            Using backupAdmin As New DatabaseBackupControl(Nothing)
+                backupAdmin.ApplyRoleAccess()
+                Dim btnCopy = DirectCast(backupAdmin.Controls.Find("btnCopyRunbook", True)(0), Button)
+                Assert.True(btnCopy.Visible)
+                Assert.True(btnCopy.Enabled)
+            End Using
+        End Sub
     End Class
 End Namespace

@@ -54,8 +54,14 @@ Public Class VatReturnControl
 
         pnlSummaryCard.CardPaddingLogical = 10
         pnlSummaryCard.AccentColor = UiThemePalette.Primary
+        tlpSummary.BackColor = UiThemePalette.Surface
+        tlpPayableCallout.BackColor = UiThemePalette.Surface
         lblSummary.Font = UiThemePalette.BodyFont
         lblSummary.ForeColor = UiThemePalette.Text
+        lblPayableCap.Font = UiThemePalette.CaptionFont
+        lblPayableCap.ForeColor = UiThemePalette.Muted
+        lblPayableVal.Font = UiThemePalette.TitleFont
+        lblPayableVal.ForeColor = UiThemePalette.Primary
         pnlGridCard.CardPaddingLogical = 1
 
         lblStatusBadge.Font = UiThemePalette.HeaderFont
@@ -166,6 +172,7 @@ Public Class VatReturnControl
             lblStatusBadge.BackColor = UiThemePalette.DangerBg
             lblStatusBadge.ForeColor = UiThemePalette.DangerText
             lblSummary.Text = "Unable to load BIR return summary from the database."
+            tlpPayableCallout.Visible = False
             dgvLines.Visible = False
             stateOverlay.ShowError(
                 "Unable to load BIR tax return",
@@ -198,6 +205,7 @@ Public Class VatReturnControl
                 lblStatusBadge.BackColor = UiThemePalette.InfoBg
                 lblStatusBadge.ForeColor = UiThemePalette.InfoText
                 lblSummary.Text = "No BIR return lines available for this period. Click Preview or Generate."
+                tlpPayableCallout.Visible = False
                 dgvLines.Visible = False
                 stateOverlay.ShowEmpty(
                     "No BIR tax return lines for this period",
@@ -212,6 +220,7 @@ Public Class VatReturnControl
                 lblStatusBadge.BackColor = UiThemePalette.DangerBg
                 lblStatusBadge.ForeColor = UiThemePalette.DangerText
                 lblSummary.Text = "Unable to load BIR return summary from the database."
+                tlpPayableCallout.Visible = False
                 dgvLines.Visible = False
                 stateOverlay.ShowError(
                     "Unable to load BIR tax return",
@@ -236,6 +245,7 @@ Public Class VatReturnControl
             lblStatusBadge.BackColor = UiThemePalette.InfoBg
             lblStatusBadge.ForeColor = UiThemePalette.InfoText
             lblSummary.Text = "Select Year, Form, and Period, then click Preview or Generate."
+            tlpPayableCallout.Visible = False
             dgvLines.Visible = False
             stateOverlay.ShowEmpty(
                 "No saved BIR return for this period",
@@ -264,8 +274,9 @@ Public Class VatReturnControl
             $"Exempt Sales: {AccountingShellHelper.FormatSignedPeso(ret.TotalVatExemptSales)}  |  " &
             $"Output VAT: {AccountingShellHelper.FormatSignedPeso(ret.TotalOutputVat)}{Environment.NewLine}" &
             $"Vatable Purchases: {AccountingShellHelper.FormatSignedPeso(ret.TotalVatablePurchases)}  |  " &
-            $"Input VAT: {AccountingShellHelper.FormatSignedPeso(ret.TotalInputVat)}  |  " &
-            $"Tax Payable: {AccountingShellHelper.FormatSignedPeso(ret.VatPayable)}{refLine}"
+            $"Input VAT: {AccountingShellHelper.FormatSignedPeso(ret.TotalInputVat)}{refLine}"
+        lblPayableVal.Text = AccountingShellHelper.FormatSignedPeso(ret.VatPayable)
+        tlpPayableCallout.Visible = True
 
         If ret.Lines IsNot Nothing Then
             For Each ln As VatReturnLine In ret.Lines.Take(500)
@@ -312,8 +323,15 @@ Public Class VatReturnControl
             Return
         End If
 
-        Dim hasFiled As Boolean = _history.Any(Function(h) h.FilingStatus >= VatFilingStatus.Filed)
+        Dim hasFiled As Boolean =
+            _history.Any(Function(h) h.FilingStatus >= VatFilingStatus.Filed) OrElse
+            (_currentReturn IsNot Nothing AndAlso _currentReturn.FilingStatus >= VatFilingStatus.Filed)
         btnGenerate.Enabled = Not hasFiled
+        If hasFiled Then
+            VistaControlStyling.StyleSecondaryButton(btnGenerate, UiDensityProfile.ErpOperational)
+        Else
+            VistaControlStyling.StylePrimaryButton(btnGenerate, UiDensityProfile.ErpOperational)
+        End If
         btnFile.Enabled = (_currentReturn IsNot Nothing AndAlso _currentReturn.Id > 0 AndAlso _currentReturn.FilingStatus = VatFilingStatus.Generated)
         btnAmend.Enabled = (_currentReturn IsNot Nothing AndAlso _currentReturn.Id > 0 AndAlso _currentReturn.FilingStatus >= VatFilingStatus.Filed)
     End Sub

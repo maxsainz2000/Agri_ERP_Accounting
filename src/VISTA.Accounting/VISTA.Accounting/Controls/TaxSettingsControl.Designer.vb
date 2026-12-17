@@ -70,7 +70,7 @@ Partial Class TaxSettingsControl
 
         Me.tblCenter.ColumnCount = 3
         Me.tblCenter.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50.0!))
-        Me.tblCenter.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 680.0!))
+        Me.tblCenter.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 700.0!))
         Me.tblCenter.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50.0!))
         Me.tblCenter.Dock = System.Windows.Forms.DockStyle.Fill
         Me.tblCenter.Name = "tblCenter"
@@ -89,7 +89,7 @@ Partial Class TaxSettingsControl
         Me.tlpForm.AutoSize = True
         Me.tlpForm.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
         Me.tlpForm.ColumnCount = 2
-        Me.tlpForm.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 220.0!))
+        Me.tlpForm.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 240.0!))
         Me.tlpForm.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.tlpForm.Dock = System.Windows.Forms.DockStyle.Top
         Me.tlpForm.Name = "tlpForm"
@@ -159,7 +159,7 @@ Partial Class TaxSettingsControl
         Me.lblPctRateCap.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblPctRateCap.AutoSize = True
         Me.lblPctRateCap.Name = "lblPctRateCap"
-        Me.lblPctRateCap.Text = "Non-VAT Percentage Rate"
+        Me.lblPctRateCap.Text = "Non-VAT Percentage Rate (decimal)"
 
         Me.nudPctRate.DecimalPlaces = 4
         Me.nudPctRate.Increment = New Decimal(New Integer() {1, 0, 0, 131072})

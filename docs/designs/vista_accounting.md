@@ -770,7 +770,7 @@ End Interface
 | `dgvAudit` (`TamperAuditControl`) | `Detected (PHT)` `142` \| `Receipt #` `122` \| `Tamper Kind` `140` \| `Service` `Min 160 (Fill)` \| `Source App` `136` \| `User` `104` \| `Machine` `112` | **`916px`** |
 | `dgvUsers` (`UserPermissionManagementControl`) | `Username` `Min 110 (Fill)` \| `Role` `136` \| `Active` `82` \| `Failed Logins` `120` \| `Locked Until (PHT)` `170` \| `Password Changed (PHT)` `200` | **`818px`** |
 | `dgvPermissions` (`UserPermissionManagementControl`) | `Permission Code` `220` \| `Module` `132` \| `Description` `Min 240 (Fill)` \| `Granted` `96` | **`688px`** |
-| `dgvPeriods` (`FinancialPeriodsDialog`) | `Period (PHT)` `118` \| `Start (UTC)` `148` \| `End (UTC)` `148` \| `Status` `92` \| `Modified By` `Min 100 (Fill)` | **`606px`** |
+| `dgvPeriods` (`FinancialPeriodsDialog`) | `Period (PHT)` `118` \| `Start (PHT)` `148` \| `End (PHT)` `148` \| `Status` `92` \| `Modified By` `Min 100 (Fill)` | **`606px`** |
 
 #### C. Offline Unit Tests (Module Phase 2B)
 
