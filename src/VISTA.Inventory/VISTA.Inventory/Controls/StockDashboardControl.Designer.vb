@@ -50,7 +50,9 @@ Partial Class StockDashboardControl
     Friend WithEvents lblKpiShrinkageCap As System.Windows.Forms.Label
     Friend WithEvents lblKpiShrinkageVal As System.Windows.Forms.Label
     Friend WithEvents pnlToolbarCard As Global.VISTA.Shared.UI.VistaCardPanel
-    Friend WithEvents pnlToolbar As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents tlpToolbar As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents pnlToolbarLeft As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents pnlToolbarRight As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents lblCategoryFilter As System.Windows.Forms.Label
     Friend WithEvents cboCategory As System.Windows.Forms.ComboBox
     Friend WithEvents lblModeFilter As System.Windows.Forms.Label
@@ -99,7 +101,9 @@ Partial Class StockDashboardControl
         Me.lblKpiShrinkageCap = New System.Windows.Forms.Label()
         Me.lblKpiShrinkageVal = New System.Windows.Forms.Label()
         Me.pnlToolbarCard = New Global.VISTA.Shared.UI.VistaCardPanel()
-        Me.pnlToolbar = New System.Windows.Forms.FlowLayoutPanel()
+        Me.tlpToolbar = New System.Windows.Forms.TableLayoutPanel()
+        Me.pnlToolbarLeft = New System.Windows.Forms.FlowLayoutPanel()
+        Me.pnlToolbarRight = New System.Windows.Forms.FlowLayoutPanel()
         Me.lblCategoryFilter = New System.Windows.Forms.Label()
         Me.cboCategory = New System.Windows.Forms.ComboBox()
         Me.lblModeFilter = New System.Windows.Forms.Label()
@@ -118,7 +122,9 @@ Partial Class StockDashboardControl
         Me.tblKpiRow1.SuspendLayout()
         Me.tblKpiRow2.SuspendLayout()
         Me.pnlToolbarCard.SuspendLayout()
-        Me.pnlToolbar.SuspendLayout()
+        Me.tlpToolbar.SuspendLayout()
+        Me.pnlToolbarLeft.SuspendLayout()
+        Me.pnlToolbarRight.SuspendLayout()
         Me.pnlGridCard.SuspendLayout()
         Me.SuspendLayout()
 
@@ -191,17 +197,42 @@ Partial Class StockDashboardControl
         Me.pnlToolbarCard.Dock = System.Windows.Forms.DockStyle.Top
         Me.pnlToolbarCard.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
         Me.pnlToolbarCard.Name = "pnlToolbarCard"
-        Me.pnlToolbarCard.Controls.Add(Me.pnlToolbar)
+        Me.pnlToolbarCard.Controls.Add(Me.tlpToolbar)
 
-        Me.pnlToolbar.AutoSize = True
-        Me.pnlToolbar.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
-        Me.pnlToolbar.Name = "pnlToolbar"
-        Me.pnlToolbar.Dock = System.Windows.Forms.DockStyle.Fill
-        Me.pnlToolbar.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
-        Me.pnlToolbar.WrapContents = False
-        Me.pnlToolbar.Controls.AddRange(New System.Windows.Forms.Control() {
+        Me.tlpToolbar.AutoSize = True
+        Me.tlpToolbar.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.tlpToolbar.ColumnCount = 2
+        Me.tlpToolbar.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.tlpToolbar.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpToolbar.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.tlpToolbar.Margin = New System.Windows.Forms.Padding(0)
+        Me.tlpToolbar.Name = "tlpToolbar"
+        Me.tlpToolbar.RowCount = 1
+        Me.tlpToolbar.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpToolbar.Controls.Add(Me.pnlToolbarLeft, 0, 0)
+        Me.tlpToolbar.Controls.Add(Me.pnlToolbarRight, 1, 0)
+
+        Me.pnlToolbarLeft.AutoSize = True
+        Me.pnlToolbarLeft.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.pnlToolbarLeft.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.pnlToolbarLeft.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
+        Me.pnlToolbarLeft.Margin = New System.Windows.Forms.Padding(0)
+        Me.pnlToolbarLeft.Name = "pnlToolbarLeft"
+        Me.pnlToolbarLeft.WrapContents = False
+        Me.pnlToolbarLeft.Controls.AddRange(New System.Windows.Forms.Control() {
             Me.lblCategoryFilter, Me.cboCategory, Me.lblModeFilter, Me.cboFilterMode,
-            Me.btnViewDetail, Me.btnAlertSettings, Me.btnRequestRestock, Me.btnRefresh, Me.btnExportTools
+            Me.btnViewDetail, Me.btnAlertSettings, Me.btnRequestRestock
+        })
+
+        Me.pnlToolbarRight.Anchor = System.Windows.Forms.AnchorStyles.Right
+        Me.pnlToolbarRight.AutoSize = True
+        Me.pnlToolbarRight.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.pnlToolbarRight.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
+        Me.pnlToolbarRight.Margin = New System.Windows.Forms.Padding(0)
+        Me.pnlToolbarRight.Name = "pnlToolbarRight"
+        Me.pnlToolbarRight.WrapContents = False
+        Me.pnlToolbarRight.Controls.AddRange(New System.Windows.Forms.Control() {
+            Me.btnRefresh, Me.btnExportTools
         })
 
         Me.lblCategoryFilter.Name = "lblCategoryFilter"
@@ -279,8 +310,12 @@ Partial Class StockDashboardControl
         Me.tblKpiRow2.PerformLayout()
         Me.pnlToolbarCard.ResumeLayout(False)
         Me.pnlToolbarCard.PerformLayout()
-        Me.pnlToolbar.ResumeLayout(False)
-        Me.pnlToolbar.PerformLayout()
+        Me.tlpToolbar.ResumeLayout(False)
+        Me.tlpToolbar.PerformLayout()
+        Me.pnlToolbarLeft.ResumeLayout(False)
+        Me.pnlToolbarLeft.PerformLayout()
+        Me.pnlToolbarRight.ResumeLayout(False)
+        Me.pnlToolbarRight.PerformLayout()
         Me.pnlGridCard.ResumeLayout(False)
         Me.ResumeLayout(False)
     End Sub

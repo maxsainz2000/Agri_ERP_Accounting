@@ -66,7 +66,9 @@ Public Class StockDashboardControl
         For Each tlp As TableLayoutPanel In {tlpKpiSkus, tlpKpiValue, tlpKpiCritical, tlpKpiLow, tlpKpiNearExp, tlpKpiExpired, tlpKpiShrinkage}
             tlp.BackColor = UiThemePalette.Surface
         Next
-        pnlToolbar.BackColor = UiThemePalette.Surface
+        tlpToolbar.BackColor = UiThemePalette.Surface
+        pnlToolbarLeft.BackColor = UiThemePalette.Surface
+        pnlToolbarRight.BackColor = UiThemePalette.Surface
 
         For Each cap As Label In {lblKpiSkusCap, lblKpiValueCap, lblKpiCriticalCap, lblKpiLowCap, lblKpiNearExpCap, lblKpiExpiredCap, lblKpiShrinkageCap}
             cap.Font = UiThemePalette.CaptionFont
@@ -89,8 +91,8 @@ Public Class StockDashboardControl
 
         VistaControlStyling.StyleSecondaryButton(btnViewDetail, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnAlertSettings, UiDensityProfile.ErpOperational)
-        VistaControlStyling.StyleSecondaryButton(btnRequestRestock, UiDensityProfile.ErpOperational)
-        VistaControlStyling.StylePrimaryButton(btnRefresh, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StylePrimaryButton(btnRequestRestock, UiDensityProfile.ErpOperational)
+        VistaControlStyling.StyleSecondaryButton(btnRefresh, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnExportTools, UiDensityProfile.ErpOperational)
         For Each btn As Button In {btnViewDetail, btnAlertSettings, btnRequestRestock, btnRefresh, btnExportTools}
             btn.AutoSizeMode = AutoSizeMode.GrowAndShrink
@@ -108,7 +110,7 @@ Public Class StockDashboardControl
         colProduct.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colProduct.MinimumWidth = VistaDpiHelper.ScalePx(185, Me)
 
-        dgvStock.AddNotSortableColumn("colCategory", "Category", VistaDpiHelper.ScalePx(148, Me), VistaColumnKind.EllipsizableText)
+        dgvStock.AddNotSortableColumn("colCategory", "Category", VistaDpiHelper.ScalePx(136, Me), VistaColumnKind.EllipsizableText)
 
         Dim colStock = dgvStock.AddNotSortableColumn("colStock", "Stock", VistaDpiHelper.ScalePx(68, Me), VistaColumnKind.CriticalData)
         colStock.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
@@ -120,10 +122,12 @@ Public Class StockDashboardControl
         Dim colFifoCost = dgvStock.AddNotSortableColumn("colFifoCost", "FIFO Cost", VistaDpiHelper.ScalePx(76, Me), VistaColumnKind.CriticalData)
         colFifoCost.ApplyCurrencyColumn()
 
-        Dim colValue = dgvStock.AddNotSortableColumn("colValue", "Value", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
+        Dim colValue = dgvStock.AddNotSortableColumn("colValue", "Value", VistaDpiHelper.ScalePx(88, Me), VistaColumnKind.CriticalData)
         colValue.ApplyCurrencyColumn()
+        colValue.DefaultCellStyle.Padding = New Padding(0, 0, VistaDpiHelper.ScalePx(6, Me), 0)
 
-        dgvStock.AddNotSortableColumn("colVelocity", "Velocity", VistaDpiHelper.ScalePx(112, Me), VistaColumnKind.CriticalData)
+        Dim colVelocity = dgvStock.AddNotSortableColumn("colVelocity", "Velocity (/d)", VistaDpiHelper.ScalePx(120, Me), VistaColumnKind.CriticalData)
+        colVelocity.DefaultCellStyle.Padding = New Padding(VistaDpiHelper.ScalePx(6, Me), 0, 0, 0)
         dgvStock.AddNotSortableColumn("colRunway", "Runway (d)", VistaDpiHelper.ScalePx(102, Me), VistaColumnKind.CriticalData)
         dgvStock.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(70, Me), VistaColumnKind.CriticalData)
         dgvStock.AddNotSortableColumn("colExpiry", "Expiry", VistaDpiHelper.ScalePx(90, Me), VistaColumnKind.CriticalData)
@@ -234,6 +238,18 @@ Public Class StockDashboardControl
                 r.StockStatus,
                 expiryText)
             dgvStock.Rows(idx).Tag = r
+
+            Dim runwayCell = dgvStock.Rows(idx).Cells("colRunway")
+            If Not r.DaysUntilStockout.HasValue Then
+                runwayCell.Style.ForeColor = UiThemePalette.Muted
+                runwayCell.Style.SelectionForeColor = UiThemePalette.Muted
+            ElseIf r.StockoutRisk = StockoutRiskLevel.Critical Then
+                runwayCell.Style.ForeColor = UiThemePalette.DangerText
+                runwayCell.Style.SelectionForeColor = UiThemePalette.DangerText
+            ElseIf r.StockoutRisk = StockoutRiskLevel.Warning Then
+                runwayCell.Style.ForeColor = UiThemePalette.WarningText
+                runwayCell.Style.SelectionForeColor = UiThemePalette.WarningText
+            End If
 
             Dim statusTone As VistaStatusTone = ResolveStockStatusTone(r.StockStatus)
             dgvStock.Rows(idx).Cells("colStatus").ApplyStatusCellStyle(statusTone)
