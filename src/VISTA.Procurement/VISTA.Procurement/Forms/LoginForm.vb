@@ -13,6 +13,7 @@ Public Class LoginForm
     Private ReadOnly _allowedRoles As UserRole()
     Private _pendingRotationUsername As String = String.Empty
     Private _pendingCurrentPassword As String = String.Empty
+    Private _isRotationMode As Boolean = False
 
     Public Sub New(appTitle As String, Optional authService As AuthenticationService = Nothing, Optional allowedRoles As UserRole() = Nothing)
         InitializeComponent()
@@ -32,6 +33,7 @@ Public Class LoginForm
                 txtUsername.Enabled = False
                 txtPassword.Enabled = False
                 pnlRotation.Visible = True
+                _isRotationMode = True
                 lblError.Visible = False
                 btnSignIn.Text = "Update Password & Sign In"
                 lblSubtitle.Text = "First-login password rotation required (>= 8 chars)."
@@ -41,6 +43,7 @@ Public Class LoginForm
                 txtUsername.Enabled = True
                 txtPassword.Enabled = True
                 pnlRotation.Visible = False
+                _isRotationMode = False
                 btnSignIn.Text = "Sign In"
                 lblSubtitle.Text = "Sign in with your assigned VISTA credentials."
                 ShowError("Invalid username or password. 4 attempt(s) remaining before lockout.")
@@ -50,10 +53,12 @@ Public Class LoginForm
                 txtUsername.Enabled = True
                 txtPassword.Enabled = True
                 pnlRotation.Visible = False
+                _isRotationMode = False
                 lblError.Visible = False
                 btnSignIn.Text = "Sign In"
                 lblSubtitle.Text = "Sign in with your assigned VISTA credentials."
         End Select
+        ResetPasswordReveal()
         FitDialogHeight(recenter:=False)
     End Sub
 #End If
@@ -80,6 +85,8 @@ Public Class LoginForm
         lblConfirmPassword.ForeColor = UiThemePalette.Text
         lblError.Font = UiThemePalette.BodyFont
         lblError.ForeColor = UiThemePalette.DangerText
+        chkShowPassword.Font = UiThemePalette.BodyFont
+        chkShowPassword.ForeColor = UiThemePalette.Muted
 
         VistaControlStyling.StylePrimaryButton(btnSignIn, UiDensityProfile.ErpOperational)
         VistaControlStyling.StyleSecondaryButton(btnCancel, UiDensityProfile.ErpOperational)
@@ -98,7 +105,7 @@ Public Class LoginForm
 
         btnSignIn.Enabled = False
         Try
-            If pnlRotation.Visible Then
+            If _isRotationMode Then
                 If Not String.Equals(txtNewPassword.Text, txtConfirmPassword.Text, StringComparison.Ordinal) Then
                     ShowError("New password and confirmation do not match.")
                     Return
@@ -131,10 +138,12 @@ Public Class LoginForm
                 _pendingRotationUsername = result.Username
                 _pendingCurrentPassword = txtPassword.Text
                 pnlRotation.Visible = True
+                _isRotationMode = True
                 txtUsername.Enabled = False
                 txtPassword.Enabled = False
                 btnSignIn.Text = "Update Password & Sign In"
                 lblSubtitle.Text = "First-login password rotation required (>= 8 chars)."
+                ResetPasswordReveal()
                 FitDialogHeight(recenter:=True)
                 txtNewPassword.Focus()
                 Return
@@ -153,11 +162,44 @@ Public Class LoginForm
         Close()
     End Sub
 
+    Protected Overrides Sub OnDeactivate(e As EventArgs)
+        MyBase.OnDeactivate(e)
+        ResetPasswordReveal()
+    End Sub
+
     Protected Overrides Sub OnFormClosed(e As FormClosedEventArgs)
+        ResetPasswordReveal()
         If DialogResult <> DialogResult.OK Then
             SessionContext.ClearSession()
         End If
         MyBase.OnFormClosed(e)
+    End Sub
+
+    Private Sub chkShowPassword_CheckedChanged(sender As Object, e As EventArgs) Handles chkShowPassword.CheckedChanged
+        ApplyPasswordMasking()
+    End Sub
+
+    Private Sub ApplyPasswordMasking()
+        Dim show As Boolean = chkShowPassword.Checked
+        If _isRotationMode Then
+            chkShowPassword.Text = "Show passwords"
+            txtPassword.PasswordChar = "*"c
+            txtNewPassword.PasswordChar = If(show, ControlChars.NullChar, "*"c)
+            txtConfirmPassword.PasswordChar = If(show, ControlChars.NullChar, "*"c)
+        Else
+            chkShowPassword.Text = "Show password"
+            txtPassword.PasswordChar = If(show, ControlChars.NullChar, "*"c)
+            txtNewPassword.PasswordChar = "*"c
+            txtConfirmPassword.PasswordChar = "*"c
+        End If
+    End Sub
+
+    Private Sub ResetPasswordReveal()
+        If chkShowPassword.Checked Then
+            chkShowPassword.Checked = False
+        Else
+            ApplyPasswordMasking()
+        End If
     End Sub
 
     Protected Overrides Sub OnLoad(e As EventArgs)
@@ -190,6 +232,7 @@ Public Class LoginForm
     End Sub
 
     Private Sub ShowError(message As String)
+        ResetPasswordReveal()
         lblError.Text = message
         lblError.Visible = True
         FitDialogHeight(recenter:=True)

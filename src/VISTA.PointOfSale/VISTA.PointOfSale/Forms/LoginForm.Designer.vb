@@ -31,6 +31,7 @@ Partial Class LoginForm
     Friend WithEvents txtNewPassword As System.Windows.Forms.TextBox
     Friend WithEvents lblConfirmPassword As System.Windows.Forms.Label
     Friend WithEvents txtConfirmPassword As System.Windows.Forms.TextBox
+    Friend WithEvents chkShowPassword As System.Windows.Forms.CheckBox
     Friend WithEvents lblError As System.Windows.Forms.Label
     Friend WithEvents pnlSpacer As System.Windows.Forms.Panel
     Friend WithEvents tlpButtons As System.Windows.Forms.TableLayoutPanel
@@ -52,6 +53,7 @@ Partial Class LoginForm
         Me.txtNewPassword = New System.Windows.Forms.TextBox()
         Me.lblConfirmPassword = New System.Windows.Forms.Label()
         Me.txtConfirmPassword = New System.Windows.Forms.TextBox()
+        Me.chkShowPassword = New System.Windows.Forms.CheckBox()
         Me.lblError = New System.Windows.Forms.Label()
         Me.pnlSpacer = New System.Windows.Forms.Panel()
         Me.tlpButtons = New System.Windows.Forms.TableLayoutPanel()
@@ -71,7 +73,8 @@ Partial Class LoginForm
         Me.tlpCard.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.tlpCard.Dock = System.Windows.Forms.DockStyle.Fill
         Me.tlpCard.Name = "tlpCard"
-        Me.tlpCard.RowCount = 10
+        Me.tlpCard.RowCount = 11
+        Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
@@ -89,9 +92,10 @@ Partial Class LoginForm
         Me.tlpCard.Controls.Add(Me.lblPassword, 0, 4)
         Me.tlpCard.Controls.Add(Me.txtPassword, 0, 5)
         Me.tlpCard.Controls.Add(Me.pnlRotation, 0, 6)
-        Me.tlpCard.Controls.Add(Me.lblError, 0, 7)
-        Me.tlpCard.Controls.Add(Me.pnlSpacer, 0, 8)
-        Me.tlpCard.Controls.Add(Me.tlpButtons, 0, 9)
+        Me.tlpCard.Controls.Add(Me.chkShowPassword, 0, 7)
+        Me.tlpCard.Controls.Add(Me.lblError, 0, 8)
+        Me.tlpCard.Controls.Add(Me.pnlSpacer, 0, 9)
+        Me.tlpCard.Controls.Add(Me.tlpButtons, 0, 10)
 
         Me.lblAppTitle.AutoSize = True
         Me.lblAppTitle.Margin = New System.Windows.Forms.Padding(0, 0, 0, 2)
@@ -159,6 +163,14 @@ Partial Class LoginForm
         Me.txtConfirmPassword.Margin = New System.Windows.Forms.Padding(0)
         Me.txtConfirmPassword.Name = "txtConfirmPassword"
         Me.txtConfirmPassword.PasswordChar = "*"c
+
+        Me.chkShowPassword.AutoSize = True
+        Me.chkShowPassword.Checked = False
+        Me.chkShowPassword.Dock = System.Windows.Forms.DockStyle.Top
+        Me.chkShowPassword.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
+        Me.chkShowPassword.Name = "chkShowPassword"
+        Me.chkShowPassword.Text = "Show password"
+        Me.chkShowPassword.UseVisualStyleBackColor = True
 
         Me.lblError.AutoSize = True
         Me.lblError.Margin = New System.Windows.Forms.Padding(0, 2, 0, 6)
