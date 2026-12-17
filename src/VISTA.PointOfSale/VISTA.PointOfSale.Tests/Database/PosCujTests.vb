@@ -441,6 +441,29 @@ Namespace Database
                         End Using
                         Assert.Equal(2, verifiedCount)
                     End Using
+                    Using lineCmd As MySqlCommand = verifyGlConn.CreateCommand()
+                        lineCmd.CommandText =
+                            "SELECT e.SourceReference, l.AccountCode, l.Debit, l.Credit " &
+                            "FROM Acc_JournalEntries e " &
+                            "INNER JOIN Acc_JournalEntryLines l ON l.JournalEntryId = e.Id " &
+                            "WHERE e.SourceApp = 'VISTA.PointOfSale' AND e.SourceReference IN (@saleRef, @shiftRef);"
+                        lineCmd.Parameters.AddWithValue("@saleRef", shiftSale.Transaction.TransactionNumber)
+                        lineCmd.Parameters.AddWithValue("@shiftRef", $"SHIFT-{liveShift.Id}")
+                        Dim glLines As New List(Of (Ref As String, Code As String, Dr As Decimal, Cr As Decimal))()
+                        Using r = lineCmd.ExecuteReader()
+                            While r.Read()
+                                glLines.Add((r.GetString("SourceReference"), r.GetString("AccountCode"), r.GetDecimalSafe("Debit"), r.GetDecimalSafe("Credit")))
+                            End While
+                        End Using
+                        Dim saleRef As String = shiftSale.Transaction.TransactionNumber
+                        Dim shiftRef As String = $"SHIFT-{liveShift.Id}"
+                        Assert.Contains(glLines, Function(x) x.Ref = saleRef AndAlso x.Code = "1010" AndAlso x.Dr = 500.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = saleRef AndAlso x.Code = "4010" AndAlso x.Cr > 0D)
+                        Assert.Contains(glLines, Function(x) x.Ref = saleRef AndAlso x.Code = "5010" AndAlso x.Dr > 0D)
+                        Assert.Contains(glLines, Function(x) x.Ref = saleRef AndAlso x.Code = "1200" AndAlso x.Cr > 0D)
+                        Assert.Contains(glLines, Function(x) x.Ref = shiftRef AndAlso x.Code = "6080" AndAlso x.Dr = 20.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = shiftRef AndAlso x.Code = "1010" AndAlso x.Cr = 20.00D)
+                    End Using
                     Using actCmd As MySqlCommand = verifyGlConn.CreateCommand()
                         actCmd.CommandText = "SELECT COUNT(*) FROM Sys_ActivityLogs WHERE SourceApp = 'VISTA.PointOfSale' AND ActionType = 'POS_CHECKOUT' AND Summary LIKE '%Bulk / Wholesale%';"
                         Assert.True(Convert.ToInt64(actCmd.ExecuteScalar()) >= 1L)

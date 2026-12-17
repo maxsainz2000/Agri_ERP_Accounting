@@ -381,6 +381,32 @@ Namespace Database
                         Assert.Equal(3, verifiedRefs)
                     End Using
 
+                    Using lineCmd As MySqlCommand = conn.CreateCommand()
+                        lineCmd.CommandText =
+                            "SELECT e.SourceReference, l.AccountCode, l.Debit, l.Credit " &
+                            "FROM Acc_JournalEntries e " &
+                            "INNER JOIN Acc_JournalEntryLines l ON l.JournalEntryId = e.Id " &
+                            "WHERE e.SourceApp = 'VISTA.Procurement' AND e.SourceReference IN (@grRef, @apRef1, @apRef2);"
+                        lineCmd.Parameters.AddWithValue("@grRef", targetAp.InvoiceNumber)
+                        lineCmd.Parameters.AddWithValue("@apRef1", $"AP-PAY-{payHistory.Single(Function(p) p.AmountPaid = 10000.00D).Id}")
+                        lineCmd.Parameters.AddWithValue("@apRef2", $"AP-PAY-{payHistory.Single(Function(p) p.AmountPaid = 9200.00D).Id}")
+                        Dim glLines As New List(Of (Ref As String, Code As String, Dr As Decimal, Cr As Decimal))()
+                        Using r As MySqlDataReader = Await lineCmd.ExecuteReaderAsync()
+                            While Await r.ReadAsync()
+                                glLines.Add((r.GetString("SourceReference"), r.GetString("AccountCode"), r.GetDecimalSafe("Debit"), r.GetDecimalSafe("Credit")))
+                            End While
+                        End Using
+                        Dim apRef1 As String = $"AP-PAY-{payHistory.Single(Function(p) p.AmountPaid = 10000.00D).Id}"
+                        Dim apRef2 As String = $"AP-PAY-{payHistory.Single(Function(p) p.AmountPaid = 9200.00D).Id}"
+                        Assert.Contains(glLines, Function(x) x.Ref = targetAp.InvoiceNumber AndAlso x.Code = "1200" AndAlso x.Dr = 18000.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = targetAp.InvoiceNumber AndAlso x.Code = "1150" AndAlso x.Dr = 1200.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = targetAp.InvoiceNumber AndAlso x.Code = "2010" AndAlso x.Cr = 19200.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = apRef1 AndAlso x.Code = "2010" AndAlso x.Dr = 10000.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = apRef1 AndAlso x.Code = "1010" AndAlso x.Cr = 10000.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = apRef2 AndAlso x.Code = "2010" AndAlso x.Dr = 9200.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = apRef2 AndAlso x.Code = "1020" AndAlso x.Cr = 9200.00D)
+                    End Using
+
                     Using batchCmd As MySqlCommand = conn.CreateCommand()
                         batchCmd.CommandText = "SELECT SUM(InitialGlCost) AS SumInit, SUM(RemainingGlCost) AS SumRem FROM Inv_StockBatches WHERE SourcePurchaseOrderId = @poId;"
                         batchCmd.Parameters.AddWithValue("@poId", po2.Id)

@@ -463,6 +463,39 @@ Namespace Database
                         End Using
                         Assert.Equal(3, verifiedCount)
                     End Using
+                    Using lineCmd As MySqlCommand = conn.CreateCommand()
+                        lineCmd.CommandText =
+                            "SELECT e.SourceReference, l.AccountCode, l.Debit, l.Credit " &
+                            "FROM Acc_JournalEntries e " &
+                            "INNER JOIN Acc_JournalEntryLines l ON l.JournalEntryId = e.Id " &
+                            "WHERE e.SourceApp = 'VISTA.Inventory' AND e.SourceReference IN (@shr1, @shr2, @aud1);"
+                        lineCmd.Parameters.AddWithValue("@shr1", $"SHR-{writeOffWin.Id}")
+                        lineCmd.Parameters.AddWithValue("@shr2", $"SHR-{targetedWin.Id}")
+                        lineCmd.Parameters.AddWithValue("@aud1", $"AUD-{auditWin.Id}")
+                        Dim glLines As New List(Of (Ref As String, Code As String, Dr As Decimal, Cr As Decimal))()
+                        Using r As MySqlDataReader = Await lineCmd.ExecuteReaderAsync()
+                            While Await r.ReadAsync()
+                                glLines.Add((r.GetString("SourceReference"), r.GetString("AccountCode"), r.GetDecimalSafe("Debit"), r.GetDecimalSafe("Credit")))
+                            End While
+                        End Using
+                        Assert.Contains(glLines, Function(x) x.Ref = $"SHR-{writeOffWin.Id}" AndAlso x.Code = "5020" AndAlso x.Dr = 3500.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = $"SHR-{writeOffWin.Id}" AndAlso x.Code = "1200" AndAlso x.Cr = 3500.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = $"SHR-{targetedWin.Id}" AndAlso x.Code = "5020" AndAlso x.Dr = 2000.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = $"SHR-{targetedWin.Id}" AndAlso x.Code = "1200" AndAlso x.Cr = 2000.00D)
+                        Assert.Contains(glLines, Function(x) x.Ref = $"AUD-{auditWin.Id}" AndAlso x.Code = "5030" AndAlso x.Dr = auditWin.GlCostAdjusted)
+                        Assert.Contains(glLines, Function(x) x.Ref = $"AUD-{auditWin.Id}" AndAlso x.Code = "1200" AndAlso x.Cr = auditWin.GlCostAdjusted)
+                    End Using
+                    Using fifoRemCmd As MySqlCommand = conn.CreateCommand()
+                        fifoRemCmd.CommandText = "SELECT QuantityRemaining, RemainingGlCost FROM Inv_StockBatches WHERE ProductId = 2 ORDER BY ReceiptDate ASC, Id ASC;"
+                        Dim p2Batches As New List(Of (Qty As Integer, Gl As Decimal))()
+                        Using r As MySqlDataReader = Await fifoRemCmd.ExecuteReaderAsync()
+                            While Await r.ReadAsync()
+                                p2Batches.Add((r.GetInt32Safe("QuantityRemaining"), r.GetDecimalSafe("RemainingGlCost")))
+                            End While
+                        End Using
+                        Assert.Contains(p2Batches, Function(b) b.Qty = 0 AndAlso b.Gl = 0.00D)
+                        Assert.Contains(p2Batches, Function(b) b.Qty = 4 AndAlso b.Gl = 480.00D)
+                    End Using
                 End Using
 
                 Using adm As New MySqlConnection(adminConn)

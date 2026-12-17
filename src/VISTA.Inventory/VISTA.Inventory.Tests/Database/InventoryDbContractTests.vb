@@ -2,7 +2,10 @@ Option Strict On
 Option Explicit On
 Option Compare Binary
 
+Imports System.Data
 Imports MySqlConnector
+Imports VISTA.Inventory.Domain
+Imports VISTA.Inventory.Repositories
 Imports VISTA.Shared.Data
 Imports Xunit
 
@@ -220,6 +223,71 @@ Namespace Database
                     End Try
                 End Using
             End Using
+        End Function
+
+        <Fact>
+        Public Async Function StockOperationsStore_DeductBatchQuantityAsync_RejectsStaleRowVersionInSql() As Task
+            Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_INV"))
+            Dim opsStore As New StockOperationsStore(factory)
+            Dim nowUtc As DateTime = DateTime.UtcNow
+
+            Using conn As MySqlConnection = Await factory.OpenConnectionAsync()
+                Using mysqlTx As MySqlTransaction = Await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted)
+                    Try
+                        Dim invTx As New MySqlInventoryTransaction(conn, mysqlTx)
+                        Dim batch As New StockBatch() With {
+                            .ProductId = 1,
+                            .QuantityReceived = 5,
+                            .QuantityRemaining = 5,
+                            .UnitCost = 100.0000D,
+                            .InitialGlCost = 500.00D,
+                            .RemainingGlCost = 500.00D,
+                            .ReceiptDate = nowUtc.AddDays(-1),
+                            .SourceApp = "VISTA.Inventory",
+                            .CreatedBy = "inv_clerk",
+                            .CreatedAt = nowUtc
+                        }
+                        Dim batchId As Integer = Await opsStore.InsertSurplusBatchAsync(invTx, batch)
+                        Dim loaded As StockBatch = Await opsStore.GetBatchByIdAsync(batchId, invTx, RowLockMode.ForUpdate)
+                        Assert.NotNull(loaded)
+
+                        Dim staleAffected As Integer = Await opsStore.DeductBatchQuantityAsync(invTx, batchId, 2, 200.00D, loaded.RowVersion + 99UL, "inv_clerk", nowUtc)
+                        Assert.Equal(0, staleAffected)
+
+                        Dim afterStale As StockBatch = Await opsStore.GetBatchByIdAsync(batchId, invTx, RowLockMode.None)
+                        Assert.Equal(5, afterStale.QuantityRemaining)
+                        Assert.Equal(500.00D, afterStale.RemainingGlCost)
+                    Finally
+                        mysqlTx.Rollback()
+                    End Try
+                End Using
+            End Using
+        End Function
+
+        <Fact>
+        Public Async Function MySqlInventoryTransactionRunner_MidTransactionFailure_RollsBackAllWrites() As Task
+            Dim factory As New DbConnectionFactory(RequireConnectionString("VISTA_TEST_CONN_INV"))
+            Dim txRunner As New MySqlInventoryTransactionRunner(factory)
+            Dim catStore As New InventoryCatalogStore(factory)
+            Dim uniqueName As String = $"RollbackTest-{Guid.NewGuid():N}".Substring(0, 32)
+            Dim nowUtc As DateTime = DateTime.UtcNow
+
+            Await Assert.ThrowsAsync(Of InvalidOperationException)(
+                Async Function() As Task
+                    Await txRunner.RunInTransactionAsync(
+                        Async Function(tx, ct) As Task
+                            Await catStore.InsertCategoryAsync(tx, New ProductCategory() With {
+                                .Name = uniqueName,
+                                .Description = "Should roll back",
+                                .CreatedBy = "inv_clerk",
+                                .CreatedAt = nowUtc
+                            }, ct)
+                            Throw New InvalidOperationException("Simulated mid-tx failure")
+                        End Function)
+                End Function)
+
+            Dim allCats = Await catStore.GetCategoriesAsync(includeDeleted:=True)
+            Assert.DoesNotContain(allCats, Function(c) String.Equals(c.Name, uniqueName, StringComparison.Ordinal))
         End Function
     End Class
 End Namespace
