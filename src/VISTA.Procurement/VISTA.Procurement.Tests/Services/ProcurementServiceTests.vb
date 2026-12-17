@@ -358,6 +358,11 @@ Namespace ServicesTests
             Assert.Equal(19200.00D, harness.IntakeStore.Payables.Values.First().TotalAmount)
             Assert.Equal(PurchaseOrderStatus.Received, po.Status)
             Assert.Contains(harness.IntakeStore.ActivityLogs, Function(a) a.ActionType = VISTA.Shared.Security.ActivityActionTypes.PO_RECEIVED AndAlso a.EntityId = receipt.Id.ToString())
+            Dim grJe = Assert.Single(harness.IntakeStore.JournalEntries)
+            Assert.Equal(receipt.ReceiptNumber, grJe.SourceReference)
+            Assert.Contains(grJe.Lines, Function(l) l.AccountCode = GlAccountCodes.Inventory AndAlso l.Debit = 18000.00D)
+            Assert.Contains(grJe.Lines, Function(l) l.AccountCode = GlAccountCodes.InputVat AndAlso l.Debit = 1200.00D)
+            Assert.Contains(grJe.Lines, Function(l) l.AccountCode = GlAccountCodes.AccountsPayable AndAlso l.Credit = 19200.00D)
 
             ' Alert acknowledge RBAC + execution
             Await Assert.ThrowsAsync(Of UnauthorizedWriteException)(Function() svc.AcknowledgePriceAlertAsync(harness.IntakeStore.Alerts(0).Id))
@@ -393,10 +398,16 @@ Namespace ServicesTests
             Assert.Equal("Initial note", partialPay.Notes)
             Assert.False(partialPay.IsPaid)
             Assert.Equal(9200D, partialPay.Balance)
+            Assert.Single(harness.IntakeStore.JournalEntries)
+            Assert.Contains(harness.IntakeStore.JournalEntries(0).Lines, Function(l) l.AccountCode = GlAccountCodes.AccountsPayable AndAlso l.Debit = 10000D)
+            Assert.Contains(harness.IntakeStore.JournalEntries(0).Lines, Function(l) l.AccountCode = GlAccountCodes.CashOnHand AndAlso l.Credit = 10000D)
 
-            Dim finalPay As AccountsPayableEntry = Await svc.RecordPaymentAsync(1, 9200D, "Settled", partialPay.RowVersion)
+            Dim finalPay As AccountsPayableEntry = Await svc.RecordPaymentAsync(1, 9200D, "Settled", partialPay.RowVersion, PaymentMethod.BankTransfer)
             Assert.True(finalPay.IsPaid)
             Assert.Equal(0D, finalPay.Balance)
+            Assert.Equal(2, harness.IntakeStore.JournalEntries.Count)
+            Assert.Contains(harness.IntakeStore.JournalEntries(1).Lines, Function(l) l.AccountCode = GlAccountCodes.AccountsPayable AndAlso l.Debit = 9200D)
+            Assert.Contains(harness.IntakeStore.JournalEntries(1).Lines, Function(l) l.AccountCode = GlAccountCodes.CashInBank AndAlso l.Credit = 9200D)
             Await Assert.ThrowsAsync(Of InvalidOperationException)(Function() svc.RecordPaymentAsync(1, 100D, Nothing, finalPay.RowVersion))
         End Function
 
@@ -826,17 +837,20 @@ Namespace ServicesTests
             End Function
 
             Public Function UpdateVendorAsync(tx As IPurchasingTransaction, vendor As Vendor, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVendorCatalogStore.UpdateVendorAsync
+                If Not Vendors.ContainsKey(vendor.Id) OrElse Vendors(vendor.Id).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 Vendors(vendor.Id).RowVersion += 1UL
                 Return Task.FromResult(1)
             End Function
 
             Public Function SoftDeleteVendorAsync(tx As IPurchasingTransaction, id As Integer, expectedRowVersion As ULong, deletedBy As String, deletedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVendorCatalogStore.SoftDeleteVendorAsync
+                If Not Vendors.ContainsKey(id) OrElse Vendors(id).IsDeleted OrElse Vendors(id).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 Vendors(id).IsDeleted = True
                 Vendors(id).RowVersion += 1UL
                 Return Task.FromResult(1)
             End Function
 
             Public Function RestoreVendorAsync(tx As IPurchasingTransaction, id As Integer, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVendorCatalogStore.RestoreVendorAsync
+                If Not Vendors.ContainsKey(id) OrElse Not Vendors(id).IsDeleted OrElse Vendors(id).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 Vendors(id).IsDeleted = False
                 Vendors(id).RowVersion += 1UL
                 Return Task.FromResult(1)
@@ -877,18 +891,21 @@ Namespace ServicesTests
             End Function
 
             Public Function UpdateCatalogEntryAsync(tx As IPurchasingTransaction, id As Integer, lastUnitCost As Decimal, notes As String, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVendorCatalogStore.UpdateCatalogEntryAsync
+                If Not CatalogEntries.ContainsKey(id) OrElse CatalogEntries(id).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 CatalogEntries(id).LastUnitCost = lastUnitCost
                 CatalogEntries(id).RowVersion += 1UL
                 Return Task.FromResult(1)
             End Function
 
             Public Function SoftDeleteCatalogEntryAsync(tx As IPurchasingTransaction, id As Integer, expectedRowVersion As ULong, deletedBy As String, deletedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVendorCatalogStore.SoftDeleteCatalogEntryAsync
+                If Not CatalogEntries.ContainsKey(id) OrElse CatalogEntries(id).IsDeleted OrElse CatalogEntries(id).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 CatalogEntries(id).IsDeleted = True
                 CatalogEntries(id).RowVersion += 1UL
                 Return Task.FromResult(1)
             End Function
 
             Public Function RestoreCatalogEntryAsync(tx As IPurchasingTransaction, id As Integer, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IVendorCatalogStore.RestoreCatalogEntryAsync
+                If Not CatalogEntries.ContainsKey(id) OrElse Not CatalogEntries(id).IsDeleted OrElse CatalogEntries(id).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 CatalogEntries(id).IsDeleted = False
                 CatalogEntries(id).RowVersion += 1UL
                 Return Task.FromResult(1)
@@ -957,25 +974,33 @@ Namespace ServicesTests
             End Function
 
             Public Function UpdateDraftPurchaseOrderWithLinesAsync(tx As IPurchasingTransaction, po As PurchaseOrder, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.UpdateDraftPurchaseOrderWithLinesAsync
+                If Not PurchaseOrders.ContainsKey(po.Id) OrElse PurchaseOrders(po.Id).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
+                po.RowVersion += 1UL
                 PurchaseOrders(po.Id) = po
                 Return Task.FromResult(1)
             End Function
 
             Public Function TransitionPurchaseOrderStatusAsync(tx As IPurchasingTransaction, poId As Integer, expectedStatus As PurchaseOrderStatus, newStatus As PurchaseOrderStatus, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.TransitionPurchaseOrderStatusAsync
+                If Not PurchaseOrders.ContainsKey(poId) OrElse PurchaseOrders(poId).Status <> expectedStatus OrElse PurchaseOrders(poId).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 PurchaseOrders(poId).Status = newStatus
+                PurchaseOrders(poId).RowVersion += 1UL
                 Return Task.FromResult(1)
             End Function
 
             Public Property HasReceiptsForPo As Boolean
 
             Public Function SoftDeleteDraftPurchaseOrderAsync(tx As IPurchasingTransaction, poId As Integer, expectedRowVersion As ULong, deletedBy As String, deletedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.SoftDeleteDraftPurchaseOrderAsync
+                If Not PurchaseOrders.ContainsKey(poId) OrElse PurchaseOrders(poId).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 PurchaseOrders(poId).IsDeleted = True
+                PurchaseOrders(poId).RowVersion += 1UL
                 Return Task.FromResult(1)
             End Function
 
             Public Function CancelSubmittedPurchaseOrderAsync(tx As IPurchasingTransaction, poId As Integer, expectedRowVersion As ULong, cancelledBy As String, cancelledAtUtc As DateTime, reason As String, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.CancelSubmittedPurchaseOrderAsync
+                If Not PurchaseOrders.ContainsKey(poId) OrElse PurchaseOrders(poId).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
                 Dim po = PurchaseOrders(poId)
                 po.Status = PurchaseOrderStatus.Cancelled
+                po.RowVersion += 1UL
                 po.CancelledBy = cancelledBy
                 po.CancelledAt = cancelledAtUtc
                 po.CancellationReason = reason
@@ -1058,6 +1083,12 @@ Namespace ServicesTests
             End Function
 
             Public Function UpdateAccountsPayableSettlementAsync(tx As IPurchasingTransaction, apId As Integer, newAmountPaid As Decimal, newBalance As Decimal, isPaid As Boolean, notes As String, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPurchaseOrderIntakeStore.UpdateAccountsPayableSettlementAsync
+                If Not Payables.ContainsKey(apId) OrElse Payables(apId).RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
+                Payables(apId).AmountPaid = newAmountPaid
+                Payables(apId).Balance = newBalance
+                Payables(apId).IsPaid = isPaid
+                Payables(apId).Notes = notes
+                Payables(apId).RowVersion += 1UL
                 Return Task.FromResult(1)
             End Function
 
