@@ -216,8 +216,9 @@ Public Class SalesCartControl
         lblTenderedCap.ForeColor = UiThemePalette.Muted
         lblChangeCap.Font = UiThemePalette.BodyFont
         lblChangeCap.ForeColor = UiThemePalette.Muted
-        lblChangeVal.Font = UiThemePalette.HeaderFont
+        lblChangeVal.Font = UiThemePalette.TitleFont
         lblChangeVal.ForeColor = UiThemePalette.Text
+        tlpChange.BackColor = UiThemePalette.SurfaceMuted
 
         lblNoticeBanner.Font = UiThemePalette.CaptionFont
         lblBlockedAlert.Font = UiThemePalette.CaptionFont
@@ -269,21 +270,21 @@ Public Class SalesCartControl
         colCartItem.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colCartItem.MinimumWidth = VistaDpiHelper.ScalePx(130, Me)
 
-        Dim colCartQty = dgvCart.AddNotSortableColumn("colCartQty", "Qty", 50, VistaColumnKind.CriticalData)
+        Dim colCartQty = dgvCart.AddNotSortableColumn("colCartQty", "Qty", 46, VistaColumnKind.CriticalData)
         colCartQty.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colCartQty.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
         colCartQty.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
-        colCartQty.Width = VistaDpiHelper.ScalePx(50, Me)
+        colCartQty.Width = VistaDpiHelper.ScalePx(46, Me)
 
-        Dim colCartPrice = dgvCart.AddNotSortableColumn("colCartPrice", "Price", 90, VistaColumnKind.CriticalData)
+        Dim colCartPrice = dgvCart.AddNotSortableColumn("colCartPrice", "Price", 78, VistaColumnKind.CriticalData)
         colCartPrice.ApplyCurrencyColumn()
         colCartPrice.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
-        colCartPrice.Width = VistaDpiHelper.ScalePx(90, Me)
+        colCartPrice.Width = VistaDpiHelper.ScalePx(78, Me)
 
-        Dim colCartTotal = dgvCart.AddNotSortableColumn("colCartTotal", "Total", 96, VistaColumnKind.CriticalData)
+        Dim colCartTotal = dgvCart.AddNotSortableColumn("colCartTotal", "Net Total", 88, VistaColumnKind.CriticalData)
         colCartTotal.ApplyCurrencyColumn()
         colCartTotal.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
-        colCartTotal.Width = VistaDpiHelper.ScalePx(96, Me)
+        colCartTotal.Width = VistaDpiHelper.ScalePx(88, Me)
     End Sub
 
     Private Sub BindCatalogGrid()
@@ -396,7 +397,7 @@ Public Class SalesCartControl
         Next
 
         lblSubtotalVal.Text = $"₱{calcResult.SubTotal:N2}"
-        lblDiscountVal.Text = $"₱{_cartDiscountAmount:N2}"
+        lblDiscountVal.Text = If(_cartDiscountAmount > 0D, $"-₱{_cartDiscountAmount:N2}", "₱0.00")
         lblVatCap.Text = If(_vatConfig.IsVatRegistered, $"Output VAT ({FormatVatRatePct(_vatConfig.VatRate)}%):", "Non-VAT:")
         If discountExceedsSubtotal Then
             lblVatVal.Text = "₱0.00"

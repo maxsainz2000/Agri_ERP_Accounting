@@ -150,9 +150,9 @@ Partial Class SalesCartControl
         Me.tlpChange.SuspendLayout()
         Me.SuspendLayout()
 
-        ' tblRoot: 328 | 10 | 100% | 10 | 252
+        ' tblRoot: 376 | 10 | 100% | 10 | 252
         Me.tblRoot.ColumnCount = 5
-        Me.tblRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 328.0!))
+        Me.tblRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 376.0!))
         Me.tblRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 10.0!))
         Me.tblRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.tblRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 10.0!))
@@ -243,7 +243,7 @@ Partial Class SalesCartControl
 
         Me.lblNoticeBanner.AutoSize = True
         Me.lblNoticeBanner.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
-        Me.lblNoticeBanner.MaximumSize = New System.Drawing.Size(420, 0)
+        Me.lblNoticeBanner.MaximumSize = New System.Drawing.Size(348, 0)
         Me.lblNoticeBanner.Name = "lblNoticeBanner"
         Me.lblNoticeBanner.Visible = False
 
@@ -523,14 +523,16 @@ Partial Class SalesCartControl
         Me.nudTendered.Maximum = New Decimal(New Integer() {9999999, 0, 0, 0})
         Me.nudTendered.Name = "nudTendered"
         Me.nudTendered.TextAlign = System.Windows.Forms.HorizontalAlignment.Right
+        Me.nudTendered.ThousandsSeparator = True
 
         Me.tlpChange.AutoSize = True
         Me.tlpChange.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
         Me.tlpChange.ColumnCount = 2
-        Me.tlpChange.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 45.0!))
-        Me.tlpChange.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 55.0!))
+        Me.tlpChange.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 40.0!))
+        Me.tlpChange.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 60.0!))
         Me.tlpChange.Dock = System.Windows.Forms.DockStyle.Top
         Me.tlpChange.Margin = New System.Windows.Forms.Padding(0, 2, 0, 4)
+        Me.tlpChange.Padding = New System.Windows.Forms.Padding(4)
         Me.tlpChange.Name = "tlpChange"
         Me.tlpChange.RowCount = 1
         Me.tlpChange.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
