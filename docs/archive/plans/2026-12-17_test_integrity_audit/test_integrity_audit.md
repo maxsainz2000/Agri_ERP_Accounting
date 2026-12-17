@@ -1,7 +1,7 @@
 # VISTA Adversarial Test Integrity Audit & Inline Test-Integrity Checklist
 
 *   **Author:** Max
-*   **Status:** In Progress (Phase 1 Offline Complete — Awaiting Review for Phase 2)
+*   **Status:** Completed
 *   **Date:** 2026-12-17
 
 --------------------------------------------------------------------------------
@@ -358,12 +358,17 @@ Before touching any Phase 2 file, run the mandatory remote pre-flight sequence a
 | `P06` | `#1` | `src/VISTA.PointOfSale/VISTA.PointOfSale/Calculators/PosVatAndDiscountCalculator.vb` (`ComputeCheckoutLines`) | `MidpointRounding.ToEven` -> `AwayFromZero` | `ESCAPE` (exit `0`) | `PosCalculatorAndPayloadTests.vb` (`ComputeCheckoutLines_MixedVatProrationAndNonVatEffectiveTreatment` exact VAT + 2-dp `ToEven` proration; initial `VatCalculator` probe also killed at L84) | `KILL` (via `VatCalculator` L84; 2-dp proration verified passing) | Reverted (`git checkout -- .`); offline |
 | `P07` | `#2` | `src/VISTA.Accounting/VISTA.Accounting/Services/IncomeStatementService.vb` (`RecordOperatingExpenseAsync`) | `GlAccountCodes.CashOnHand` -> `CashInBank` | `ESCAPE` (exit `0`) | `AccountingServiceTests.vb` (`IncomeStatementService_HandlesScopesValidationsAndPeriodConcurrency`) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); offline |
 | `P08` | `#6` | `src/VISTA.Accounting/VISTA.Accounting/Calculators/CanonicalReceiptPayloadBuilder.vb` (`ComputeIntegrityHash`) | `canonicalPayload & previousHash` -> `previousHash & canonicalPayload` | `ESCAPE` (exit `0`) | `AccountingCalculatorAndExportTests.vb` (`CanonicalReceiptPayloadBuilder_AndDateNormalization_ProduceExactHashesAndBounds` golden SHA-256) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); offline |
+| `P09` | `#3` | `src/VISTA.Inventory/VISTA.Inventory/Repositories/StockOperationsStore.vb` (`DeductBatchQuantityAsync` SQL) | `RemainingGlCost = CASE ... END` -> `RemainingGlCost = RemainingGlCost` | `ESCAPE` (exit `0`, `InventoryCujTests`) | `InventoryCujTests.vb` (`Cuj1To4_EndToEndInventoryFlowsAgainstVistaTest_PassAndRestoreBaseline` `RemainingGlCost` SQL check) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); warm `vista_test` |
+| `P10` | `#4` | `src/VISTA.Inventory/VISTA.Inventory/Repositories/StockOperationsStore.vb` (`DeductBatchQuantityAsync` SQL) | Stripped `AND RowVersion = @expectedRowVersion` | `ESCAPE` (exit `0`, `Inventory` CUJ) | `InventoryDbContractTests.vb` (`StockOperationsStore_DeductBatchQuantityAsync_RejectsStaleRowVersionInSql`) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); warm `vista_test` |
+| `P11` | `#2` | `src/VISTA.Procurement/VISTA.Procurement/Services/AccountsPayableService.vb` (`RecordPaymentAsync`) | `GlAccountCodes.CashOnHand` -> `CashInBank` | `ESCAPE` (exit `0`, `ProcurementCujTests`) | `ProcurementCujTests.vb` (`Cuj1To4_EndToEndPurchasingFlowsAgainstVistaTest_PassAndRestoreBaseline` exact GL lines) | `KILL` (exit `1`) | Reverted (`git checkout -- .`); warm `vista_test` |
+| `P12` | `#6` | `src/VISTA.PointOfSale/VISTA.PointOfSale/Repositories/PosReceiptAndVatStore.vb` (`UpdateReceiptSequenceHeadAsync` SQL) | `LastIntegrityHash = @hash` -> `LastIntegrityHash = ''` | `CAUGHT` (exit `1`, `UX_Pos_ReceiptIntegrity_PreviousHash` in `PosCujTests`) | `PosCujTests.vb` (`Cuj1To4_LiveVistaTestFlows_PassEndToEnd`) — already caught | `CAUGHT` (exit `1`) | Reverted (`git checkout -- .`); `vista_test -Recreate` |
+| `P13` | `#7` | Remote `vista_test` DDL (`tr_pos_receipts_no_update`) | `DROP TRIGGER IF EXISTS tr_pos_receipts_no_update;` | — (destructive DDL probe) | `AccountingDbContractTests.vb` (`SixBirImmutabilityTriggers_RaiseSqlState45000OnUpdateAndDelete`) | `KILL` (exit `1`, L459) | `vista_test -Recreate` verified |
 
 #### Deferred Real-Defect Register (Log First, Fix Separately)
 
 | Defect ID | Severity (`BLOCKER`–`NIT`) | `GEMINI.md` §2.5 Tier | File & Line | Minimal Repro & Failing Assertion | Disposition (`fix:` SHA / Deferred) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `None` | — | — | — | `0` confirmed production/SQL/DDL defects exposed during Phase 1 offline audit. | Ready for Phase 2 (`vista_test`) |
+| `None` | — | — | — | `0` confirmed production/SQL/DDL defects exposed across Phase 1 (offline) and Phase 2 (`vista_test`). | Audit complete |
 
 ### Verification Plan
 
