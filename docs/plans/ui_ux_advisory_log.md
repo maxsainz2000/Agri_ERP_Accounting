@@ -2,8 +2,8 @@
 
 * **Policy:** Opt-in, non-blocking UX/craft advisory pass ([`ux_advisory_rubric.md`](../../.agents/skills/vista-winforms-design/references/ux_advisory_rubric.md)). Only decided rows (`Approved`, `Dismissed`, `Deferred`, `Implemented`) are committed here; raw `Pending` drafts stay in conversation artifacts.
 * **Pre-Defense Freeze Date:** `2027-01-15` (10 days before Jan 25–29, 2027 defense)
-* **WIP Cap:** `Pending <= 10` (`Pending = 0`, `Approved = 0`, `Implemented = 39`, `Deferred = 4`, `Dismissed = 2`)
-* **Metrics:** `batches_run = 7` | `unique_pngs_evaluated = 39` | `defect_escalations = 0` | `false_positive_harness = 0`
+* **WIP Cap:** `Pending <= 10` (`Pending = 0`, `Approved = 0`, `Implemented = 42`, `Deferred = 5`, `Dismissed = 2`)
+* **Metrics:** `batches_run = 8` | `unique_pngs_evaluated = 44` | `defect_escalations = 0` | `false_positive_harness = 0`
 
 ---
 
@@ -17,6 +17,7 @@
 * **Tier C — Remaining Backlog (Strata 1 + 2 = `63` PNGs / Batches `C1–C12`; `9` Stratum 3 role-shell variants skipped as aliases):** **In Progress**
   * **Batch C1 (`6` screens — `VISTA.Procurement`):** **Completed** (`2026-12-17`, `HEAD cab2f8b -> eb446bf`: `VendorDirectoryControl`, `VendorCatalogControl`, `AccountsPayableControl`, `PurchaseOrderEditorDialog`, `VendorEditorDialog`, `AddCatalogProductDialog`).
   * **Batch C2 (`6` dialogs — `VISTA.Procurement`):** **Completed** (`2026-12-17`, `HEAD a8a7ecf -> 0b6cd87`: `RecordPaymentDialog`, `ReorderConfigEditDialog`, `ReorderToPoDialog`, `CancelPurchaseOrderDialog`, `VendorReturnDialog`, `PriceChangeAlertsDialog`).
+  * **Batch C3 (`5` screens — `VISTA.Inventory`):** **Completed** (`2026-12-17`, `HEAD ef59f81 -> 1c91106`: `ProductManagementControl`, `StockAuditControl`, `ShrinkageControl`, `ProductEditorDialog`, `CategoryEditorDialog`).
 * **Post-Defense Harness Note:** `preview_ui.ps1` forces `ClientSize = 1280×720` (`1012px` inner width), whereas live `1280×720` outer frames expose `1264×681` (`996px` inner / `979px` with vertical scrollbar). Evaluate aligning the preview harness with live client-size bounds post-defense.
 * **Alias Map (Same-App `PreviewHarness.vb` Duplicates — Skip Alias Keys):**
   * `PosMainForm` == `SalesCartControl`
@@ -78,3 +79,7 @@
 | `ADV-042` | `VISTA.Procurement\|ReorderToPoDialog\|Dialog\|default` | `pur_ReorderToPoDialog_natural.png` | Distinguish editable (`Surface`/`HeaderFont`) vs read-only (`SurfaceMuted`/`Muted`) columns; clear alternating override | Form Ergonomics & Affordances | Visual / Layout Craft | Quick Wins | 1 dialog (`Procurement`) | `S` | `Implemented` | `a8a7ecf` | `806b4f02737f` | `2026-12-17 / 0b6cd87` | Column headers unchanged |
 | `ADV-043` | `VISTA.Procurement\|VendorReturnDialog\|Dialog\|default` | `pur_VendorReturnDialog_natural.png` | Distinguish editable `Return Qty` (`Surface`/`HeaderFont`) vs read-only (`SurfaceMuted`/`Muted`) columns; clear alternating override | Form Ergonomics & Affordances | Visual / Layout Craft | Quick Wins | 1 dialog (`Procurement`) | `S` | `Implemented` | `a8a7ecf` | `0300625e5133` | `2026-12-17 / 0b6cd87` | Column headers unchanged |
 | `ADV-044` | `VISTA.Procurement\|PriceChangeAlertsDialog\|Dialog\|default` | `pur_PriceChangeAlertsDialog_natural.png` | Add `Acknowledge All` button in dialog footer | Workflow & Task Speed | Micro-UX / Interaction | Worth Discussing | 1 dialog (`Procurement`) | `M` | `Dismissed` | `a8a7ecf` | `55874930f195` | `2026-12-17` | Per-SKU cost-spike review is intentional; avoid bulk rubber-stamping |
+| `ADV-045` | `VISTA.Inventory\|StockAuditControl\|Screen\|populated` | `inv_StockAuditControl_1280x720.png` | Reposition `Prior Cost` (`lblBatchHistoryStatus`) onto Row 1 beside `Surplus Cost` so `Post Count` sits at terminal right of Row 2 | Visual Hierarchy & Spacing | Visual / Layout Craft | Quick Wins | 1 screen (`Inventory`) | `S` | `Implemented` | `ef59f81` | `eb7ebf1b146f` | `2026-12-17 / 1c91106` | `cboProduct` widened to `220px`; Row 1 worst-case `<= 920px` |
+| `ADV-046` | `VISTA.Inventory\|ProductEditorDialog\|Dialog\|default` | `inv_ProductEditorDialog_natural.png` | Place `lblMarginInfo` directly beneath `Retail Price` on its own row and trim `ClientSize` height (`590 -> 535`) | Form Ergonomics & Affordances | Visual / Layout Craft | Quick Wins | 1 dialog (`Inventory`) | `S` | `Implemented` | `ef59f81` | `033fe8ee11b4` | `2026-12-17 / 1c91106` | Preserves `lblError` headroom (`0` clipping) |
+| `ADV-047` | `VISTA.Inventory\|StockAuditControl\|Screen\|populated` | `inv_StockAuditControl_1280x720.png` | Add compact color-coded live variance preview badge (`lblVariancePreview`) on Row 1 beside `Counted` | Form Ergonomics & Affordances | Micro-UX / Interaction | Worth Discussing | 1 screen (`Inventory`) | `M` | `Implemented` | `ef59f81` | `eb7ebf1b146f` | `2026-12-17 / 1c91106` | Matches grid variance tones; updates on count/SKU change |
+| `ADV-048` | `VISTA.Inventory\|ShrinkageControl\|Screen\|populated` | `inv_ShrinkageControl_1280x720.png` | Inline available-stock and estimated write-off cost readout next to `Qty Lost` | Workflow & Task Speed | Micro-UX / Interaction | Worth Discussing | 1 screen (`Inventory`) | `M` | `Deferred` | `ef59f81` | `c8e7b556ed19` | `2026-12-17` | Post-defense: adds DB/batch lookup & stale-display scope |
