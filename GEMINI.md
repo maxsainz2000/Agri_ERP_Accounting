@@ -42,13 +42,19 @@ All agents, swarm workers, and subagents operating within this repository must a
 ### 2.1 Mandatory Automated Verification Gates
 Before signaling completion or ending any session, the following automated gates must be verified:
 1. **Shared Primitives & Project Audit (`scripts/verify_shared_primitives.ps1`)**:
-   - Confirms exact SHA-256 parity across the `shared-primitives/` manifest and all `4` `Shared/` trees, zero stray files, strict VB flags, and zero cross-solution `<ProjectReference>` links.
+   - Confirms exact SHA-256 parity across the `shared-primitives/` manifest and all `4` `Shared/` trees, 4-way SHA-256 parity across all `4` `src/<Mod>/<Mod>.Tests/Shared/` test trees, zero stray files, strict VB flags, and zero cross-solution `<ProjectReference>` links.
 2. **All-Solution Release Build (`scripts/build_all.ps1`)**:
    - All `4` `.slnx` solutions compile cleanly in `Release` with **zero errors and zero warnings**.
 3. **Full Test Suite & Coverage (`scripts/test_all.ps1`)**:
    - All `4` `.Tests` suites execute with **100% passing tests** (`0` failed, `0` skipped).
    - Pure calculators (`VatCalculator`, `Calculators/`) maintain `>= 90%` branch coverage; pure/mockable `Shared/` helpers and `Services/` maintain `>= 85%` statement/line coverage.
    - Live MariaDB CUJ verification (`scripts/test_all.ps1 -IncludeCuj`) runs against `vista_test` once Phase 2A/3 are active.
+   - **Test-Integrity Checklist** (`Calculators/`, `Services/`, `Shared/`, `Database/`, and root `Wave2*.vb`; `Controls/*UiLayoutTests.vb` governed by Gate 4):
+     - *Bug fixes (red-first):* Write or tighten a regression test failing on the exact broken assertion before applying the fix, then confirm it passes.
+     - *Real outputs & written state:* Assert computed outputs or written state (GL `AccountCode` + `Debit`/`Credit` lines, `QuantityRemaining`/`RemainingGlCost`, `RowVersion` conflict throws, audit logs) rather than hardcoded fake return values.
+     - *Negative & boundary paths:* Include at least one falsifiable guard, boundary, or `MidpointRounding.ToEven` assertion per new behavior; do not rely on line-coverage hits alone.
+     - *DB error specificity:* Never assert generic `MySqlException` where trigger (`1644` / `SQLSTATE '45000'`) and grant (`1142`) denials could mask each other.
+     - *Cross-module `Shared/` tests:* Mirror edits identically across all `4` `src/<Mod>/<Mod>.Tests/Shared/` trees and verify with Gate 1.
 4. **Automated UI Previews (`scripts/preview_ui.ps1`)**:
    - Any modification or addition to UI controls, layouts, forms, or themes must execute `scripts/preview_ui.ps1` (`VistaLayoutAuditor` batch capture -> `artifacts/ui-previews/audit-report.json`, gitignored) and pass the scoped Layer-2 Visual Critic per Document 7.
 5. **Documentation Links & Workspace Hygiene (`scripts/verify_docs_links.ps1`)**:
@@ -57,7 +63,7 @@ Before signaling completion or ending any session, the following automated gates
 
 ### 2.2 Mandatory Atomic Git Commit Protocol
 1. **Zero Uncommitted Work Invariant**: Never conclude a turn or report a task complete while leaving uncommitted source code, tests, or documentation in the working tree.
-2. **Automated Commit Trigger**: Upon satisfying all verification gates, immediately stage all modified and untracked files and create a clean semantic commit (`feat: ...`, `fix: ...`, `docs: ...`, `refactor: ...`).
+2. **Automated Commit Trigger**: Upon satisfying all verification gates, immediately stage all modified and untracked files and create a clean semantic commit (`feat: ...`, `fix: ...`, `test: ...`, `docs: ...`, `chore: ...`, `refactor: ...`).
 3. **Local Commit Safety**: Commits are created locally. Remote pushes (`git push`) require explicit user instruction.
 
 ### 2.3 Workspace Boundary Rules & File Hygiene

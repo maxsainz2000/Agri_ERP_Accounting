@@ -145,6 +145,59 @@ foreach ($mod in $modules) {
     }
 }
 
+# 3b. Verify read-only 4-way SHA-256 parity across all 4 *.Tests/Shared/ trees (fail-closed if empty)
+$refTestMod = $modules[0]
+$refTestShared = Join-Path $repoRoot "src\$refTestMod\$refTestMod.Tests\Shared"
+$sharedTestHashes = @{}
+$sharedTestExpectedSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+
+if (-not (Test-Path $refTestShared)) {
+    $failures.Add("Missing canonical shared test directory: $refTestShared")
+} else {
+    $refAllFiles = @(Get-ChildItem -Path $refTestShared -Recurse -File | Sort-Object FullName)
+    foreach ($rf in $refAllFiles) {
+        $rel = $rf.FullName.Substring($refTestShared.Length + 1)
+        if ($rf.Extension -ine '.vb') {
+            $failures.Add("Unexpected non-.vb file in ${refTestMod}.Tests/Shared/: $rel")
+            continue
+        }
+        [void]$sharedTestExpectedSet.Add($rel)
+        $sharedTestHashes[$rel] = (Get-FileHash -Path $rf.FullName -Algorithm SHA256).Hash
+    }
+
+    if ($sharedTestExpectedSet.Count -eq 0) {
+        $failures.Add("Canonical shared test directory contains 0 .vb files (fail-closed): $refTestShared")
+    } else {
+        foreach ($mod in $modules[1..($modules.Count - 1)]) {
+            $targetTestShared = Join-Path $repoRoot "src\$mod\$mod.Tests\Shared"
+            if (-not (Test-Path $targetTestShared)) {
+                $failures.Add("Missing Shared test directory for ${mod}.Tests: $targetTestShared")
+                continue
+            }
+
+            $targetFiles = @(Get-ChildItem -Path $targetTestShared -Recurse -File | Sort-Object FullName)
+            foreach ($tf in $targetFiles) {
+                $rel = $tf.FullName.Substring($targetTestShared.Length + 1)
+                if (-not $sharedTestExpectedSet.Contains($rel)) {
+                    $failures.Add("Unexpected file in ${mod}.Tests/Shared/: $rel")
+                }
+            }
+
+            foreach ($rel in $sharedTestExpectedSet) {
+                $dstFile = Join-Path $targetTestShared $rel
+                if (-not (Test-Path $dstFile)) {
+                    $failures.Add("Missing ${mod}.Tests/Shared/$rel")
+                    continue
+                }
+                $dstHash = (Get-FileHash -Path $dstFile -Algorithm SHA256).Hash
+                if ($dstHash -ne $sharedTestHashes[$rel]) {
+                    $failures.Add("SHA-256 drift in ${mod}.Tests/Shared/${rel}: expected $($sharedTestHashes[$rel]), got $dstHash")
+                }
+            }
+        }
+    }
+}
+
 # 4. XML audit of 4 .slnx and 8 .vbproj files
 function Get-PropValue([xml]$doc, [string]$name) {
     $nodes = $doc.SelectNodes("//PropertyGroup/$name")
@@ -273,5 +326,5 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-Write-Output "PASS: $($canonicalRelativePaths.Count)/$($canonicalRelativePaths.Count) shared primitives verified across 4 modules and 8 .vbproj + 4 .slnx audits passed."
+Write-Output "PASS: $($canonicalRelativePaths.Count)/$($canonicalRelativePaths.Count) shared primitives and $($sharedTestExpectedSet.Count)/$($sharedTestExpectedSet.Count) shared test files verified across 4 modules and 8 .vbproj + 4 .slnx audits passed."
 exit 0

@@ -1,7 +1,7 @@
 # VISTA Adversarial Test Integrity Audit & Inline Test-Integrity Checklist
 
 *   **Author:** Max
-*   **Status:** Proposed
+*   **Status:** In Progress
 *   **Date:** 2026-12-17
 
 --------------------------------------------------------------------------------
