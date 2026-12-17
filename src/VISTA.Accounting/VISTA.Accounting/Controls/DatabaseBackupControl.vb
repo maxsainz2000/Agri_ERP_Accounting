@@ -97,7 +97,7 @@ Public Class DatabaseBackupControl
     End Sub
 
     Public Sub LoadPreviewSampleData()
-        lblStatus.Text = "Last snapshot: vista_backup_20261214_100000.sql | Engine: MySqlConnector | 48 base tables | 142.8 KB | 2026-12-14 10:00 PHT"
+        lblStatus.Text = "Last snapshot: vista_backup_20261214_100000.sql | Engine: MySqlConnector | 51 base tables | 142.8 KB | 2026-12-14 10:00 PHT"
         lblStatus.ForeColor = UiThemePalette.SuccessText
     End Sub
 

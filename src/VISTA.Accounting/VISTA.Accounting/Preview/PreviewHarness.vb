@@ -519,7 +519,7 @@ Namespace Preview
                     .OutputPath = outputPath,
                     .FileSizeBytes = 146227L,
                     .EngineUsed = "MySqlConnector",
-                    .TableCount = 48,
+                    .TableCount = 51,
                     .CompletedAtUtc = ManilaBusinessClock.UtcNow()
                 })
             End Function

@@ -10,7 +10,7 @@
 ## Queue / Next Batch
 
 * **Tier A — Pilot (`10` PNGs / `8` logical screens):** **Completed** (`2026-12-16`, `HEAD f6f2655`, verified through `4c9e578`).
-* **Tier B — Defense-Playbook Core (`~15–20` distinct screens/dialogs from [`defense_demo_playbook.md`](defense_demo_playbook.md), freeze `2027-01-15`):** **Completed** (non-default sub-tabs such as Balance Sheet, Cash Flow, Aging, Trial Balance, and RELIEF are queued for spot-check during the batched live `150%` DPI pass):
+* **Tier B — Defense-Playbook Core (`~15–20` distinct screens/dialogs from [`defense_demo_playbook.md`](defense_demo_playbook.md), freeze `2027-01-15`):** **Completed** (batched live `150%` DPI spot-check **Completed** `2026-12-17`: `27` live captures across all `4` apps including all `5` non-default Accounting sub-tabs — Balance Sheet, Cash Flow, AR & AP Aging, Trial Balance, and RELIEF — `0 BLOCKER`, `0 MAJOR`):
   * **Batch 1 (`6` screens — `VISTA.Procurement` + `VISTA.Inventory`):** **Completed** (`2026-12-16`, `HEAD 3fa3208`: `PurchasingDashboardControl`, `GoodsReceivingControl`, `ReorderSuggestionsControl`, `VendorReturnHistoryDialog`, `ProductDetailDialog`, `ExpiryMonitorControl`).
   * **Batch 2 (`5` screens — `VISTA.PointOfSale`):** **Completed** (`2026-12-16`, `HEAD 21728f5`: `ShiftManagementControl`, `EWalletPaymentDialog`, `TransactionHistoryControl`, `VoidTransactionDialog`, `ReceiptPreviewDialog`).
   * **Batch 3 (`6` screens — `VISTA.Accounting`):** **Completed** (`2026-12-16`, `HEAD a3abf16`: `GeneralLedgerControl`, `FinancialPeriodsDialog`, `BirTaxAndReliefCompositeControl`, `TaxSettingsControl`, `ActivityLogsControl`, `DatabaseBackupControl`).

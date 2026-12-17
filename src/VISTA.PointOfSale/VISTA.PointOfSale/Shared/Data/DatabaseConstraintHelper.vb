@@ -73,7 +73,7 @@ Namespace Global.VISTA.Shared.Data
             End If
 
             If IsMissingTable(errorNumber) Then
-                Return "Required VISTA database schema objects are missing. Run db/01_schema.sql through db/05_grants.sql."
+                Return "Required VISTA database schema objects are missing. Run db/01_schema.sql through db/09_cross_module_hardening.sql."
             End If
 
             If IsAccessDenied(errorNumber) Then

@@ -214,7 +214,7 @@ function Get-SqlSection {
 
 if ($PostRestore) {
     # Post-restore path: verify target DB exists, skip 01_schema / 04_seed / 06 backfill UPDATEs,
-    # re-apply 02_views + all 14 triggers, and optionally re-apply grants.
+    # re-apply 02_views + all 17 triggers, and optionally re-apply grants.
     $dbExistsOut = (Invoke-MariaDbSql -SqlContent "SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = '$(Escape-MySqlLiteral $Database)';" -QueryMode).Trim()
     if ($dbExistsOut -ne $Database) {
         Write-Error "Target database '$Database' does not exist for -PostRestore."

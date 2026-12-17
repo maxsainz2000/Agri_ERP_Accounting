@@ -865,12 +865,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON Acc_VatReturnLines TO '__VISTA_ACC_USER_
 GRANT SELECT, INSERT ON Acc_ExpenseRecords TO '__VISTA_ACC_USER__'@'%';
 GRANT SELECT, INSERT ON Acc_TamperAuditLog TO '__VISTA_ACC_USER__'@'%';
 GRANT SELECT ON Acc_RevenueRecords TO '__VISTA_ACC_USER__'@'%';
-GRANT SELECT ON v_CurrentStock TO '__VISTA_ACC_USER__'@'%';
-GRANT SELECT ON v_ProductCatalog TO '__VISTA_ACC_USER__'@'%';
-GRANT SELECT ON v_InventoryValuation TO '__VISTA_ACC_USER__'@'%';
-GRANT SHOW VIEW ON v_CurrentStock TO '__VISTA_ACC_USER__'@'%';
-GRANT SHOW VIEW ON v_ProductCatalog TO '__VISTA_ACC_USER__'@'%';
-GRANT SHOW VIEW ON v_InventoryValuation TO '__VISTA_ACC_USER__'@'%';
+GRANT SELECT, SHOW VIEW ON v_CurrentStock TO '__VISTA_ACC_USER__'@'%';
+GRANT SELECT, SHOW VIEW ON v_ProductCatalog TO '__VISTA_ACC_USER__'@'%';
+GRANT SELECT, SHOW VIEW ON v_InventoryValuation TO '__VISTA_ACC_USER__'@'%';
 GRANT SELECT ON Sys_Permissions TO '__VISTA_ACC_USER__'@'%';
 GRANT SELECT, INSERT, UPDATE ON Sys_RolePermissions TO '__VISTA_ACC_USER__'@'%';
 GRANT SELECT, INSERT, UPDATE ON Sys_UserAccounts TO '__VISTA_ACC_USER__'@'%';
