@@ -8,6 +8,7 @@ description: Project-local .NET 10 VB.NET Windows Forms design system, DPI scali
 Authoritative design contract: [`docs/designs/vista_design_system.md`](../../../docs/designs/vista_design_system.md)
 Canonical tokens & fonts: [`shared-primitives/UI/UiThemePalette.vb`](../../../shared-primitives/UI/UiThemePalette.vb)
 Blind Layer-2 rubric: [`references/visual_critic_rubric.md`](references/visual_critic_rubric.md)
+Optional UX/Craft advisory rubric (manual only): [`references/ux_advisory_rubric.md`](references/ux_advisory_rubric.md)
 
 ## 1. Core Visual Contract (Windows 11 Fluent Light)
 
@@ -48,7 +49,7 @@ _overlay.ShowEmpty("No purchase orders match these filters.", "Clear the search 
 ## 4. Two-Layer Verification Workflow (Mandatory Per Phase)
 
 1. **Layer 1 (Deterministic Batch Audit — Zero LLM Tokens):**
-   Run `pwsh -File scripts/preview_ui.ps1 -Module VISTA.<App> [-Screen <Name>]`.
+   Run `powershell -ExecutionPolicy Bypass -File scripts/preview_ui.ps1 -Module VISTA.<App> [-Screen <Name>]`.
    Proceed to Layer 2 **only** when `artifacts/ui-previews/audit-report.json` reports `0` violations for the active scope.
 2. **Layer 2 (Blind Fresh-Context Visual Critic):**
    Dispatch `4–6` PNGs per batch from `audit-report.json` to a fresh-context subagent with **only** the PNG paths, `densityProfile` + `userJob` metadata, and [`references/visual_critic_rubric.md`](references/visual_critic_rubric.md) (no author rationale or git diff).
@@ -57,3 +58,9 @@ _overlay.ShowEmpty("No purchase orders match these filters.", "Clear the search 
    - Critic cannot override Tier-1 `BIR`, `RBAC`, or `1280×720` contracts in [`GEMINI.md`](../../../GEMINI.md) §2.5.
    - Graduate any recurring structural defect class (`>= 2` screens) into `VistaLayoutAuditor.vb`.
 3. **Final Phase Gates:** Run `verify_shared_primitives.ps1`, `build_all.ps1`, `test_all.ps1`, `preview_ui.ps1`, `verify_docs_links.ps1`, plus the manual Windows `125%`/`150%` High-DPI smoke-check before committing.
+
+## 5. Optional UX/Craft Advisory Pass (Manual Only — Never Blocks Commits)
+
+- **Explicit Opt-In Only:** Never run during routine UI edits or mandatory Phase Gates (`§4`). Triggered **only** when the user explicitly requests a UX/craft advisory review.
+- **Workflow & Rubric:** Follow [`references/ux_advisory_rubric.md`](references/ux_advisory_rubric.md) — vision-only Step 1 across 3 lenses (`<= 2` pitches/logical screen, `NONE` allowed), orchestrator post-filtering of already-`Dismissed` items, and text-only Step 2 deferred until *after* human triage (`Approved` or `Investigate`).
+- **Decision Ledger:** Persist decided rows (`Approved`, `Dismissed`, `Deferred`, `Implemented`) and the batch queue in `` `docs/plans/ui_ux_advisory_log.md` `` (keep raw `Pending` drafts in the conversation artifact directory).
