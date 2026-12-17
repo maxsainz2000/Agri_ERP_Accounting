@@ -110,7 +110,12 @@ Public Class OwnerDashboardControl
             $"Shrinkage: {AccountingShellHelper.FormatSignedPeso(dto.MonthShrinkageExpenses)}  |  Operating: {AccountingShellHelper.FormatSignedPeso(dto.MonthOperatingExpenses)}{Environment.NewLine}" &
             $"Latest BIR: {dto.LatestVatReturnSummary}"
 
-        Dim criticalCount As Integer = Enumerable.Count(dto.Alerts, Function(a) String.Equals(a.Severity, "Critical", StringComparison.OrdinalIgnoreCase))
+        pnlPur.AccentColor = AccountingShellHelper.ResolveCategorySeverityAccent(dto.Alerts, UiThemePalette.Success, "OverdueAp", "ApproachingApDue")
+        pnlInv.AccentColor = AccountingShellHelper.ResolveCategorySeverityAccent(dto.Alerts, UiThemePalette.Success, "LowStock")
+        pnlSales.AccentColor = AccountingShellHelper.ResolveCategorySeverityAccent(dto.Alerts, UiThemePalette.Success, "OverdueAr", "SalesDecline", "HighUtangShare")
+        pnlAcc.AccentColor = AccountingShellHelper.ResolveCategorySeverityAccent(dto.Alerts, UiThemePalette.Success, "NegativeMargin", "UnfiledTaxReturn")
+
+        Dim criticalCount As Integer = AccountingShellHelper.CountCriticalAlerts(dto.Alerts)
         If dto.Alerts.Count = 0 Then
             pnlAlertBar.AccentColor = UiThemePalette.Success
             pnlAlertBar.BackColor = UiThemePalette.SuccessBg
@@ -120,7 +125,7 @@ Public Class OwnerDashboardControl
             pnlAlertBar.AccentColor = If(criticalCount > 0, UiThemePalette.Danger, UiThemePalette.Warning)
             pnlAlertBar.BackColor = If(criticalCount > 0, UiThemePalette.DangerBg, UiThemePalette.ReadOnlyBannerBg)
             lblAlertsSummary.ForeColor = If(criticalCount > 0, UiThemePalette.DangerText, UiThemePalette.ReadOnlyBannerText)
-            lblAlertsSummary.Text = $"Alerts: {dto.Alerts.Count} active warning(s) ({criticalCount} critical). Check Financial Overview for details."
+            lblAlertsSummary.Text = $"Alerts: {dto.Alerts.Count} active warning(s) ({criticalCount} critical). Open the 6-Month Trend tab for details."
         End If
     End Sub
 

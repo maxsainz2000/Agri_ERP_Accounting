@@ -251,7 +251,8 @@ Partial Class IncomeStatementControl
         Me.btnExportTools.AutoSize = True
         Me.btnExportTools.Margin = New System.Windows.Forms.Padding(0)
         Me.btnExportTools.Name = "btnExportTools"
-        Me.btnExportTools.Text = "Export / Tools ▾"
+        Me.btnExportTools.Text = "Export P&L ▾"
+        Me.btnExportTools.UseMnemonic = False
 
         Me.insightBanner.Dock = System.Windows.Forms.DockStyle.Top
         Me.insightBanner.Margin = New System.Windows.Forms.Padding(0, 0, 0, 2)

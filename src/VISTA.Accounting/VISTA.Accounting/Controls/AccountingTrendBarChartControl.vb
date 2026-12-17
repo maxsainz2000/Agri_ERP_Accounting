@@ -17,6 +17,18 @@ Public NotInheritable Class AccountingTrendChartLayout
     Public Property BarWidth As Integer
 End Class
 
+Public Structure NiceYAxisScale
+    Public ReadOnly Ceiling As Decimal
+    Public ReadOnly StepValue As Decimal
+    Public ReadOnly Ticks As IReadOnlyList(Of Decimal)
+
+    Public Sub New(ceiling As Decimal, stepValue As Decimal, ticks As IReadOnlyList(Of Decimal))
+        Me.Ceiling = ceiling
+        Me.StepValue = stepValue
+        Me.Ticks = ticks
+    End Sub
+End Structure
+
 Public Class AccountingTrendBarChartControl
     Private _points As IReadOnlyList(Of SixMonthTrendPointDto) = Array.Empty(Of SixMonthTrendPointDto)()
 
@@ -125,27 +137,36 @@ Public Class AccountingTrendBarChartControl
             Return
         End If
 
-        Dim maxVal As Decimal = 1D
+        Dim rawMax As Decimal = 0D
         For Each pt As SixMonthTrendPointDto In _points
-            maxVal = Math.Max(maxVal, Math.Max(pt.NetSalesExVat, Math.Max(pt.TotalCOGS, Math.Max(0D, pt.GrossProfit))))
+            rawMax = Math.Max(rawMax, Math.Max(pt.NetSalesExVat, Math.Max(pt.TotalCOGS, Math.Max(0D, pt.GrossProfit))))
         Next
+        Dim yAxis As NiceYAxisScale = ComputeNiceYAxis(rawMax)
 
         Using axisPen As New Pen(UiThemePalette.Border),
+              gridPen As New Pen(UiThemePalette.InfoBg),
               revBrush As New SolidBrush(UiThemePalette.Primary),
               cogsBrush As New SolidBrush(UiThemePalette.Warning),
               profBrush As New SolidBrush(UiThemePalette.PrimaryHover),
               textBrush As New SolidBrush(UiThemePalette.Muted)
 
             Dim baseY As Integer = layout.PlotRect.Bottom
-            g.DrawLine(axisPen, layout.PlotRect.Left, layout.PlotRect.Top, layout.PlotRect.Left, baseY)
-            g.DrawLine(axisPen, layout.PlotRect.Left, baseY, layout.PlotRect.Right, baseY)
-
             Dim yLabelLeft As Integer = VistaDpiHelper.ScalePx(6, dpi)
             Dim yLabelW As Integer = Math.Max(20, layout.PlotRect.Left - yLabelLeft - VistaDpiHelper.ScalePx(4, dpi))
             Using fmt As New StringFormat() With {.Alignment = StringAlignment.Far}
-                g.DrawString($"₱{maxVal:N0}", UiThemePalette.CaptionFont, textBrush, New RectangleF(yLabelLeft, layout.PlotRect.Top - 2, yLabelW, captionH + 2), fmt)
-                g.DrawString("₱0", UiThemePalette.CaptionFont, textBrush, New RectangleF(yLabelLeft, baseY - captionH, yLabelW, captionH + 2), fmt)
+                For Each tick As Decimal In yAxis.Ticks
+                    Dim ratio As Decimal = If(yAxis.Ceiling <= 0D, 0D, tick / yAxis.Ceiling)
+                    Dim tickY As Integer = baseY - CInt(Math.Round(ratio * CDec(layout.PlotRect.Height), MidpointRounding.ToEven))
+                    If tick > 0D Then
+                        g.DrawLine(gridPen, layout.PlotRect.Left, tickY, layout.PlotRect.Right, tickY)
+                    End If
+                    Dim labelTop As Integer = If(tick = 0D, baseY - captionH, Math.Max(layout.PlotRect.Top - 2, tickY - (captionH \ 2)))
+                    g.DrawString($"₱{tick:N0}", UiThemePalette.CaptionFont, textBrush, New RectangleF(yLabelLeft, labelTop, yLabelW, captionH + 2), fmt)
+                Next
             End Using
+
+            g.DrawLine(axisPen, layout.PlotRect.Left, layout.PlotRect.Top, layout.PlotRect.Left, baseY)
+            g.DrawLine(axisPen, layout.PlotRect.Left, baseY, layout.PlotRect.Right, baseY)
 
             Dim barGap As Integer = VistaDpiHelper.ScalePx(2, dpi)
             Dim slotPadLeft As Integer = VistaDpiHelper.ScalePx(6, dpi)
@@ -154,14 +175,43 @@ Public Class AccountingTrendBarChartControl
                 Dim pt As SixMonthTrendPointDto = _points(i)
                 Dim slotX As Integer = layout.PlotRect.Left + (i * layout.SlotWidth) + slotPadLeft
 
-                DrawBar(g, revBrush, slotX, baseY, layout.PlotRect.Height, layout.BarWidth, pt.NetSalesExVat, maxVal)
-                DrawBar(g, cogsBrush, slotX + layout.BarWidth + barGap, baseY, layout.PlotRect.Height, layout.BarWidth, pt.TotalCOGS, maxVal)
-                DrawBar(g, profBrush, slotX + (layout.BarWidth + barGap) * 2, baseY, layout.PlotRect.Height, layout.BarWidth, Math.Max(0D, pt.GrossProfit), maxVal)
+                DrawBar(g, revBrush, slotX, baseY, layout.PlotRect.Height, layout.BarWidth, pt.NetSalesExVat, yAxis.Ceiling)
+                DrawBar(g, cogsBrush, slotX + layout.BarWidth + barGap, baseY, layout.PlotRect.Height, layout.BarWidth, pt.TotalCOGS, yAxis.Ceiling)
+                DrawBar(g, profBrush, slotX + (layout.BarWidth + barGap) * 2, baseY, layout.PlotRect.Height, layout.BarWidth, Math.Max(0D, pt.GrossProfit), yAxis.Ceiling)
 
                 g.DrawString(pt.PeriodLabel, UiThemePalette.CaptionFont, textBrush, slotX, layout.XAxisRect.Y)
             Next
         End Using
     End Sub
+
+    Public Shared Function ComputeNiceYAxis(rawMax As Decimal) As NiceYAxisScale
+        If rawMax <= 0D Then
+            Return New NiceYAxisScale(100D, 50D, New Decimal() {0D, 50D, 100D})
+        End If
+
+        Dim roughStep As Decimal = rawMax / 3D
+        Dim magnitude As Decimal = 1D
+        While magnitude * 10D <= roughStep
+            magnitude *= 10D
+        End While
+
+        Dim niceStep As Decimal = 10D * magnitude
+        For Each mult As Decimal In New Decimal() {1D, 2D, 2.5D, 5D, 10D}
+            Dim candidate As Decimal = mult * magnitude
+            If candidate >= roughStep Then
+                niceStep = candidate
+                Exit For
+            End If
+        Next
+
+        Dim tickCount As Integer = Math.Max(1, CInt(Math.Ceiling(rawMax / niceStep)))
+        Dim ceiling As Decimal = niceStep * CDec(tickCount)
+        Dim ticks As New List(Of Decimal)(tickCount + 1)
+        For i As Integer = 0 To tickCount
+            ticks.Add(niceStep * CDec(i))
+        Next
+        Return New NiceYAxisScale(ceiling, niceStep, ticks)
+    End Function
 
     Private Shared Function DrawLegendItem(
         g As Graphics,

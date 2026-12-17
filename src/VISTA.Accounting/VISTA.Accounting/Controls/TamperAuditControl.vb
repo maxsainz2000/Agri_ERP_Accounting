@@ -80,11 +80,11 @@ Public Class TamperAuditControl
         colReceipt.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
         colReceipt.Width = VistaDpiHelper.ScalePx(122, Me)
 
-        Dim colKind = dgvAudit.AddNotSortableColumn("colKind", "Tamper Kind", 140, VistaColumnKind.CriticalData)
+        Dim colKind = dgvAudit.AddNotSortableColumn("colKind", "Tamper Kind", 170, VistaColumnKind.CriticalData)
         colKind.AutoSizeMode = DataGridViewAutoSizeColumnMode.None
-        colKind.Width = VistaDpiHelper.ScalePx(140, Me)
+        colKind.Width = VistaDpiHelper.ScalePx(170, Me)
 
-        Dim colService = dgvAudit.AddNotSortableColumn("colService", "Service", 100, VistaColumnKind.EllipsizableText)
+        Dim colService = dgvAudit.AddNotSortableColumn("colService", "Check Source", 100, VistaColumnKind.EllipsizableText)
         colService.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colService.MinimumWidth = VistaDpiHelper.ScalePx(160, Me)
 
@@ -139,7 +139,7 @@ Public Class TamperAuditControl
             Dim rowIdx As Integer = dgvAudit.Rows.Add(
                 AccountingDateNormalization.ToManilaDateTime(entry.DetectedAt).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                 entry.ReceiptNumber,
-                entry.TamperKind,
+                FormatTamperKindDisplay(entry.TamperKind),
                 entry.DetectedByService,
                 entry.SourceApp,
                 entry.OperatingUser,
@@ -150,7 +150,10 @@ Public Class TamperAuditControl
 
         If _lastRun Is Nothing Then
             pnlStatusStrip.AccentColor = If(logs.Count > 0, UiThemePalette.Danger, UiThemePalette.Primary)
-            lblStatus.Text = $"Scanned: --  |  Valid: --  |  Breaks: --  |  Mismatches: --   (Showing {logs.Count} logged incident(s))"
+            Dim suffix As String = $"(Showing {logs.Count} logged incident(s))"
+            lblStatus.Text = If(btnVerifyChain.Visible,
+                $"No scan run this session — click Verify Chain & Log Tamper to check. {suffix}",
+                $"No scan run this session. {suffix}")
         Else
             Dim breaks As Integer = _lastRun.ChainBreakCount + _lastRun.MissingIntegrityCount
             Dim mismatches As Integer = _lastRun.HashMismatchCount + _lastRun.PayloadMismatchCount
@@ -158,6 +161,21 @@ Public Class TamperAuditControl
             lblStatus.Text = $"Scope: {_lastRun.ScopeLabel}  |  Scanned: {_lastRun.TotalReceiptsScanned}  |  Valid: {_lastRun.ValidCount}  |  Breaks: {breaks}  |  Mismatches: {mismatches}  |  Newly Logged: {_lastRun.IncidentsLoggedCount}"
         End If
     End Sub
+
+    Private Shared Function FormatTamperKindDisplay(rawKind As String) As String
+        Select Case rawKind
+            Case "MissingIntegrityRecord"
+                Return "Missing Integrity Record"
+            Case "ChainBreak"
+                Return "Chain Break"
+            Case "HashMismatch"
+                Return "Hash Mismatch"
+            Case "PayloadMismatch"
+                Return "Payload Mismatch"
+            Case Else
+                Return rawKind
+        End Select
+    End Function
 
     Private Async Sub btnVerifyChain_Click(sender As Object, e As EventArgs) Handles btnVerifyChain.Click
         If _auditService Is Nothing Then Return

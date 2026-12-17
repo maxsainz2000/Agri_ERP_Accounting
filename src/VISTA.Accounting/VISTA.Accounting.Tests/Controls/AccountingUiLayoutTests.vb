@@ -55,6 +55,24 @@ Namespace Controls
         End Sub
 
         <Fact>
+        Public Sub ComputeNiceYAxis_RoundsCeilingAndBuildsEvenTicks()
+            Dim zeroScale As NiceYAxisScale = AccountingTrendBarChartControl.ComputeNiceYAxis(0D)
+            Assert.Equal(100D, zeroScale.Ceiling)
+            Assert.Equal(50D, zeroScale.StepValue)
+            Assert.Equal(3, zeroScale.Ticks.Count)
+
+            Dim sampleScale As NiceYAxisScale = AccountingTrendBarChartControl.ComputeNiceYAxis(141000D)
+            Assert.Equal(150000D, sampleScale.Ceiling)
+            Assert.Equal(50000D, sampleScale.StepValue)
+            Assert.Equal(New Decimal() {0D, 50000D, 100000D, 150000D}, sampleScale.Ticks)
+
+            Dim millionScale As NiceYAxisScale = AccountingTrendBarChartControl.ComputeNiceYAxis(1000000D)
+            Assert.True(millionScale.Ceiling >= 1000000D)
+            Assert.Equal(0D, millionScale.Ticks(0))
+            Assert.Equal(millionScale.Ceiling, millionScale.Ticks(millionScale.Ticks.Count - 1))
+        End Sub
+
+        <Fact>
         Public Async Function IncomeStatementControl_FitsAll12PnlRowsAboveFoldInOwnerBudget() As Task
             SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.ACC_VIEW})
 

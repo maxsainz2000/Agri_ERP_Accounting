@@ -170,16 +170,19 @@ Public Class FinancialOverviewControl
         lblKpi1Val.Text = AccountingShellHelper.FormatSignedPeso(dto.NetSalesExVat)
         lblKpi1Sub.Text = $"Today Gross: {AccountingShellHelper.FormatSignedPeso(dto.TodayGrossSales)}"
 
+        Dim marginPct As Decimal = If(dto.NetSalesExVat = 0D, 0D, Math.Round((dto.GrossMargin / dto.NetSalesExVat) * 100D, 2, MidpointRounding.ToEven))
         lblKpi2Val.Text = AccountingShellHelper.FormatSignedPeso(dto.GrossMargin)
-        lblKpi2Sub.Text = $"YTD Gross: {AccountingShellHelper.FormatSignedPeso(dto.YtdGrossSales)}"
+        lblKpi2Sub.Text = $"{marginPct:N2}% margin · YTD Sales: {AccountingShellHelper.FormatSignedPeso(dto.YtdGrossSales)}"
 
         lblKpi3Val.Text = AccountingShellHelper.FormatSignedPeso(dto.NetIncome)
         lblKpi3Val.ForeColor = If(dto.NetIncome < 0D, UiThemePalette.DangerText, UiThemePalette.Text)
         lblKpi3Sub.Text = $"Total Expenses: {AccountingShellHelper.FormatSignedPeso(dto.ShrinkageExpenses + dto.OperatingExpenses)}"
 
+        pnlCard4.AccentColor = AccountingShellHelper.ResolveCategorySeverityAccent(dto.Alerts, UiThemePalette.Success, "OverdueAr")
         lblKpi4Val.Text = AccountingShellHelper.FormatSignedPeso(dto.TotalArBalance)
         lblKpi4Sub.Text = $"{dto.OverdueArCount} overdue (30d+)"
 
+        pnlCard5.AccentColor = AccountingShellHelper.ResolveCategorySeverityAccent(dto.Alerts, UiThemePalette.Success, "OverdueAp", "ApproachingApDue")
         lblKpi5Val.Text = AccountingShellHelper.FormatSignedPeso(dto.TotalApBalance)
         lblKpi5Sub.Text = $"{dto.OverdueApCount} overdue | {dto.ApproachingApDueCount} due <= 7d"
 
@@ -193,6 +196,14 @@ Public Class FinancialOverviewControl
         For Each prod As TopProductSalesRowDto In dto.TopProducts
             dgvTopProducts.Rows.Add(prod.ProductName, prod.QuantitySold, prod.TotalRevenue)
         Next
+
+        Dim totalAlerts As Integer = dto.Alerts.Count
+        Dim criticalAlerts As Integer = AccountingShellHelper.CountCriticalAlerts(dto.Alerts)
+        lblAlertsTitle.Text = If(totalAlerts = 0,
+            "Automated Early-Warning Alerts (0)",
+            If(criticalAlerts > 0,
+                $"Automated Early-Warning Alerts ({totalAlerts} — {criticalAlerts} Critical)",
+                $"Automated Early-Warning Alerts ({totalAlerts})"))
 
         lstAlerts.Items.Clear()
         If dto.Alerts.Count = 0 Then
@@ -211,7 +222,7 @@ Public Class FinancialOverviewControl
         Dim text As String = If(item IsNot Nothing, item.DisplayText, Convert.ToString(lstAlerts.Items(e.Index)))
         Dim severity As String = If(item IsNot Nothing, item.Severity, "Info")
 
-        Dim accentColor As Color = ResolveSeverityAccent(severity)
+        Dim accentColor As Color = AccountingShellHelper.ResolveSeverityAccent(severity)
         Dim textColor As Color = ResolveSeverityTextColor(severity)
         Dim bgColor As Color = If((e.State And DrawItemState.Selected) = DrawItemState.Selected, UiThemePalette.SelectionTint, UiThemePalette.Surface)
         Using bgBrush As New SolidBrush(bgColor), accentBrush As New SolidBrush(accentColor)
@@ -228,13 +239,6 @@ Public Class FinancialOverviewControl
             textColor,
             TextFormatFlags.Left Or TextFormatFlags.VerticalCenter Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)
     End Sub
-
-    Private Shared Function ResolveSeverityAccent(severity As String) As Color
-        If String.Equals(severity, "Critical", StringComparison.OrdinalIgnoreCase) Then Return UiThemePalette.Danger
-        If String.Equals(severity, "Warning", StringComparison.OrdinalIgnoreCase) Then Return UiThemePalette.Warning
-        If String.Equals(severity, "OK", StringComparison.OrdinalIgnoreCase) Then Return UiThemePalette.Success
-        Return UiThemePalette.Primary
-    End Function
 
     Private Shared Function ResolveSeverityTextColor(severity As String) As Color
         If String.Equals(severity, "Critical", StringComparison.OrdinalIgnoreCase) Then Return UiThemePalette.DangerText

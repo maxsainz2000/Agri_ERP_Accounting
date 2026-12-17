@@ -26,6 +26,41 @@ Friend Enum AccountingShellExitReason
 End Enum
 
 Friend Module AccountingShellHelper
+    Public Function CountCriticalAlerts(alerts As IEnumerable(Of FinancialAlertDto)) As Integer
+        If alerts Is Nothing Then Return 0
+        Return Enumerable.Count(alerts, Function(a) String.Equals(a.Severity, "Critical", StringComparison.OrdinalIgnoreCase))
+    End Function
+
+    Public Function ResolveSeverityAccent(severity As String) As Color
+        If String.Equals(severity, "Critical", StringComparison.OrdinalIgnoreCase) Then Return UiThemePalette.Danger
+        If String.Equals(severity, "Warning", StringComparison.OrdinalIgnoreCase) Then Return UiThemePalette.Warning
+        If String.Equals(severity, "OK", StringComparison.OrdinalIgnoreCase) Then Return UiThemePalette.Success
+        Return UiThemePalette.Primary
+    End Function
+
+    Public Function ResolveCategorySeverityAccent(alerts As IEnumerable(Of FinancialAlertDto), fallback As Color, ParamArray categories As String()) As Color
+        If alerts Is Nothing OrElse categories Is Nothing OrElse categories.Length = 0 Then Return fallback
+        Dim hasWarning As Boolean = False
+        For Each al As FinancialAlertDto In alerts
+            If al Is Nothing OrElse String.IsNullOrWhiteSpace(al.Category) Then Continue For
+            Dim matches As Boolean = False
+            For Each cat As String In categories
+                If String.Equals(al.Category, cat, StringComparison.OrdinalIgnoreCase) Then
+                    matches = True
+                    Exit For
+                End If
+            Next
+            If Not matches Then Continue For
+            If String.Equals(al.Severity, "Critical", StringComparison.OrdinalIgnoreCase) Then
+                Return UiThemePalette.Danger
+            End If
+            If String.Equals(al.Severity, "Warning", StringComparison.OrdinalIgnoreCase) Then
+                hasWarning = True
+            End If
+        Next
+        Return If(hasWarning, UiThemePalette.Warning, fallback)
+    End Function
+
     Public Sub ConfigureContentHost(pnlContentHost As Panel)
         pnlContentHost.BackColor = UiThemePalette.Bg
         pnlContentHost.Padding = New Padding(VistaDpiHelper.ScalePx(16, pnlContentHost))

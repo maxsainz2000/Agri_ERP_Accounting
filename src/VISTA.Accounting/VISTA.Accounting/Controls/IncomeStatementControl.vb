@@ -88,6 +88,7 @@ Public Class IncomeStatementControl
 
     Private Sub ConfigureGrids()
         dgvStatement.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
+        dgvStatement.DefaultCellStyle.SelectionBackColor = UiThemePalette.InfoBg
         dgvStatement.RowTemplate.Height = VistaDpiHelper.ScalePx(26, Me)
         dgvStatement.ColumnHeadersHeight = VistaDpiHelper.ScalePx(28, Me)
         dgvStatement.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
@@ -272,10 +273,13 @@ Public Class IncomeStatementControl
 
     Private Sub AddStatementRow(item As String, basis As String, amountText As String, isSummary As Boolean)
         Dim idx As Integer = dgvStatement.Rows.Add(item, basis, amountText)
+        Dim r As DataGridViewRow = dgvStatement.Rows(idx)
         If isSummary Then
-            Dim r As DataGridViewRow = dgvStatement.Rows(idx)
             r.DefaultCellStyle.Font = UiThemePalette.HeaderFont
             r.DefaultCellStyle.BackColor = UiThemePalette.SurfaceMuted
+        ElseIf item.StartsWith("Less:", StringComparison.OrdinalIgnoreCase) Then
+            r.Cells("colItem").Style.Padding = New Padding(VistaDpiHelper.ScalePx(16, Me), 0, 0, 0)
+            r.Cells("colItem").Style.WrapMode = DataGridViewTriState.False
         End If
     End Sub
 

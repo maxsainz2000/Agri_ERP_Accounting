@@ -168,7 +168,7 @@ Partial Class TamperAuditControl
         Me.lblStatus.Dock = System.Windows.Forms.DockStyle.Fill
         Me.lblStatus.Name = "lblStatus"
         Me.lblStatus.UseMnemonic = False
-        Me.lblStatus.Text = "Scanned: --  |  Valid: --  |  Breaks: --  |  Mismatches: --"
+        Me.lblStatus.Text = "No scan run this session."
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlGridCard.Margin = New System.Windows.Forms.Padding(0)
