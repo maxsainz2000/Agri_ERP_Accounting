@@ -2,8 +2,8 @@
 
 * **Policy:** Opt-in, non-blocking UX/craft advisory pass ([`ux_advisory_rubric.md`](../../.agents/skills/vista-winforms-design/references/ux_advisory_rubric.md)). Only decided rows (`Approved`, `Dismissed`, `Deferred`, `Implemented`) are committed here; raw `Pending` drafts stay in conversation artifacts.
 * **Pre-Defense Freeze Date:** `2027-01-15` (10 days before Jan 25–29, 2027 defense)
-* **WIP Cap:** `Pending <= 10` (`Pending = 0`, `Approved = 0`, `Implemented = 36`, `Deferred = 4`, `Dismissed = 1`)
-* **Metrics:** `batches_run = 6` | `unique_pngs_evaluated = 33` | `defect_escalations = 0` | `false_positive_harness = 0`
+* **WIP Cap:** `Pending <= 10` (`Pending = 0`, `Approved = 0`, `Implemented = 39`, `Deferred = 4`, `Dismissed = 2`)
+* **Metrics:** `batches_run = 7` | `unique_pngs_evaluated = 39` | `defect_escalations = 0` | `false_positive_harness = 0`
 
 ---
 
@@ -16,6 +16,7 @@
   * **Batch 3 (`6` screens — `VISTA.Accounting`):** **Completed** (`2026-12-16`, `HEAD a3abf16`: `GeneralLedgerControl`, `FinancialPeriodsDialog`, `BirTaxAndReliefCompositeControl`, `TaxSettingsControl`, `ActivityLogsControl`, `DatabaseBackupControl`).
 * **Tier C — Remaining Backlog (Strata 1 + 2 = `63` PNGs / Batches `C1–C12`; `9` Stratum 3 role-shell variants skipped as aliases):** **In Progress**
   * **Batch C1 (`6` screens — `VISTA.Procurement`):** **Completed** (`2026-12-17`, `HEAD cab2f8b -> eb446bf`: `VendorDirectoryControl`, `VendorCatalogControl`, `AccountsPayableControl`, `PurchaseOrderEditorDialog`, `VendorEditorDialog`, `AddCatalogProductDialog`).
+  * **Batch C2 (`6` dialogs — `VISTA.Procurement`):** **Completed** (`2026-12-17`, `HEAD a8a7ecf -> 0b6cd87`: `RecordPaymentDialog`, `ReorderConfigEditDialog`, `ReorderToPoDialog`, `CancelPurchaseOrderDialog`, `VendorReturnDialog`, `PriceChangeAlertsDialog`).
 * **Post-Defense Harness Note:** `preview_ui.ps1` forces `ClientSize = 1280×720` (`1012px` inner width), whereas live `1280×720` outer frames expose `1264×681` (`996px` inner / `979px` with vertical scrollbar). Evaluate aligning the preview harness with live client-size bounds post-defense.
 * **Alias Map (Same-App `PreviewHarness.vb` Duplicates — Skip Alias Keys):**
   * `PosMainForm` == `SalesCartControl`
@@ -73,3 +74,7 @@
 | `ADV-038` | `VISTA.Procurement\|AddCatalogProductDialog\|Dialog\|default` | `pur_AddCatalogProductDialog_natural.png` | Clarify cost field currency label (`"Last Unit Cost *"` -> `"Last Unit Cost (₱) *"`) | Visual Hierarchy & Spacing | Visual / Layout Craft | Quick Wins | 1 dialog (`Procurement`) | `S` | `Implemented` | `cab2f8b` | `93bd2c979140` | `2026-12-17 / eb446bf` | Pure label-copy clarity |
 | `ADV-039` | `VISTA.Procurement\|VendorDirectoryControl\|Screen\|populated` | `pur_VendorDirectoryControl_1280x720.png` | Add right-aligned `Terms (d)` (`colTerms`, `80px`) next to `Lead (d)` within `932px <= 940px` budget | Workflow & Task Speed | Micro-UX / Interaction | Worth Discussing | 1 screen (`Procurement`) | `M` | `Implemented` | `cab2f8b` | `9a69e7a0ee9e` | `2026-12-17 / eb446bf` | Zero-hscroll Strict audit pass (`0` BLOCKER/`0` MAJOR) |
 | `ADV-040` | `VISTA.Procurement\|AddCatalogProductDialog\|Dialog\|default` | `pur_AddCatalogProductDialog_natural.png` | Display `SKU — Name` via `ProductLookupDto.DisplayLabel` in product picker list | Form Ergonomics & Affordances | Micro-UX / Interaction | Worth Discussing | 1 dialog (`Procurement`) | `M` | `Implemented` | `cab2f8b` | `93bd2c979140` | `2026-12-17 / eb446bf` | Preserves SKU/Name search filter & `ProductLookupDto` selection |
+| `ADV-041` | `VISTA.Procurement\|RecordPaymentDialog\|Dialog\|default` | `pur_RecordPaymentDialog_natural.png` | Enable `nudAmount.ThousandsSeparator = True` (`19,200.00`) to match summary balance card | Form Ergonomics & Affordances | Visual / Layout Craft | Quick Wins | 1 dialog (`Procurement`) | `S` | `Implemented` | `a8a7ecf` | `eda18d4b6405` | `2026-12-17 / 0b6cd87` | Display-only formatting; `Decimal` math untouched |
+| `ADV-042` | `VISTA.Procurement\|ReorderToPoDialog\|Dialog\|default` | `pur_ReorderToPoDialog_natural.png` | Distinguish editable (`Surface`/`HeaderFont`) vs read-only (`SurfaceMuted`/`Muted`) columns; clear alternating override | Form Ergonomics & Affordances | Visual / Layout Craft | Quick Wins | 1 dialog (`Procurement`) | `S` | `Implemented` | `a8a7ecf` | `806b4f02737f` | `2026-12-17 / 0b6cd87` | Column headers unchanged |
+| `ADV-043` | `VISTA.Procurement\|VendorReturnDialog\|Dialog\|default` | `pur_VendorReturnDialog_natural.png` | Distinguish editable `Return Qty` (`Surface`/`HeaderFont`) vs read-only (`SurfaceMuted`/`Muted`) columns; clear alternating override | Form Ergonomics & Affordances | Visual / Layout Craft | Quick Wins | 1 dialog (`Procurement`) | `S` | `Implemented` | `a8a7ecf` | `0300625e5133` | `2026-12-17 / 0b6cd87` | Column headers unchanged |
+| `ADV-044` | `VISTA.Procurement\|PriceChangeAlertsDialog\|Dialog\|default` | `pur_PriceChangeAlertsDialog_natural.png` | Add `Acknowledge All` button in dialog footer | Workflow & Task Speed | Micro-UX / Interaction | Worth Discussing | 1 dialog (`Procurement`) | `M` | `Dismissed` | `a8a7ecf` | `55874930f195` | `2026-12-17` | Per-SKU cost-spike review is intentional; avoid bulk rubber-stamping |
