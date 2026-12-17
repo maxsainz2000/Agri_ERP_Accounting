@@ -170,6 +170,7 @@ Partial Class RecordPaymentDialog
         Me.nudAmount.Name = "nudAmount"
         Me.nudAmount.Size = New System.Drawing.Size(160, 24)
         Me.nudAmount.TextAlign = System.Windows.Forms.HorizontalAlignment.Right
+        Me.nudAmount.ThousandsSeparator = True
 
         Me.lblPaymentMethod.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.lblPaymentMethod.AutoSize = True

@@ -98,6 +98,7 @@ Public Class ReorderToPoDialog
         lblTotal.ForeColor = UiThemePalette.Primary
 
         dgvLines.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
+        dgvLines.AlternatingRowsDefaultCellStyle = New DataGridViewCellStyle()
         dgvLines.ReadOnly = False
         dgvLines.EditMode = DataGridViewEditMode.EditOnEnter
 
@@ -142,6 +143,17 @@ Public Class ReorderToPoDialog
         Dim colTotal = dgvLines.AddNotSortableColumn("colLineTotal", "Line Total", VistaDpiHelper.ScalePx(106, Me), VistaColumnKind.CriticalData)
         colTotal.ReadOnly = True
         colTotal.ApplyCurrencyColumn()
+
+        For Each col As DataGridViewColumn In dgvLines.Columns
+            If col.ReadOnly Then
+                col.DefaultCellStyle.BackColor = UiThemePalette.SurfaceMuted
+                col.DefaultCellStyle.ForeColor = UiThemePalette.Muted
+            Else
+                col.DefaultCellStyle.BackColor = UiThemePalette.Surface
+                col.DefaultCellStyle.ForeColor = UiThemePalette.Text
+                col.DefaultCellStyle.Font = UiThemePalette.HeaderFont
+            End If
+        Next
     End Sub
 
     Private Sub BindSuppliers()

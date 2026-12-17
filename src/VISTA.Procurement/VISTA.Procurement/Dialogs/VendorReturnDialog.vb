@@ -62,6 +62,7 @@ Public Class VendorReturnDialog
         End If
 
         dgvLines.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
+        dgvLines.AlternatingRowsDefaultCellStyle = New DataGridViewCellStyle()
         dgvLines.ReadOnly = False
         dgvLines.EditMode = DataGridViewEditMode.EditOnEnter
 
@@ -99,6 +100,17 @@ Public Class VendorReturnDialog
         Dim colRetTot = dgvLines.AddNotSortableColumn("colReturnTotal", "Return Total", VistaDpiHelper.ScalePx(106, Me), VistaColumnKind.CriticalData)
         colRetTot.ReadOnly = True
         colRetTot.ApplyCurrencyColumn()
+
+        For Each col As DataGridViewColumn In dgvLines.Columns
+            If col.ReadOnly Then
+                col.DefaultCellStyle.BackColor = UiThemePalette.SurfaceMuted
+                col.DefaultCellStyle.ForeColor = UiThemePalette.Muted
+            Else
+                col.DefaultCellStyle.BackColor = UiThemePalette.Surface
+                col.DefaultCellStyle.ForeColor = UiThemePalette.Text
+                col.DefaultCellStyle.Font = UiThemePalette.HeaderFont
+            End If
+        Next
     End Sub
 
     Private Sub BindDropdowns()

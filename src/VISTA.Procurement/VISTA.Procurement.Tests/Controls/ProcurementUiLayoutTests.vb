@@ -616,6 +616,80 @@ Namespace Controls
             End Using
         End Sub
 
+        <Fact>
+        Public Sub RecordPaymentDialog_PaymentAmountUsesThousandsSeparator()
+            Dim apSvc As New AccountsPayableService(New StubTxRunner(), New StubIntakeStore())
+            Dim entry As New AccountsPayableEntry() With {
+                .Id = 1,
+                .VendorId = 1,
+                .VendorName = "AgriChem Supplies",
+                .InvoiceNumber = "GR-2026-0001",
+                .OrderNumber = "PO-2026-0001",
+                .TotalAmount = 19200D,
+                .Balance = 19200D,
+                .RowVersion = 1UL
+            }
+            Using dlg As New RecordPaymentDialog(apSvc, entry)
+                Dim nud As NumericUpDown = Assert.Single(dlg.Controls.Find("nudAmount", True).OfType(Of NumericUpDown)())
+                Assert.True(nud.ThousandsSeparator)
+                Assert.Equal(19200D, nud.Value)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub ReorderToPoDialog_DistinguishesEditableAndReadOnlyColumnsWithoutChangingHeaders()
+            Dim reorderSvc As New ReorderService(New StubTxRunner(), New StubReorderStore(), New StubCatalogStore(), New StubIntakeStore())
+            Dim vpSvc As New VendorProductService(New StubTxRunner(), New StubCatalogStore())
+            Dim vendors As IReadOnlyList(Of Vendor) = New Vendor() {New Vendor() With {.Id = 1, .Name = "AgriChem Supplies"}}
+
+            Using dlg As New ReorderToPoDialog(reorderSvc, vpSvc, vendors)
+                Dim dgv As DataGridView = Assert.Single(dlg.Controls.Find("dgvLines", True).OfType(Of DataGridView)())
+                Assert.True(dgv.AlternatingRowsDefaultCellStyle.BackColor.IsEmpty)
+                Assert.Equal("Order Qty", dgv.Columns("colQty").HeaderText)
+                Assert.Equal("Unit Cost", dgv.Columns("colCost").HeaderText)
+
+                For Each colName As String In {"colQty", "colCost"}
+                    Dim col As DataGridViewColumn = dgv.Columns(colName)
+                    Assert.False(col.ReadOnly)
+                    Assert.Equal(UiThemePalette.Surface, col.DefaultCellStyle.BackColor)
+                    Assert.Equal(UiThemePalette.Text, col.DefaultCellStyle.ForeColor)
+                    Assert.Equal(UiThemePalette.HeaderFont, col.DefaultCellStyle.Font)
+                Next
+
+                For Each colName As String In {"colProduct", "colSource", "colStock", "colOnOrder", "colVelocity", "colRop", "colLineTotal"}
+                    Dim col As DataGridViewColumn = dgv.Columns(colName)
+                    Assert.True(col.ReadOnly)
+                    Assert.Equal(UiThemePalette.SurfaceMuted, col.DefaultCellStyle.BackColor)
+                    Assert.Equal(UiThemePalette.Muted, col.DefaultCellStyle.ForeColor)
+                Next
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub VendorReturnDialog_DistinguishesEditableReturnQtyWithoutChangingHeaders()
+            Dim rtvSvc As New VendorReturnService(New StubTxRunner(), New StubIntakeStore(), New StubVendorReturnStore())
+            Dim po As New PurchaseOrder() With {.Id = 1, .OrderNumber = "PO-2026-0001", .VendorId = 1, .VendorName = "AgriChem Supplies"}
+
+            Using dlg As New VendorReturnDialog(rtvSvc, po)
+                Dim dgv As DataGridView = Assert.Single(dlg.Controls.Find("dgvLines", True).OfType(Of DataGridView)())
+                Assert.True(dgv.AlternatingRowsDefaultCellStyle.BackColor.IsEmpty)
+                Assert.Equal("Return Qty", dgv.Columns("colReturnQty").HeaderText)
+
+                Dim retCol As DataGridViewColumn = dgv.Columns("colReturnQty")
+                Assert.False(retCol.ReadOnly)
+                Assert.Equal(UiThemePalette.Surface, retCol.DefaultCellStyle.BackColor)
+                Assert.Equal(UiThemePalette.Text, retCol.DefaultCellStyle.ForeColor)
+                Assert.Equal(UiThemePalette.HeaderFont, retCol.DefaultCellStyle.Font)
+
+                For Each colName As String In {"colProduct", "colReceived", "colPrior", "colAvail", "colUnitCost", "colReturnTotal"}
+                    Dim col As DataGridViewColumn = dgv.Columns(colName)
+                    Assert.True(col.ReadOnly)
+                    Assert.Equal(UiThemePalette.SurfaceMuted, col.DefaultCellStyle.BackColor)
+                    Assert.Equal(UiThemePalette.Muted, col.DefaultCellStyle.ForeColor)
+                Next
+            End Using
+        End Sub
+
         Private NotInheritable Class StubTx
             Implements IPurchasingTransaction
 
