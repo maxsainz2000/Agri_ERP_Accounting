@@ -80,7 +80,7 @@ Partial Class LoginForm
         Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
-        Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpCard.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpCard.Controls.Add(Me.lblAppTitle, 0, 0)
         Me.tlpCard.Controls.Add(Me.lblSubtitle, 0, 1)
@@ -169,6 +169,7 @@ Partial Class LoginForm
         Me.pnlSpacer.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlSpacer.Margin = New System.Windows.Forms.Padding(0)
         Me.pnlSpacer.Name = "pnlSpacer"
+        Me.pnlSpacer.Visible = False
 
         Me.tlpButtons.AutoSize = True
         Me.tlpButtons.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink

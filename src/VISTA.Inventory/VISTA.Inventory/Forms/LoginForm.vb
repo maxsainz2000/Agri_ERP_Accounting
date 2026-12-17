@@ -20,6 +20,7 @@ Public Class LoginForm
         _allowedRoles = allowedRoles
         lblAppTitle.Text = If(String.IsNullOrWhiteSpace(appTitle), "VISTA Inventory", appTitle)
         ApplyTheme()
+        FitDialogHeight(recenter:=False)
     End Sub
 
 #If DEBUG Then
@@ -53,6 +54,7 @@ Public Class LoginForm
                 btnSignIn.Text = "Sign In"
                 lblSubtitle.Text = "Sign in with your assigned VISTA credentials."
         End Select
+        FitDialogHeight(recenter:=False)
     End Sub
 #End If
 
@@ -84,7 +86,10 @@ Public Class LoginForm
     End Sub
 
     Private Async Sub btnSignIn_Click(sender As Object, e As EventArgs) Handles btnSignIn.Click
-        lblError.Visible = False
+        If lblError.Visible Then
+            lblError.Visible = False
+            FitDialogHeight(recenter:=True)
+        End If
         If _authService Is Nothing Then
             DialogResult = DialogResult.Cancel
             Close()
@@ -130,6 +135,7 @@ Public Class LoginForm
                 txtPassword.Enabled = False
                 btnSignIn.Text = "Update Password & Sign In"
                 lblSubtitle.Text = "First-login password rotation required (>= 8 chars)."
+                FitDialogHeight(recenter:=True)
                 txtNewPassword.Focus()
                 Return
             End If
@@ -154,8 +160,38 @@ Public Class LoginForm
         MyBase.OnFormClosed(e)
     End Sub
 
+    Protected Overrides Sub OnLoad(e As EventArgs)
+        MyBase.OnLoad(e)
+        FitDialogHeight(recenter:=False)
+    End Sub
+
+    Protected Overrides Sub OnDpiChanged(e As DpiChangedEventArgs)
+        MyBase.OnDpiChanged(e)
+        FitDialogHeight(recenter:=False)
+    End Sub
+
+    Private Sub FitDialogHeight(Optional recenter As Boolean = False)
+        Dim innerW As Integer = Math.Max(1, Me.ClientSize.Width - Me.Padding.Horizontal - pnlCard.Padding.Horizontal)
+        lblError.MaximumSize = New Size(innerW, 0)
+        lblSubtitle.MaximumSize = New Size(innerW, 0)
+        tlpCard.PerformLayout()
+        Dim contentH As Integer = tlpCard.GetPreferredSize(New Size(innerW, 0)).Height
+        Dim targetH As Integer = Me.Padding.Vertical + pnlCard.Padding.Vertical + contentH
+        If Me.ClientSize.Height <> targetH Then
+            Me.ClientSize = New Size(Me.ClientSize.Width, targetH)
+        End If
+        If recenter AndAlso Me.Visible AndAlso Me.IsHandleCreated AndAlso Not UiPreviewContext.IsPreviewMode AndAlso Me.StartPosition <> FormStartPosition.Manual Then
+            If Me.Owner IsNot Nothing Then
+                Me.CenterToParent()
+            Else
+                Me.CenterToScreen()
+            End If
+        End If
+    End Sub
+
     Private Sub ShowError(message As String)
         lblError.Text = message
         lblError.Visible = True
+        FitDialogHeight(recenter:=True)
     End Sub
 End Class
