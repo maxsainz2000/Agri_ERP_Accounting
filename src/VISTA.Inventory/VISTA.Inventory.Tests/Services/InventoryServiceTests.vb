@@ -86,6 +86,8 @@ Namespace Services
 
         Public Function UpdateCategoryAsync(tx As IInventoryTransaction, category As ProductCategory, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IInventoryCatalogStore.UpdateCategoryAsync
             If ForceZeroUpdateRows Then Return Task.FromResult(0)
+            Dim existing As ProductCategory = Nothing
+            If Not Categories.TryGetValue(category.Id, existing) OrElse existing.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             category.RowVersion = expectedRowVersion + 1UL
             Categories(category.Id) = category
             Return Task.FromResult(1)
@@ -93,7 +95,8 @@ Namespace Services
 
         Public Function SoftDeleteCategoryAsync(tx As IInventoryTransaction, id As Integer, expectedRowVersion As ULong, deletedBy As String, deletedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IInventoryCatalogStore.SoftDeleteCategoryAsync
             If ForceZeroUpdateRows Then Return Task.FromResult(0)
-            Dim c = Categories(id)
+            Dim c As ProductCategory = Nothing
+            If Not Categories.TryGetValue(id, c) OrElse c.IsDeleted OrElse c.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             c.IsDeleted = True
             c.DeletedBy = deletedBy
             c.DeletedAt = deletedAtUtc
@@ -103,7 +106,8 @@ Namespace Services
 
         Public Function RestoreCategoryAsync(tx As IInventoryTransaction, id As Integer, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IInventoryCatalogStore.RestoreCategoryAsync
             If ForceZeroUpdateRows Then Return Task.FromResult(0)
-            Dim c = Categories(id)
+            Dim c As ProductCategory = Nothing
+            If Not Categories.TryGetValue(id, c) OrElse Not c.IsDeleted OrElse c.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             c.IsDeleted = False
             c.DeletedBy = Nothing
             c.DeletedAt = Nothing
@@ -138,6 +142,8 @@ Namespace Services
         Public Function UpdateProductAsync(tx As IInventoryTransaction, product As Product, expectedRowVersion As ULong, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IInventoryCatalogStore.UpdateProductAsync
             LockLog.Add("UpdateProduct")
             If ForceZeroUpdateRows Then Return Task.FromResult(0)
+            Dim existing As Product = Nothing
+            If Not Products.TryGetValue(product.Id, existing) OrElse existing.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             product.RowVersion = expectedRowVersion + 1UL
             Products(product.Id) = product
             Return Task.FromResult(1)
@@ -145,7 +151,8 @@ Namespace Services
 
         Public Function SoftDeleteProductAsync(tx As IInventoryTransaction, id As Integer, expectedRowVersion As ULong, deletedBy As String, deletedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IInventoryCatalogStore.SoftDeleteProductAsync
             If ForceZeroUpdateRows Then Return Task.FromResult(0)
-            Dim p = Products(id)
+            Dim p As Product = Nothing
+            If Not Products.TryGetValue(id, p) OrElse p.IsDeleted OrElse p.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             p.IsDeleted = True
             p.RowVersion = expectedRowVersion + 1UL
             Return Task.FromResult(1)
@@ -153,7 +160,8 @@ Namespace Services
 
         Public Function RestoreProductAsync(tx As IInventoryTransaction, id As Integer, expectedRowVersion As ULong, modifiedBy As String, modifiedAtUtc As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IInventoryCatalogStore.RestoreProductAsync
             If ForceZeroUpdateRows Then Return Task.FromResult(0)
-            Dim p = Products(id)
+            Dim p As Product = Nothing
+            If Not Products.TryGetValue(id, p) OrElse Not p.IsDeleted OrElse p.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             p.IsDeleted = False
             p.RowVersion = expectedRowVersion + 1UL
             Return Task.FromResult(1)
@@ -584,6 +592,13 @@ Namespace Services
             Assert.Equal(3, (Await shrSvc.GetShrinkageHistoryAsync()).Count)
             Assert.Equal(1900D, Await shrSvc.GetTotalShrinkageValueAsync(todayStart, todayStart.AddDays(1)))
             Assert.Contains(opsStore.ActivityLogs, Function(l) l.ActionType = VISTA.Shared.Security.ActivityActionTypes.SHRINKAGE_RECORDED AndAlso l.SourceApp = "VISTA.Inventory")
+            Assert.Equal(3, opsStore.JournalEntries.Count)
+            Assert.Contains(opsStore.JournalEntries(0).Lines, Function(l) l.AccountCode = GlAccountCodes.ShrinkageExpense AndAlso l.Debit = 1200D)
+            Assert.Contains(opsStore.JournalEntries(0).Lines, Function(l) l.AccountCode = GlAccountCodes.Inventory AndAlso l.Credit = 1200D)
+            Assert.Contains(opsStore.JournalEntries(1).Lines, Function(l) l.AccountCode = GlAccountCodes.ShrinkageExpense AndAlso l.Debit = 500D)
+            Assert.Contains(opsStore.JournalEntries(1).Lines, Function(l) l.AccountCode = GlAccountCodes.Inventory AndAlso l.Credit = 500D)
+            Assert.Contains(opsStore.JournalEntries(2).Lines, Function(l) l.AccountCode = GlAccountCodes.ShrinkageExpense AndAlso l.Debit = 200D)
+            Assert.Contains(opsStore.JournalEntries(2).Lines, Function(l) l.AccountCode = GlAccountCodes.Inventory AndAlso l.Credit = 200D)
         End Function
 
         <Fact>
