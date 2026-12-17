@@ -123,14 +123,15 @@ Expected denial text for an unrotated `manager`:
 & $cli close --pid $pid --kill
 ```
 
-For **Save Print Output As** (Charter `04_pos` PDF fallback), the dialog title is `Save Print Output As` and its file-name field receives focus. Use:
+For **Save Print Output As** (Charter `04_pos` PDF fallback), press `ESCAPE` on `Save Print Output As`, click **Yes** (`ENTER`) on the `"Printer Warning"` `MessageBox`, and verify `ReceiptPreviewDialog` opens with the green **SHA-256 Verified** status:
 
 ```powershell
-& $cli send-keys --text "C:\dev\Agri_ERP_Accounting\artifacts\qa-reports\<run-id>\04-pos\exports\receipt.pdf" --window "Save Print Output As"
-& $cli send-keys ENTER --window "Save Print Output As"
+& $cli send-keys ESCAPE --window "Save Print Output As"
+& $cli windows --pid $pid                                 # locate "Printer Warning" #32770 HWND
+& $cli send-keys ENTER --window <printer-warning-hwnd>    # click Yes -> opens ReceiptPreviewDialog
 ```
 
-Then verify the file bytes (`%PDF-` header) and return to the app with `windows --pid`.
+*(Optional — if a direct `.pdf` file capture is ever needed instead of cancelling to `ReceiptPreviewDialog`, use `send-keys --text "...\receipt.pdf" --window "Save Print Output As"` + `ENTER` and verify the `%PDF-` header bytes.)* Then return to the app with `windows --pid`.
 
 ---
 

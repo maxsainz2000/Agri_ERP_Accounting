@@ -42,10 +42,10 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 
 | Solution | App Build (`build_all.ps1`) | Offline Unit & Coverage (`test_all.ps1`) | UI Preview Targets (`preview_ui.ps1`) |
 | :--- | :--- | :--- | :--- |
-| `src/VISTA.Procurement/VISTA.Procurement.slnx` | `VISTA.Procurement.vbproj` (`Release`, 0 warnings) | `121/121` unit + `9/9` CUJ passed (`0` skipped), `>= 90%` / `>= 85%` | `11` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `12` modals + `4` `empty`/`error` states = `41` PNGs (`Strict`, Wave 1 + Wave 2 lot tracking complete) |
-| `src/VISTA.Inventory/VISTA.Inventory.slnx` | `VISTA.Inventory.vbproj` (`Release`, 0 warnings) | `93/93` unit + `7/7` CUJ passed (`0` skipped), `>= 90%` / `>= 85%` | `9` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `10` modals + `4` `empty`/`error` states = `35` PNGs (`Strict`, Wave 1 + Wave 2 hardening complete) |
-| `src/VISTA.PointOfSale/VISTA.PointOfSale.slnx` | `VISTA.PointOfSale.vbproj` (`Release`, 0 warnings) | `116/116` unit + `10/10` CUJ passed (`0` skipped), `>= 90%` / `>= 85%` | `9` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `14` modals + `5` state captures = `40` PNGs (`Strict`, Wave 2 hardening complete) |
-| `src/VISTA.Accounting/VISTA.Accounting.slnx` | `VISTA.Accounting.vbproj` (`Release`, 0 warnings) | `97/97` unit + `14/14` CUJ passed (`0` skipped), `>= 90%` / `>= 85%` | `20` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `12` modals + `4` `empty`/`error` states = `59` PNGs (`Strict`, Wave 2 hardening complete) |
+| `src/VISTA.Procurement/VISTA.Procurement.slnx` | `VISTA.Procurement.vbproj` (`Release`, 0 warnings) | `124/124` unit (`120` methods) + `9/9` CUJ passed (`0` skipped), `>= 90%` / `>= 85%` | `11` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `12` modals + `4` `empty`/`error` states = `41` PNGs (`Strict`, Wave 1 + Wave 2 lot tracking complete) |
+| `src/VISTA.Inventory/VISTA.Inventory.slnx` | `VISTA.Inventory.vbproj` (`Release`, 0 warnings) | `94/94` unit (`90` methods) + `7/7` CUJ passed (`0` skipped), `>= 90%` / `>= 85%` | `9` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `10` modals + `4` `empty`/`error` states = `35` PNGs (`Strict`, Wave 1 + Wave 2 hardening complete) |
+| `src/VISTA.PointOfSale/VISTA.PointOfSale.slnx` | `VISTA.PointOfSale.vbproj` (`Release`, 0 warnings) | `119/119` unit (`115` methods) + `10/10` CUJ passed (`0` skipped), `>= 90%` / `>= 85%` | `9` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `14` modals + `5` state captures = `40` PNGs (`Strict`, Wave 2 hardening complete) |
+| `src/VISTA.Accounting/VISTA.Accounting.slnx` | `VISTA.Accounting.vbproj` (`Release`, 0 warnings) | `102/102` unit (`98` methods) + `14/14` CUJ passed (`0` skipped), `>= 90%` / `>= 85%` | `20` screens (`1280x720`, `1920x1080`) + `LoginForm` (`idle`/`rotation`/`error`) + `12` modals + `4` `empty`/`error` states = `59` PNGs (`Strict`, Wave 2 hardening complete) |
 
 ---
 
@@ -55,6 +55,7 @@ Welcome to the master documentation portal for **VISTA**, a 4-executable Philipp
 | :--- | :--- | :--- |
 | [**`remote_host_workflow.md`**](plans/remote_host_workflow.md) | **Two-Machine Host/Client Dev & Defense F5 Workflow**<br>OpenSSH + `VISTA_GuiBridge` remote control of `LAPTOP-329J1C6D`, `scripts/remote/` toolkit, scoped `vista_qa_admin`, client XAMPP disablement, and Visual Studio 2026 F5 sync. | Daily two-laptop development, remote CUJ/QA, and standalone school defense. |
 | [**`defense_demo_playbook.md`**](plans/defense_demo_playbook.md) | **Timed 20-Minute 3-Evaluator Capstone Defense Playbook**<br>T-15 min pre-flight checklist, exact `seed_defense_demo.ps1` baseline numbers, Store Operator / Professor-IT / Accountant / Owner cues, fallback cards, and Groups 5–8 Q&A push-backs. | Jan 25–29, 2027 capstone defense rehearsal & live presentation. |
+| [**`ui_ux_advisory_log.md`**](plans/ui_ux_advisory_log.md) | **Opt-In WinForms UI/UX Craft Advisory Queue & Decision Log**<br>`Tier A` + `Tier B` completed across `27` unique PNGs (`29` implemented, `6` deferred, `1` dismissed; pre-defense freeze `2027-01-15`). | Opt-in post-audit UI craft improvements and backlog governance. |
 
 ---
 
