@@ -466,6 +466,32 @@ Namespace Controls
             End Using
         End Sub
 
+        <Fact>
+        Public Sub PosShellHelper_HighlightSegmentedButtons_UpdatesHoverAndDownColors()
+            Using host As New FlowLayoutPanel()
+                Dim buttons = PosShellHelper.BuildSegmentedBar(
+                    host,
+                    {("TabA", "btnSegA"), ("TabB", "btnSegB")},
+                    Function(k) Task.CompletedTask)
+
+                PosShellHelper.HighlightSegmentedButtons(buttons, "TabA")
+                Assert.Equal(UiThemePalette.Primary, buttons("TabA").BackColor)
+                Assert.Equal(Color.White, buttons("TabA").ForeColor)
+                Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabA").FlatAppearance.MouseOverBackColor)
+                Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabA").FlatAppearance.MouseDownBackColor)
+                Assert.Equal(UiThemePalette.Surface, buttons("TabB").BackColor)
+                Assert.Equal(UiThemePalette.Text, buttons("TabB").ForeColor)
+                Assert.Equal(UiThemePalette.SurfaceMuted, buttons("TabB").FlatAppearance.MouseOverBackColor)
+                Assert.Equal(UiThemePalette.SelectionTint, buttons("TabB").FlatAppearance.MouseDownBackColor)
+
+                PosShellHelper.HighlightSegmentedButtons(buttons, "TabB")
+                Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabB").FlatAppearance.MouseOverBackColor)
+                Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabB").FlatAppearance.MouseDownBackColor)
+                Assert.Equal(UiThemePalette.SurfaceMuted, buttons("TabA").FlatAppearance.MouseOverBackColor)
+                Assert.Equal(UiThemePalette.SelectionTint, buttons("TabA").FlatAppearance.MouseDownBackColor)
+            End Using
+        End Sub
+
         Private Shared Iterator Function GetAllControls(root As Control) As IEnumerable(Of Control)
             For Each c As Control In root.Controls
                 Yield c

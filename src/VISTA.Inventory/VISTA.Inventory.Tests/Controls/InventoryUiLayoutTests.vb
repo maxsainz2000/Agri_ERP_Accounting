@@ -253,6 +253,32 @@ Namespace Controls
             End Using
         End Function
 
+        <Fact>
+        Public Sub InventoryShellHelper_HighlightSegmentedButtons_UpdatesHoverAndDownColors()
+            Using host As New FlowLayoutPanel()
+                Dim buttons = InventoryShellHelper.BuildSegmentedBar(
+                    host,
+                    {("TabA", "btnSegA"), ("TabB", "btnSegB")},
+                    Function(k) Task.CompletedTask)
+
+                InventoryShellHelper.HighlightSegmentedButtons(buttons, "TabA")
+                Assert.Equal(UiThemePalette.Primary, buttons("TabA").BackColor)
+                Assert.Equal(Color.White, buttons("TabA").ForeColor)
+                Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabA").FlatAppearance.MouseOverBackColor)
+                Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabA").FlatAppearance.MouseDownBackColor)
+                Assert.Equal(UiThemePalette.Surface, buttons("TabB").BackColor)
+                Assert.Equal(UiThemePalette.Text, buttons("TabB").ForeColor)
+                Assert.Equal(UiThemePalette.SurfaceMuted, buttons("TabB").FlatAppearance.MouseOverBackColor)
+                Assert.Equal(UiThemePalette.SelectionTint, buttons("TabB").FlatAppearance.MouseDownBackColor)
+
+                InventoryShellHelper.HighlightSegmentedButtons(buttons, "TabB")
+                Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabB").FlatAppearance.MouseOverBackColor)
+                Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabB").FlatAppearance.MouseDownBackColor)
+                Assert.Equal(UiThemePalette.SurfaceMuted, buttons("TabA").FlatAppearance.MouseOverBackColor)
+                Assert.Equal(UiThemePalette.SelectionTint, buttons("TabA").FlatAppearance.MouseDownBackColor)
+            End Using
+        End Sub
+
         Private NotInheritable Class StubTx
             Implements IInventoryTransaction
 

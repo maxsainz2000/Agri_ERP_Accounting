@@ -304,11 +304,15 @@ Friend Module AccountingShellHelper
                 btn.BackColor = UiThemePalette.Primary
                 btn.ForeColor = Color.White
                 btn.FlatAppearance.BorderColor = UiThemePalette.Primary
+                btn.FlatAppearance.MouseOverBackColor = UiThemePalette.PrimaryHover
+                btn.FlatAppearance.MouseDownBackColor = UiThemePalette.PrimaryHover
                 btn.Font = UiThemePalette.HeaderFont
             Else
                 btn.BackColor = UiThemePalette.Surface
                 btn.ForeColor = UiThemePalette.Text
                 btn.FlatAppearance.BorderColor = UiThemePalette.Border
+                btn.FlatAppearance.MouseOverBackColor = UiThemePalette.SurfaceMuted
+                btn.FlatAppearance.MouseDownBackColor = UiThemePalette.SelectionTint
                 btn.Font = UiThemePalette.BodyFont
             End If
         Next
