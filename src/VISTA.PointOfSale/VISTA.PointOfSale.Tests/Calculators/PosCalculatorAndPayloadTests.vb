@@ -70,10 +70,29 @@ Namespace Calculators
             Assert.Equal(VatTreatment.Vatable, vatRes.Lines(0).EffectiveTreatment)
             Assert.Equal(VatTreatment.Exempt, vatRes.Lines(1).EffectiveTreatment)
             Assert.Equal(VatTreatment.ZeroRated, vatRes.Lines(2).EffectiveTreatment)
+            Assert.Equal(1142.86D, vatRes.VatableSales)
+            Assert.Equal(624.76D, vatRes.VatExemptSales)
+            Assert.Equal(95.24D, vatRes.ZeroRatedSales)
+            Assert.Equal(137.14D, vatRes.VatAmount)
             Assert.Equal(vatRes.VatableSales, vatRes.Lines.Sum(Function(l) l.VatableAmount))
             Assert.Equal(vatRes.VatExemptSales, vatRes.Lines.Sum(Function(l) l.VatExemptAmount))
             Assert.Equal(vatRes.ZeroRatedSales, vatRes.Lines.Sum(Function(l) l.ZeroRatedAmount))
             Assert.Equal(vatRes.VatAmount, vatRes.Lines.Sum(Function(l) l.OutputVat))
+
+            ' MidpointRounding.ToEven discount proration: 0.01 * 100/200 = 0.005 -> 0.00 (even); 0.03 * 100/200 = 0.015 -> 0.02 (even)
+            Dim evenDown = PosVatAndDiscountCalculator.ComputeCheckoutLines({
+                New CheckoutCalculationInput() With {.ProductId = 1, .Quantity = 1, .UnitPrice = 100.00D, .Treatment = VatTreatment.Exempt},
+                New CheckoutCalculationInput() With {.ProductId = 2, .Quantity = 1, .UnitPrice = 100.00D, .Treatment = VatTreatment.Exempt}
+            }, 0.01D, MakeVatConfig(True))
+            Assert.Equal(0.00D, evenDown.Lines(0).AllocatedDiscount)
+            Assert.Equal(0.01D, evenDown.Lines(1).AllocatedDiscount)
+
+            Dim evenUp = PosVatAndDiscountCalculator.ComputeCheckoutLines({
+                New CheckoutCalculationInput() With {.ProductId = 1, .Quantity = 1, .UnitPrice = 100.00D, .Treatment = VatTreatment.Exempt},
+                New CheckoutCalculationInput() With {.ProductId = 2, .Quantity = 1, .UnitPrice = 100.00D, .Treatment = VatTreatment.Exempt}
+            }, 0.03D, MakeVatConfig(True))
+            Assert.Equal(0.02D, evenUp.Lines(0).AllocatedDiscount)
+            Assert.Equal(0.01D, evenUp.Lines(1).AllocatedDiscount)
 
             Dim nonVatRes = PosVatAndDiscountCalculator.ComputeCheckoutLines(lines, 0D, MakeVatConfig(False))
             Assert.All(nonVatRes.Lines, Sub(l)
@@ -233,6 +252,16 @@ Namespace Calculators
             Dim hash2 As String = CanonicalReceiptPayloadBuilder.ComputeIntegrityHash(payload, New String("0"c, 64))
             Assert.Equal(64, hash1.Length)
             Assert.Equal(hash1, hash2)
+
+            ' Cross-app golden SHA-256 vector (shared with VISTA.Accounting)
+            receipt.ReceiptNumber = "OR-2026-0001"
+            receipt.BusinessTIN = " 123-456-789-000 "
+            Dim goldenPayload As String = CanonicalReceiptPayloadBuilder.BuildCanonicalPayload(receipt, lines)
+            Const expectedGoldenPayload As String = "{""ReceiptNumber"":""OR-2026-0001"",""IssueDate"":""2026-11-29T08:30:15.123456Z"",""TransactionId"":42,""BusinessTIN"":""123-456-789-000"",""TotalAmount"":""1900.0000"",""VatAmount"":""136.8000"",""Items"":[{""ProductId"":1,""Qty"":1,""UnitPrice"":""1344.0000"",""LineTotal"":""1276.8000""},{""ProductId"":11,""Qty"":1,""UnitPrice"":""656.0000"",""LineTotal"":""623.2000""}]}"
+            Assert.Equal(expectedGoldenPayload, goldenPayload)
+            Assert.Equal(
+                "232eb73881754d131844566824aec53a25c8edd895d01f0894414a518410a148",
+                CanonicalReceiptPayloadBuilder.ComputeIntegrityHash(goldenPayload, New String("0"c, 64)))
         End Sub
 
         <Fact>

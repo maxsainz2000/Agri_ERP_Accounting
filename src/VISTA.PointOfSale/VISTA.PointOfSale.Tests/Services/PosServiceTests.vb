@@ -305,7 +305,8 @@ Namespace Services
 
         Public Function UpdateAccountDetailsAsync(tx As IPosTransaction, id As Integer, expectedRowVersion As ULong, name As String, phone As String, address As String, notes As String, user As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPosCreditStore.UpdateAccountDetailsAsync
             If ForceZeroUpdate Then Return Task.FromResult(0)
-            Dim acc = Accounts(id)
+            Dim acc As CreditAccount = Nothing
+            If Not Accounts.TryGetValue(id, acc) OrElse acc.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             acc.CustomerName = name
             acc.Phone = phone
             acc.Address = address
@@ -316,7 +317,8 @@ Namespace Services
 
         Public Function SoftDeleteAccountAsync(tx As IPosTransaction, id As Integer, expectedRowVersion As ULong, user As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPosCreditStore.SoftDeleteAccountAsync
             If ForceZeroUpdate Then Return Task.FromResult(0)
-            Dim acc = Accounts(id)
+            Dim acc As CreditAccount = Nothing
+            If Not Accounts.TryGetValue(id, acc) OrElse acc.IsDeleted OrElse acc.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             acc.IsDeleted = True
             acc.RowVersion += 1UL
             Return Task.FromResult(1)
@@ -324,7 +326,8 @@ Namespace Services
 
         Public Function ChargeCreditBalanceAsync(tx As IPosTransaction, id As Integer, expectedRowVersion As ULong, chargeAmount As Decimal, user As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPosCreditStore.ChargeCreditBalanceAsync
             If ForceZeroUpdate Then Return Task.FromResult(0)
-            Dim acc = Accounts(id)
+            Dim acc As CreditAccount = Nothing
+            If Not Accounts.TryGetValue(id, acc) OrElse acc.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             acc.CurrentBalance += chargeAmount
             acc.TotalCreditExtended += chargeAmount
             acc.IsBlocked = acc.CurrentBalance > 0D
@@ -336,7 +339,8 @@ Namespace Services
         Public Function ApplyCreditReductionAsync(tx As IPosTransaction, id As Integer, expectedRowVersion As ULong, reductionAmount As Decimal, countAsPayment As Boolean, user As String, utcNow As DateTime, Optional ct As CancellationToken = Nothing) As Task(Of Integer) Implements IPosCreditStore.ApplyCreditReductionAsync
             LastCountAsPayment = countAsPayment
             If ForceZeroUpdate Then Return Task.FromResult(0)
-            Dim acc = Accounts(id)
+            Dim acc As CreditAccount = Nothing
+            If Not Accounts.TryGetValue(id, acc) OrElse acc.RowVersion <> expectedRowVersion Then Return Task.FromResult(0)
             acc.CurrentBalance -= reductionAmount
             If countAsPayment Then
                 acc.TotalPaymentsReceived += reductionAmount
