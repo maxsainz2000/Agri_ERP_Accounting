@@ -69,6 +69,7 @@ Public Class PurchaseOrderListControl
         btnCancelPo.Visible = _canApprove
         btnReturnToSupplier.Visible = _canApprove
         btnDelete.Visible = _canApprove
+        flpDangerActions.Visible = _canApprove
     End Sub
 
     Private Sub ApplyTheme()
@@ -76,7 +77,15 @@ Public Class PurchaseOrderListControl
         Font = UiThemePalette.BodyFont
         pnlToolbarCard.CardPaddingLogical = 10
         pnlGridCard.CardPaddingLogical = 10
-        flpToolbar.BackColor = UiThemePalette.Surface
+        tlpToolbar.BackColor = UiThemePalette.Surface
+        flpFilters.BackColor = UiThemePalette.Surface
+        tlpActions.BackColor = UiThemePalette.Surface
+        flpPrimaryActions.BackColor = UiThemePalette.Surface
+        flpDangerActions.BackColor = UiThemePalette.Surface
+        For Each lbl As Label In {lblStatusFilter, lblSupplierFilter, lblSearchFilter}
+            lbl.Font = UiThemePalette.BodyFont
+            lbl.ForeColor = UiThemePalette.Muted
+        Next
 
         dgvOrders.ApplyVistaGridStyle(UiDensityProfile.ErpOperational)
         VistaControlStyling.StylePrimaryButton(btnNew, UiDensityProfile.ErpOperational)

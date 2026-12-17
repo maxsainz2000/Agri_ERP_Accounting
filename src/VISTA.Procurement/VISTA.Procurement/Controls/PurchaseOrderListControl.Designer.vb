@@ -19,10 +19,17 @@ Partial Class PurchaseOrderListControl
     Private components As System.ComponentModel.IContainer
     Friend WithEvents tlpRoot As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents pnlToolbarCard As Global.VISTA.Shared.UI.VistaCardPanel
-    Friend WithEvents flpToolbar As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents tlpToolbar As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents flpFilters As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents lblStatusFilter As System.Windows.Forms.Label
     Friend WithEvents cboStatus As System.Windows.Forms.ComboBox
+    Friend WithEvents lblSupplierFilter As System.Windows.Forms.Label
     Friend WithEvents cboSupplier As System.Windows.Forms.ComboBox
+    Friend WithEvents lblSearchFilter As System.Windows.Forms.Label
     Friend WithEvents txtSearch As System.Windows.Forms.TextBox
+    Friend WithEvents tlpActions As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents flpPrimaryActions As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents flpDangerActions As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents btnNew As System.Windows.Forms.Button
     Friend WithEvents btnEdit As System.Windows.Forms.Button
     Friend WithEvents btnSubmit As System.Windows.Forms.Button
@@ -40,10 +47,17 @@ Partial Class PurchaseOrderListControl
     Private Sub InitializeComponent()
         Me.tlpRoot = New System.Windows.Forms.TableLayoutPanel()
         Me.pnlToolbarCard = New Global.VISTA.Shared.UI.VistaCardPanel()
-        Me.flpToolbar = New System.Windows.Forms.FlowLayoutPanel()
+        Me.tlpToolbar = New System.Windows.Forms.TableLayoutPanel()
+        Me.flpFilters = New System.Windows.Forms.FlowLayoutPanel()
+        Me.lblStatusFilter = New System.Windows.Forms.Label()
         Me.cboStatus = New System.Windows.Forms.ComboBox()
+        Me.lblSupplierFilter = New System.Windows.Forms.Label()
         Me.cboSupplier = New System.Windows.Forms.ComboBox()
+        Me.lblSearchFilter = New System.Windows.Forms.Label()
         Me.txtSearch = New System.Windows.Forms.TextBox()
+        Me.tlpActions = New System.Windows.Forms.TableLayoutPanel()
+        Me.flpPrimaryActions = New System.Windows.Forms.FlowLayoutPanel()
+        Me.flpDangerActions = New System.Windows.Forms.FlowLayoutPanel()
         Me.btnNew = New System.Windows.Forms.Button()
         Me.btnEdit = New System.Windows.Forms.Button()
         Me.btnSubmit = New System.Windows.Forms.Button()
@@ -59,7 +73,11 @@ Partial Class PurchaseOrderListControl
         CType(Me.dgvOrders, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tlpRoot.SuspendLayout()
         Me.pnlToolbarCard.SuspendLayout()
-        Me.flpToolbar.SuspendLayout()
+        Me.tlpToolbar.SuspendLayout()
+        Me.flpFilters.SuspendLayout()
+        Me.tlpActions.SuspendLayout()
+        Me.flpPrimaryActions.SuspendLayout()
+        Me.flpDangerActions.SuspendLayout()
         Me.pnlGridCard.SuspendLayout()
         Me.SuspendLayout()
 
@@ -78,29 +96,91 @@ Partial Class PurchaseOrderListControl
         Me.pnlToolbarCard.Dock = System.Windows.Forms.DockStyle.Top
         Me.pnlToolbarCard.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
         Me.pnlToolbarCard.Name = "pnlToolbarCard"
-        Me.pnlToolbarCard.Controls.Add(Me.flpToolbar)
+        Me.pnlToolbarCard.Controls.Add(Me.tlpToolbar)
 
-        Me.flpToolbar.AutoSize = True
-        Me.flpToolbar.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
-        Me.flpToolbar.Dock = System.Windows.Forms.DockStyle.Fill
-        Me.flpToolbar.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
-        Me.flpToolbar.Name = "flpToolbar"
-        Me.flpToolbar.WrapContents = False
+        Me.tlpToolbar.AutoSize = True
+        Me.tlpToolbar.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.tlpToolbar.ColumnCount = 1
+        Me.tlpToolbar.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.tlpToolbar.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.tlpToolbar.Margin = New System.Windows.Forms.Padding(0)
+        Me.tlpToolbar.Name = "tlpToolbar"
+        Me.tlpToolbar.RowCount = 2
+        Me.tlpToolbar.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpToolbar.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpToolbar.Controls.Add(Me.flpFilters, 0, 0)
+        Me.tlpToolbar.Controls.Add(Me.tlpActions, 0, 1)
+
+        Me.flpFilters.AutoSize = True
+        Me.flpFilters.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.flpFilters.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.flpFilters.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
+        Me.flpFilters.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
+        Me.flpFilters.Name = "flpFilters"
+        Me.flpFilters.WrapContents = False
+
+        Me.lblStatusFilter.AutoSize = True
+        Me.lblStatusFilter.Margin = New System.Windows.Forms.Padding(0, 6, 4, 0)
+        Me.lblStatusFilter.Name = "lblStatusFilter"
+        Me.lblStatusFilter.Text = "Status:"
 
         Me.cboStatus.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.cboStatus.Margin = New System.Windows.Forms.Padding(0, 3, 3, 3)
+        Me.cboStatus.Margin = New System.Windows.Forms.Padding(0, 3, 10, 3)
         Me.cboStatus.Name = "cboStatus"
-        Me.cboStatus.Width = 74
+        Me.cboStatus.Width = 96
+
+        Me.lblSupplierFilter.AutoSize = True
+        Me.lblSupplierFilter.Margin = New System.Windows.Forms.Padding(0, 6, 4, 0)
+        Me.lblSupplierFilter.Name = "lblSupplierFilter"
+        Me.lblSupplierFilter.Text = "Supplier:"
 
         Me.cboSupplier.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.cboSupplier.Margin = New System.Windows.Forms.Padding(0, 3, 3, 3)
+        Me.cboSupplier.Margin = New System.Windows.Forms.Padding(0, 3, 10, 3)
         Me.cboSupplier.Name = "cboSupplier"
-        Me.cboSupplier.Width = 120
+        Me.cboSupplier.Width = 150
 
-        Me.txtSearch.Margin = New System.Windows.Forms.Padding(0, 3, 4, 3)
+        Me.lblSearchFilter.AutoSize = True
+        Me.lblSearchFilter.Margin = New System.Windows.Forms.Padding(0, 6, 4, 0)
+        Me.lblSearchFilter.Name = "lblSearchFilter"
+        Me.lblSearchFilter.Text = "Search:"
+
+        Me.txtSearch.Margin = New System.Windows.Forms.Padding(0, 3, 0, 3)
         Me.txtSearch.Name = "txtSearch"
         Me.txtSearch.PlaceholderText = "Search PO..."
-        Me.txtSearch.Width = 78
+        Me.txtSearch.Width = 240
+
+        Me.flpFilters.Controls.AddRange(New System.Windows.Forms.Control() {
+            Me.lblStatusFilter, Me.cboStatus, Me.lblSupplierFilter, Me.cboSupplier, Me.lblSearchFilter, Me.txtSearch
+        })
+
+        Me.tlpActions.AutoSize = True
+        Me.tlpActions.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.tlpActions.ColumnCount = 3
+        Me.tlpActions.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpActions.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.tlpActions.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpActions.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.tlpActions.Margin = New System.Windows.Forms.Padding(0)
+        Me.tlpActions.Name = "tlpActions"
+        Me.tlpActions.RowCount = 1
+        Me.tlpActions.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpActions.Controls.Add(Me.flpPrimaryActions, 0, 0)
+        Me.tlpActions.Controls.Add(Me.flpDangerActions, 2, 0)
+
+        Me.flpPrimaryActions.AutoSize = True
+        Me.flpPrimaryActions.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.flpPrimaryActions.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
+        Me.flpPrimaryActions.Margin = New System.Windows.Forms.Padding(0)
+        Me.flpPrimaryActions.Name = "flpPrimaryActions"
+        Me.flpPrimaryActions.WrapContents = False
+
+        Me.flpDangerActions.Anchor = System.Windows.Forms.AnchorStyles.Right
+        Me.flpDangerActions.AutoSize = True
+        Me.flpDangerActions.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.flpDangerActions.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight
+        Me.flpDangerActions.Margin = New System.Windows.Forms.Padding(0)
+        Me.flpDangerActions.Name = "flpDangerActions"
+        Me.flpDangerActions.WrapContents = False
 
         Me.btnNew.AutoSize = True
         Me.btnNew.Margin = New System.Windows.Forms.Padding(0, 0, 2, 0)
@@ -147,9 +227,11 @@ Partial Class PurchaseOrderListControl
         Me.btnExportTools.Name = "btnExportTools"
         Me.btnExportTools.Text = "Tools ▾"
 
-        Me.flpToolbar.Controls.AddRange(New System.Windows.Forms.Control() {
-            Me.cboStatus, Me.cboSupplier, Me.txtSearch, Me.btnNew, Me.btnEdit, Me.btnSubmit,
-            Me.btnVerify, Me.btnClosePo, Me.btnCancelPo, Me.btnReturnToSupplier, Me.btnDelete, Me.btnExportTools
+        Me.flpPrimaryActions.Controls.AddRange(New System.Windows.Forms.Control() {
+            Me.btnNew, Me.btnEdit, Me.btnSubmit, Me.btnVerify, Me.btnClosePo, Me.btnReturnToSupplier, Me.btnExportTools
+        })
+        Me.flpDangerActions.Controls.AddRange(New System.Windows.Forms.Control() {
+            Me.btnCancelPo, Me.btnDelete
         })
 
         Me.pnlGridCard.Dock = System.Windows.Forms.DockStyle.Fill
@@ -175,8 +257,16 @@ Partial Class PurchaseOrderListControl
         Me.tlpRoot.PerformLayout()
         Me.pnlToolbarCard.ResumeLayout(False)
         Me.pnlToolbarCard.PerformLayout()
-        Me.flpToolbar.ResumeLayout(False)
-        Me.flpToolbar.PerformLayout()
+        Me.tlpToolbar.ResumeLayout(False)
+        Me.tlpToolbar.PerformLayout()
+        Me.flpFilters.ResumeLayout(False)
+        Me.flpFilters.PerformLayout()
+        Me.tlpActions.ResumeLayout(False)
+        Me.tlpActions.PerformLayout()
+        Me.flpPrimaryActions.ResumeLayout(False)
+        Me.flpPrimaryActions.PerformLayout()
+        Me.flpDangerActions.ResumeLayout(False)
+        Me.flpDangerActions.PerformLayout()
         Me.pnlGridCard.ResumeLayout(False)
         Me.ResumeLayout(False)
     End Sub
