@@ -42,6 +42,10 @@ Public Class OwnerDashboardControl
             headline.Font = UiThemePalette.KpiValueFont
             headline.ForeColor = UiThemePalette.Text
         Next
+        For Each cap As Label In {lblPurMetricCap, lblInvMetricCap, lblSalesMetricCap, lblAccMetricCap}
+            cap.Font = UiThemePalette.HeaderFont
+            cap.ForeColor = UiThemePalette.Text
+        Next
         For Each body As Label In {lblPurBody, lblInvBody, lblSalesBody, lblAccBody}
             body.Font = UiThemePalette.BodyFont
             body.ForeColor = UiThemePalette.Muted
@@ -87,26 +91,22 @@ Public Class OwnerDashboardControl
 
         lblPurHeadline.Text = AccountingShellHelper.FormatSignedPeso(dto.UnpaidApBalance)
         lblPurBody.Text =
-            $"Unpaid AP Balance{Environment.NewLine}" &
             $"Overdue AP Invoices: {dto.OverdueApCount}  |  Due <= 7d: {dto.ApproachingApDueCount}{Environment.NewLine}" &
             $"Open Purchase Orders: {dto.OpenPoCount}"
 
         lblInvHeadline.Text = AccountingShellHelper.FormatSignedPeso(dto.TotalInventoryValuation)
         lblInvBody.Text =
-            $"Total Inventory Valuation{Environment.NewLine}" &
             $"Active SKUs in Stock: {dto.ActiveSkuCount}{Environment.NewLine}" &
             $"Low-Stock Alerts: {dto.LowStockAlertCount}"
 
         lblSalesHeadline.Text = AccountingShellHelper.FormatSignedPeso(dto.TodayGrossSales)
         lblSalesBody.Text =
-            $"Today Gross Sales (Manila){Environment.NewLine}" &
             $"Month: {AccountingShellHelper.FormatSignedPeso(dto.MonthGrossSales)}  |  YTD: {AccountingShellHelper.FormatSignedPeso(dto.YtdGrossSales)}{Environment.NewLine}" &
             $"Utang AR: {AccountingShellHelper.FormatSignedPeso(dto.TotalArBalance)} ({dto.OverdueArCount} overdue 30d+)"
 
         lblAccHeadline.Text = AccountingShellHelper.FormatSignedPeso(dto.MonthNetIncome)
         lblAccHeadline.ForeColor = If(dto.MonthNetIncome < 0D, UiThemePalette.DangerText, UiThemePalette.Text)
         lblAccBody.Text =
-            $"Month Net Income{Environment.NewLine}" &
             $"Shrinkage: {AccountingShellHelper.FormatSignedPeso(dto.MonthShrinkageExpenses)}  |  Operating: {AccountingShellHelper.FormatSignedPeso(dto.MonthOperatingExpenses)}{Environment.NewLine}" &
             $"Latest BIR: {dto.LatestVatReturnSummary}"
 

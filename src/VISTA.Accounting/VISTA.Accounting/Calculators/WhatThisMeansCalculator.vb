@@ -192,9 +192,9 @@ Namespace Calculators
             If statement Is Nothing Then Throw New ArgumentNullException(NameOf(statement))
 
             Dim sb As New StringBuilder()
-            sb.Append($"In {statement.PeriodLabel}, the store generated ₱{statement.NetSalesExVat:N2} in net ex-VAT revenue ")
-            sb.Append($"after ₱{statement.SalesDiscounts:N2} in discounts, ₱{statement.ReturnAndVoidReversals:N2} in return/void reversals, and ₱{statement.TotalOutputVat:N2} in Output VAT. ")
-            sb.Append($"Cost of goods sold was ₱{statement.TotalCOGS:N2}, leaving a gross margin of {FormatSignedPeso(statement.GrossMargin)} ({statement.GrossMarginPercent:N2}%). ")
+            sb.Append($"{statement.PeriodLabel}: Net ex-VAT sales ₱{statement.NetSalesExVat:N2} ")
+            sb.Append($"(after ₱{statement.SalesDiscounts:N2} discounts, ₱{statement.ReturnAndVoidReversals:N2} reversals, and ₱{statement.TotalOutputVat:N2} Output VAT). ")
+            sb.Append($"COGS was ₱{statement.TotalCOGS:N2}, yielding {FormatSignedPeso(statement.GrossMargin)} gross margin ({statement.GrossMarginPercent:N2}%). ")
             If statement.NetIncome >= 0D Then
                 sb.Append($"After ₱{statement.ShrinkageExpenses:N2} shrinkage and ₱{statement.OperatingExpenses:N2} operating expenses, net income is ₱{statement.NetIncome:N2}.")
             Else

@@ -101,6 +101,13 @@ Namespace Controls
                     ctrl.PerformLayout()
                     Application.DoEvents()
 
+                    Dim insightBanner As InsightBannerControl = DirectCast(ctrl.Controls.Find("insightBanner", True)(0), InsightBannerControl)
+                    Dim lblSummary As Label = DirectCast(insightBanner.Controls.Find("lblSummary", True)(0), Label)
+                    Dim singleLineH As Integer = TextRenderer.MeasureText("Ag", lblSummary.Font).Height
+                    Dim prefSummaryH As Integer = lblSummary.GetPreferredSize(New Size(Math.Max(1, lblSummary.MaximumSize.Width), 0)).Height
+                    Assert.True(prefSummaryH <= singleLineH * 2 + 6,
+                        $"Expected What This Means summary to fit <= 2 lines ({singleLineH * 2 + 6}px), got {prefSummaryH}px.")
+
                     Dim dgvStatement As DataGridView = DirectCast(ctrl.Controls.Find("dgvStatement", True)(0), DataGridView)
                     Assert.Equal(12, dgvStatement.Rows.Count)
                     Assert.Equal(12, dgvStatement.DisplayedRowCount(False))
@@ -220,6 +227,13 @@ Namespace Controls
                     Await ctrl.ReloadAsync(CancellationToken.None)
                     ctrl.PerformLayout()
                     Application.DoEvents()
+
+                    Dim insightBanner As InsightBannerControl = DirectCast(ctrl.Controls.Find("insightBanner", True)(0), InsightBannerControl)
+                    Dim lblSummary As Label = DirectCast(insightBanner.Controls.Find("lblSummary", True)(0), Label)
+                    Dim singleLineH As Integer = TextRenderer.MeasureText("Ag", lblSummary.Font).Height
+                    Dim prefSummaryH As Integer = lblSummary.GetPreferredSize(New Size(Math.Max(1, lblSummary.MaximumSize.Width), 0)).Height
+                    Assert.True(prefSummaryH <= singleLineH * 2 + 6,
+                        $"Expected What This Means summary to fit <= 2 lines ({singleLineH * 2 + 6}px), got {prefSummaryH}px.")
 
                     Dim dgvStatement As DataGridView = DirectCast(ctrl.Controls.Find("dgvStatement", True)(0), DataGridView)
                     Assert.Equal(12, dgvStatement.Rows.Count)
@@ -684,6 +698,80 @@ Namespace Controls
                 Assert.Equal(UiThemePalette.PrimaryHover, buttons("TabB").FlatAppearance.MouseDownBackColor)
                 Assert.Equal(UiThemePalette.SurfaceMuted, buttons("TabA").FlatAppearance.MouseOverBackColor)
                 Assert.Equal(UiThemePalette.SelectionTint, buttons("TabA").FlatAppearance.MouseDownBackColor)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub OwnerDashboardControl_RendersDistinctHighContrastMetricCaptions()
+            SessionContext.InitializeSession(2, "owner", UserRole.Owner, {PermissionCodes.ACC_VIEW})
+
+            Using host As New Form()
+                host.FormBorderStyle = FormBorderStyle.None
+                host.ClientSize = New Size(1015, 567)
+                host.ShowInTaskbar = False
+                host.StartPosition = FormStartPosition.Manual
+                host.Location = New Point(-10000, -10000)
+
+                Using ctrl As New OwnerDashboardControl(Nothing)
+                    ctrl.Dock = DockStyle.Fill
+                    host.Controls.Add(ctrl)
+                    host.Show()
+                    host.ClientSize = New Size(1015, 567)
+                    ctrl.PerformLayout()
+
+                    Dim dto As New OwnerDashboardSummaryDto() With {
+                        .AsOfUtc = New DateTime(2026, 12, 2, 6, 0, 0, DateTimeKind.Utc),
+                        .PlainLanguageSummary = "Net profit is ₱29,700.00 (27.47% gross margin).",
+                        .UnpaidApBalance = 24500D,
+                        .OverdueApCount = 1,
+                        .ApproachingApDueCount = 2,
+                        .OpenPoCount = 3,
+                        .TotalInventoryValuation = 185400D,
+                        .ActiveSkuCount = 20,
+                        .LowStockAlertCount = 2,
+                        .TodayGrossSales = 6420D,
+                        .MonthGrossSales = 148200D,
+                        .YtdGrossSales = 982500D,
+                        .TotalArBalance = 14200D,
+                        .OverdueArCount = 1,
+                        .MonthNetIncome = 29700D,
+                        .MonthShrinkageExpenses = 1200D,
+                        .MonthOperatingExpenses = 6400D,
+                        .LatestVatReturnSummary = "Form 2550M (2026-11, Rev #0): Filed — ₱4,210.00",
+                        .Alerts = Array.Empty(Of FinancialAlertDto)()
+                    }
+                    Dim bindMethod = GetType(OwnerDashboardControl).GetMethod("BindDto", System.Reflection.BindingFlags.Instance Or System.Reflection.BindingFlags.NonPublic)
+                    Assert.NotNull(bindMethod)
+                    bindMethod.Invoke(ctrl, New Object() {dto})
+                    ctrl.PerformLayout()
+                    Application.DoEvents()
+
+                    Dim expected = New(CardName As String, CapName As String, CapText As String, BodyName As String)() {
+                        ("pnlPur", "lblPurMetricCap", "Unpaid AP Balance", "lblPurBody"),
+                        ("pnlInv", "lblInvMetricCap", "Total Inventory Valuation", "lblInvBody"),
+                        ("pnlSales", "lblSalesMetricCap", "Today Gross Sales (Manila)", "lblSalesBody"),
+                        ("pnlAcc", "lblAccMetricCap", "Month Net Income", "lblAccBody")
+                    }
+
+                    For Each item In expected
+                        Dim card = DirectCast(ctrl.Controls.Find(item.CardName, True)(0), VistaCardPanel)
+                        Dim lblCap = DirectCast(card.Controls.Find(item.CapName, True)(0), Label)
+                        Dim lblBody = DirectCast(card.Controls.Find(item.BodyName, True)(0), Label)
+
+                        Assert.Same(UiThemePalette.HeaderFont, lblCap.Font)
+                        Assert.Equal(UiThemePalette.Text, lblCap.ForeColor)
+                        Assert.Equal(item.CapText, lblCap.Text)
+                        Assert.False(lblCap.UseMnemonic)
+                        Assert.DoesNotContain(item.CapText, lblBody.Text, StringComparison.Ordinal)
+
+                        For Each childLbl As Label In GetAllControls(card).OfType(Of Label)()
+                            Assert.True(childLbl.Right <= card.ClientSize.Width,
+                                $"{childLbl.Name} right ({childLbl.Right}) exceeded {card.Name} width ({card.ClientSize.Width}).")
+                            Assert.True(childLbl.Bottom <= card.ClientSize.Height,
+                                $"{childLbl.Name} bottom ({childLbl.Bottom}) exceeded {card.Name} height ({card.ClientSize.Height}).")
+                        Next
+                    Next
+                End Using
             End Using
         End Sub
     End Class

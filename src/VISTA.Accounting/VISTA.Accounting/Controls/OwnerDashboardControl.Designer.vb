@@ -28,21 +28,25 @@ Partial Class OwnerDashboardControl
     Friend WithEvents tlpPur As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblPurTitle As System.Windows.Forms.Label
     Friend WithEvents lblPurHeadline As System.Windows.Forms.Label
+    Friend WithEvents lblPurMetricCap As System.Windows.Forms.Label
     Friend WithEvents lblPurBody As System.Windows.Forms.Label
     Friend WithEvents pnlInv As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents tlpInv As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblInvTitle As System.Windows.Forms.Label
     Friend WithEvents lblInvHeadline As System.Windows.Forms.Label
+    Friend WithEvents lblInvMetricCap As System.Windows.Forms.Label
     Friend WithEvents lblInvBody As System.Windows.Forms.Label
     Friend WithEvents pnlSales As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents tlpSales As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblSalesTitle As System.Windows.Forms.Label
     Friend WithEvents lblSalesHeadline As System.Windows.Forms.Label
+    Friend WithEvents lblSalesMetricCap As System.Windows.Forms.Label
     Friend WithEvents lblSalesBody As System.Windows.Forms.Label
     Friend WithEvents pnlAcc As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents tlpAcc As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblAccTitle As System.Windows.Forms.Label
     Friend WithEvents lblAccHeadline As System.Windows.Forms.Label
+    Friend WithEvents lblAccMetricCap As System.Windows.Forms.Label
     Friend WithEvents lblAccBody As System.Windows.Forms.Label
     Friend WithEvents pnlAlertBar As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents lblAlertsSummary As System.Windows.Forms.Label
@@ -60,21 +64,25 @@ Partial Class OwnerDashboardControl
         Me.tlpPur = New System.Windows.Forms.TableLayoutPanel()
         Me.lblPurTitle = New System.Windows.Forms.Label()
         Me.lblPurHeadline = New System.Windows.Forms.Label()
+        Me.lblPurMetricCap = New System.Windows.Forms.Label()
         Me.lblPurBody = New System.Windows.Forms.Label()
         Me.pnlInv = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.tlpInv = New System.Windows.Forms.TableLayoutPanel()
         Me.lblInvTitle = New System.Windows.Forms.Label()
         Me.lblInvHeadline = New System.Windows.Forms.Label()
+        Me.lblInvMetricCap = New System.Windows.Forms.Label()
         Me.lblInvBody = New System.Windows.Forms.Label()
         Me.pnlSales = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.tlpSales = New System.Windows.Forms.TableLayoutPanel()
         Me.lblSalesTitle = New System.Windows.Forms.Label()
         Me.lblSalesHeadline = New System.Windows.Forms.Label()
+        Me.lblSalesMetricCap = New System.Windows.Forms.Label()
         Me.lblSalesBody = New System.Windows.Forms.Label()
         Me.pnlAcc = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.tlpAcc = New System.Windows.Forms.TableLayoutPanel()
         Me.lblAccTitle = New System.Windows.Forms.Label()
         Me.lblAccHeadline = New System.Windows.Forms.Label()
+        Me.lblAccMetricCap = New System.Windows.Forms.Label()
         Me.lblAccBody = New System.Windows.Forms.Label()
         Me.pnlAlertBar = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.lblAlertsSummary = New System.Windows.Forms.Label()
@@ -160,25 +168,25 @@ Partial Class OwnerDashboardControl
         Me.pnlPur.Margin = New System.Windows.Forms.Padding(0, 0, 6, 6)
         Me.pnlPur.Name = "pnlPur"
         Me.pnlPur.Controls.Add(Me.tlpPur)
-        ConfigureCardLayout(Me.tlpPur, "tlpPur", Me.lblPurTitle, "lblPurTitle", "Purchasing & Accounts Payable", Me.lblPurHeadline, "lblPurHeadline", "₱0.00", Me.lblPurBody, "lblPurBody")
+        ConfigureCardLayout(Me.tlpPur, "tlpPur", Me.lblPurTitle, "lblPurTitle", "Purchasing & Accounts Payable", Me.lblPurHeadline, "lblPurHeadline", "₱0.00", Me.lblPurMetricCap, "lblPurMetricCap", "Unpaid AP Balance", Me.lblPurBody, "lblPurBody")
 
         Me.pnlInv.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlInv.Margin = New System.Windows.Forms.Padding(6, 0, 0, 6)
         Me.pnlInv.Name = "pnlInv"
         Me.pnlInv.Controls.Add(Me.tlpInv)
-        ConfigureCardLayout(Me.tlpInv, "tlpInv", Me.lblInvTitle, "lblInvTitle", "Inventory Valuation & Stock", Me.lblInvHeadline, "lblInvHeadline", "₱0.00", Me.lblInvBody, "lblInvBody")
+        ConfigureCardLayout(Me.tlpInv, "tlpInv", Me.lblInvTitle, "lblInvTitle", "Inventory Valuation & Stock", Me.lblInvHeadline, "lblInvHeadline", "₱0.00", Me.lblInvMetricCap, "lblInvMetricCap", "Total Inventory Valuation", Me.lblInvBody, "lblInvBody")
 
         Me.pnlSales.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlSales.Margin = New System.Windows.Forms.Padding(0, 6, 6, 0)
         Me.pnlSales.Name = "pnlSales"
         Me.pnlSales.Controls.Add(Me.tlpSales)
-        ConfigureCardLayout(Me.tlpSales, "tlpSales", Me.lblSalesTitle, "lblSalesTitle", "Point of Sale & Customer Utang (AR)", Me.lblSalesHeadline, "lblSalesHeadline", "₱0.00", Me.lblSalesBody, "lblSalesBody")
+        ConfigureCardLayout(Me.tlpSales, "tlpSales", Me.lblSalesTitle, "lblSalesTitle", "Point of Sale & Customer Utang (AR)", Me.lblSalesHeadline, "lblSalesHeadline", "₱0.00", Me.lblSalesMetricCap, "lblSalesMetricCap", "Today Gross Sales (Manila)", Me.lblSalesBody, "lblSalesBody")
 
         Me.pnlAcc.Dock = System.Windows.Forms.DockStyle.Fill
         Me.pnlAcc.Margin = New System.Windows.Forms.Padding(6, 6, 0, 0)
         Me.pnlAcc.Name = "pnlAcc"
         Me.pnlAcc.Controls.Add(Me.tlpAcc)
-        ConfigureCardLayout(Me.tlpAcc, "tlpAcc", Me.lblAccTitle, "lblAccTitle", "Accounting P&L & BIR Compliance", Me.lblAccHeadline, "lblAccHeadline", "₱0.00", Me.lblAccBody, "lblAccBody")
+        ConfigureCardLayout(Me.tlpAcc, "tlpAcc", Me.lblAccTitle, "lblAccTitle", "Accounting P&L & BIR Compliance", Me.lblAccHeadline, "lblAccHeadline", "₱0.00", Me.lblAccMetricCap, "lblAccMetricCap", "Month Net Income", Me.lblAccBody, "lblAccBody")
 
         Me.pnlAlertBar.AutoSize = True
         Me.pnlAlertBar.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
@@ -229,6 +237,9 @@ Partial Class OwnerDashboardControl
         lblHeadline As System.Windows.Forms.Label,
         headlineName As String,
         headlineText As String,
+        lblMetricCap As System.Windows.Forms.Label,
+        metricCapName As String,
+        metricCapText As String,
         lblBody As System.Windows.Forms.Label,
         bodyName As String)
 
@@ -236,13 +247,15 @@ Partial Class OwnerDashboardControl
         tlp.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         tlp.Dock = System.Windows.Forms.DockStyle.Fill
         tlp.Name = tlpName
-        tlp.RowCount = 3
+        tlp.RowCount = 4
+        tlp.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         tlp.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         tlp.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         tlp.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         tlp.Controls.Add(lblTitle, 0, 0)
         tlp.Controls.Add(lblHeadline, 0, 1)
-        tlp.Controls.Add(lblBody, 0, 2)
+        tlp.Controls.Add(lblMetricCap, 0, 2)
+        tlp.Controls.Add(lblBody, 0, 3)
 
         lblTitle.AutoSize = True
         lblTitle.Margin = New System.Windows.Forms.Padding(0, 0, 0, 2)
@@ -251,10 +264,16 @@ Partial Class OwnerDashboardControl
         lblTitle.Text = titleText
 
         lblHeadline.AutoSize = True
-        lblHeadline.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
+        lblHeadline.Margin = New System.Windows.Forms.Padding(0, 0, 0, 2)
         lblHeadline.Name = headlineName
         lblHeadline.UseMnemonic = False
         lblHeadline.Text = headlineText
+
+        lblMetricCap.AutoSize = True
+        lblMetricCap.Margin = New System.Windows.Forms.Padding(0, 0, 0, 8)
+        lblMetricCap.Name = metricCapName
+        lblMetricCap.UseMnemonic = False
+        lblMetricCap.Text = metricCapText
 
         lblBody.Dock = System.Windows.Forms.DockStyle.Fill
         lblBody.Margin = New System.Windows.Forms.Padding(0)

@@ -289,7 +289,14 @@ Namespace Calculators
             healthySnap.LatestVatReturnSummary = "Form 2550M (2026-11, Rev #0): Draft — ₱0.00"
             Assert.Single(WhatThisMeansCalculator.ComputeFinancialOverviewSummaryAndAlerts(healthySnap, healthyStmt, "2026-11 (PHT)", "2550M", 0D).Alerts)
 
-            Assert.Contains("net income is ₱1,500.00", WhatThisMeansCalculator.ComputeIncomeStatementSummary(healthyStmt))
+            Dim healthySummary = WhatThisMeansCalculator.ComputeIncomeStatementSummary(healthyStmt)
+            Assert.Contains("2026-11 (PHT)", healthySummary)
+            Assert.Contains("₱8,928.57", healthySummary)
+            Assert.Contains("₱2,000.00 gross margin (22.40%)", healthySummary)
+            Assert.Contains("net income is ₱1,500.00", healthySummary)
+
+            Dim lossSummary = WhatThisMeansCalculator.ComputeIncomeStatementSummary(stmt)
+            Assert.Contains("net loss is -₱", lossSummary)
 
             ' Null LatestVatReturnSummary safety + BIR calendar deadline windows (2550M day 15-20, 2550Q/2551Q day 18-25 in Jan/Apr/Jul/Oct)
             Dim nullVatSnap As New OperationalSnapshot() With {
