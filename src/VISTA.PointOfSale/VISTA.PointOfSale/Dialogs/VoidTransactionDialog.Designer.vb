@@ -17,6 +17,7 @@ Partial Class VoidTransactionDialog
     Friend WithEvents tlpRoot As System.Windows.Forms.TableLayoutPanel
     Friend WithEvents lblTitle As System.Windows.Forms.Label
     Friend WithEvents lblSummary As System.Windows.Forms.Label
+    Friend WithEvents lblCustomerMethod As System.Windows.Forms.Label
     Friend WithEvents lblWarning As System.Windows.Forms.Label
     Friend WithEvents lblReason As System.Windows.Forms.Label
     Friend WithEvents txtReason As System.Windows.Forms.TextBox
@@ -31,6 +32,7 @@ Partial Class VoidTransactionDialog
         Me.tlpRoot = New System.Windows.Forms.TableLayoutPanel()
         Me.lblTitle = New System.Windows.Forms.Label()
         Me.lblSummary = New System.Windows.Forms.Label()
+        Me.lblCustomerMethod = New System.Windows.Forms.Label()
         Me.lblWarning = New System.Windows.Forms.Label()
         Me.lblReason = New System.Windows.Forms.Label()
         Me.txtReason = New System.Windows.Forms.TextBox()
@@ -47,7 +49,8 @@ Partial Class VoidTransactionDialog
         Me.tlpRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.tlpRoot.Dock = System.Windows.Forms.DockStyle.Fill
         Me.tlpRoot.Name = "tlpRoot"
-        Me.tlpRoot.RowCount = 8
+        Me.tlpRoot.RowCount = 9
+        Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
@@ -58,12 +61,13 @@ Partial Class VoidTransactionDialog
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.Controls.Add(Me.lblTitle, 0, 0)
         Me.tlpRoot.Controls.Add(Me.lblSummary, 0, 1)
-        Me.tlpRoot.Controls.Add(Me.lblWarning, 0, 2)
-        Me.tlpRoot.Controls.Add(Me.lblReason, 0, 3)
-        Me.tlpRoot.Controls.Add(Me.txtReason, 0, 4)
-        Me.tlpRoot.Controls.Add(Me.lblError, 0, 5)
-        Me.tlpRoot.Controls.Add(Me.pnlSpacer, 0, 6)
-        Me.tlpRoot.Controls.Add(Me.flpButtons, 0, 7)
+        Me.tlpRoot.Controls.Add(Me.lblCustomerMethod, 0, 2)
+        Me.tlpRoot.Controls.Add(Me.lblWarning, 0, 3)
+        Me.tlpRoot.Controls.Add(Me.lblReason, 0, 4)
+        Me.tlpRoot.Controls.Add(Me.txtReason, 0, 5)
+        Me.tlpRoot.Controls.Add(Me.lblError, 0, 6)
+        Me.tlpRoot.Controls.Add(Me.pnlSpacer, 0, 7)
+        Me.tlpRoot.Controls.Add(Me.flpButtons, 0, 8)
 
         Me.lblTitle.AutoSize = True
         Me.lblTitle.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
@@ -71,9 +75,16 @@ Partial Class VoidTransactionDialog
         Me.lblTitle.Text = "Void Sales Transaction"
 
         Me.lblSummary.AutoSize = True
-        Me.lblSummary.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
+        Me.lblSummary.Margin = New System.Windows.Forms.Padding(0, 0, 0, 2)
+        Me.lblSummary.MaximumSize = New System.Drawing.Size(490, 0)
         Me.lblSummary.Name = "lblSummary"
         Me.lblSummary.Text = "TX #: -   |   OR #: -   |   Total: ₱0.00"
+
+        Me.lblCustomerMethod.AutoSize = True
+        Me.lblCustomerMethod.Margin = New System.Windows.Forms.Padding(0, 0, 0, 6)
+        Me.lblCustomerMethod.MaximumSize = New System.Drawing.Size(490, 0)
+        Me.lblCustomerMethod.Name = "lblCustomerMethod"
+        Me.lblCustomerMethod.Text = "Customer: Walk-in   |   Method: Cash"
 
         Me.lblWarning.AutoSize = True
         Me.lblWarning.Margin = New System.Windows.Forms.Padding(0, 0, 0, 12)

@@ -4,6 +4,7 @@ Option Compare Binary
 
 Imports System.ComponentModel
 Imports System.Diagnostics
+Imports System.Globalization
 Imports System.Threading
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Domain
@@ -59,12 +60,19 @@ Public Class EWalletPaymentDialog
         VistaControlStyling.StyleDangerButton(btnCancelPayment, UiDensityProfile.ErpOperational)
     End Sub
 
+    Friend Shared Function FormatCountdown(totalSeconds As Integer) As String
+        Dim clamped As Integer = Math.Max(0, totalSeconds)
+        Dim minutes As Integer = clamped \ 60
+        Dim seconds As Integer = clamped Mod 60
+        Return String.Format(CultureInfo.InvariantCulture, "{0:00}:{1:00}", minutes, seconds)
+    End Function
+
     Private Sub BindIntentDisplay()
         lblAmountVal.Text = $"₱{_intent.Amount:N2} ({_intent.PaymentMethod})"
         lblRefVal.Text = $"Gateway Reference: {If(String.IsNullOrWhiteSpace(_intent.GatewayReferenceNumber), "Pending", _intent.GatewayReferenceNumber)}"
-        lblStatusVal.Text = $"Status: {_intent.Status} — waiting for customer authorization."
+        lblStatusVal.Text = $"Status: {_intent.Status} — waiting for customer authorization (auto-checking)."
         Dim remainingSec As Integer = Math.Max(0, CInt((_intent.ExpiresAt - ManilaBusinessClock.UtcNow()).TotalSeconds))
-        lblCountdown.Text = $"Expires in: {remainingSec}s"
+        lblCountdown.Text = $"Expires in: {FormatCountdown(remainingSec)}"
         Dim hasUrl As Boolean = Not String.IsNullOrWhiteSpace(_intent.CheckoutUrl)
         btnOpenBrowser.Enabled = hasUrl
         btnCopyLink.Enabled = hasUrl

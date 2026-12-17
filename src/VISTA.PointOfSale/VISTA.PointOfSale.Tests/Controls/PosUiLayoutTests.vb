@@ -4,6 +4,7 @@ Option Compare Binary
 
 Imports System.Drawing
 Imports System.Drawing.Printing
+Imports System.Text.RegularExpressions
 Imports System.Windows.Forms
 Imports VISTA.PointOfSale.Domain
 Imports VISTA.PointOfSale.Printing
@@ -406,6 +407,64 @@ Namespace Controls
                 DisposeSurface()
             End Sub
         End Class
+
+        <Fact>
+        Public Sub EWalletPaymentDialog_FormatsCountdownAndShowsAutoCheckingStatus()
+            Assert.Equal("15:00", EWalletPaymentDialog.FormatCountdown(900))
+            Assert.Equal("01:05", EWalletPaymentDialog.FormatCountdown(65))
+            Assert.Equal("00:05", EWalletPaymentDialog.FormatCountdown(5))
+            Assert.Equal("00:00", EWalletPaymentDialog.FormatCountdown(0))
+            Assert.Equal("00:00", EWalletPaymentDialog.FormatCountdown(-12))
+            Assert.Equal("61:01", EWalletPaymentDialog.FormatCountdown(3661))
+
+            Dim intent As New PaymentIntent() With {
+                .Id = 1,
+                .TerminalId = "POS-01",
+                .PaymentMethod = PaymentMethod.GCash,
+                .Amount = 1450D,
+                .Status = PaymentIntentStatus.Pending,
+                .CheckoutUrl = "https://checkout.xendit.co/web/test",
+                .ExpiresAt = ManilaBusinessClock.UtcNow().AddMinutes(15)
+            }
+            Using dlg As New EWalletPaymentDialog(Nothing, intent)
+                Dim lblStatus As Label = DirectCast(dlg.Controls.Find("lblStatusVal", True)(0), Label)
+                Dim lblCountdown As Label = DirectCast(dlg.Controls.Find("lblCountdown", True)(0), Label)
+                Assert.Equal("Status: Pending — waiting for customer authorization (auto-checking).", lblStatus.Text)
+                Assert.Matches("^Expires in: 1[45]:[0-5]\d$", lblCountdown.Text)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub VoidTransactionDialog_DisplaysCustomerAndPaymentMethodWithinWidthBudget()
+            Assert.Equal(
+                "Customer: Maria Santos   |   Method: Credit (Utang)",
+                VoidTransactionDialog.FormatCustomerAndMethod(New TransactionSummaryRow() With {.CustomerName = "Maria Santos", .PaymentMethod = PaymentMethod.Credit}))
+            Assert.Equal(
+                "Customer: Walk-in   |   Method: Cash",
+                VoidTransactionDialog.FormatCustomerAndMethod(New TransactionSummaryRow() With {.CustomerName = "   ", .PaymentMethod = PaymentMethod.Cash}))
+            Assert.Equal(
+                "Customer: Juan Dela Cruz   |   Method: GCash",
+                VoidTransactionDialog.FormatCustomerAndMethod(New TransactionSummaryRow() With {.CustomerName = "Juan Dela Cruz", .PaymentMethod = PaymentMethod.GCash}))
+            Assert.Equal(
+                "Customer: Walk-in   |   Method: Cash",
+                VoidTransactionDialog.FormatCustomerAndMethod(Nothing))
+
+            Dim tx As New TransactionSummaryRow() With {
+                .Id = 1,
+                .TransactionNumber = "TX-POS-01-2026-0001",
+                .ReceiptNumber = "OR-2026-0001",
+                .TotalAmount = 1900D,
+                .CustomerName = "Maria Santos",
+                .PaymentMethod = PaymentMethod.Credit
+            }
+            Using dlg As New VoidTransactionDialog(Nothing, tx)
+                Dim lblCust As Label = DirectCast(dlg.Controls.Find("lblCustomerMethod", True)(0), Label)
+                Assert.Equal("Customer: Maria Santos   |   Method: Credit (Utang)", lblCust.Text)
+                Assert.Equal(New Size(490, 0), lblCust.MaximumSize)
+                Assert.Equal(New Size(540, 340), dlg.ClientSize)
+                Assert.Equal(AutoScaleMode.Dpi, dlg.AutoScaleMode)
+            End Using
+        End Sub
 
         Private Shared Iterator Function GetAllControls(root As Control) As IEnumerable(Of Control)
             For Each c As Control In root.Controls

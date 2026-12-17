@@ -115,7 +115,7 @@ Partial Class EWalletPaymentDialog
 
         Me.lblCountdown.AutoSize = True
         Me.lblCountdown.Name = "lblCountdown"
-        Me.lblCountdown.Text = "Expires in: 180s"
+        Me.lblCountdown.Text = "Expires in: 03:00"
 
         Me.flpLinks.AutoSize = True
         Me.flpLinks.Dock = System.Windows.Forms.DockStyle.Top

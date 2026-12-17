@@ -582,7 +582,7 @@ Namespace Preview
                 Case "SalesReturnDialog"
                     Return New SalesReturnDialog(previewServices.Checkout, previewServices.SalesReturn, previewServices.Auth, 1, UserRole.Cashier)
                 Case "VoidTransactionDialog"
-                    Dim txSummary As New TransactionSummaryRow() With {.Id = 1, .TransactionNumber = "TX-POS-01-2026-0001", .ReceiptId = 1, .ReceiptNumber = "OR-2026-0001", .TotalAmount = 1900D, .RowVersion = 1UL}
+                    Dim txSummary As New TransactionSummaryRow() With {.Id = 1, .TransactionNumber = "TX-POS-01-2026-0001", .ReceiptId = 1, .ReceiptNumber = "OR-2026-0001", .CustomerName = "Maria Santos", .PaymentMethod = PaymentMethod.Credit, .TotalAmount = 1900D, .RowVersion = 1UL}
                     Return New VoidTransactionDialog(previewServices.VoidTransaction, txSummary)
                 Case "CreditAccountEditorDialog"
                     Return New CreditAccountEditorDialog(previewServices.Credit, CreateSampleCreditAccount())
