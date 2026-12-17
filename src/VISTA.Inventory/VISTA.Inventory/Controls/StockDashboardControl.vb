@@ -110,7 +110,7 @@ Public Class StockDashboardControl
         colProduct.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
         colProduct.MinimumWidth = VistaDpiHelper.ScalePx(185, Me)
 
-        dgvStock.AddNotSortableColumn("colCategory", "Category", VistaDpiHelper.ScalePx(136, Me), VistaColumnKind.EllipsizableText)
+        dgvStock.AddNotSortableColumn("colCategory", "Category", VistaDpiHelper.ScalePx(116, Me), VistaColumnKind.EllipsizableText)
 
         Dim colStock = dgvStock.AddNotSortableColumn("colStock", "Stock", VistaDpiHelper.ScalePx(68, Me), VistaColumnKind.CriticalData)
         colStock.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
@@ -122,15 +122,15 @@ Public Class StockDashboardControl
         Dim colFifoCost = dgvStock.AddNotSortableColumn("colFifoCost", "FIFO Cost", VistaDpiHelper.ScalePx(76, Me), VistaColumnKind.CriticalData)
         colFifoCost.ApplyCurrencyColumn()
 
-        Dim colValue = dgvStock.AddNotSortableColumn("colValue", "Value", VistaDpiHelper.ScalePx(88, Me), VistaColumnKind.CriticalData)
+        Dim colValue = dgvStock.AddNotSortableColumn("colValue", "Value", VistaDpiHelper.ScalePx(84, Me), VistaColumnKind.CriticalData)
         colValue.ApplyCurrencyColumn()
-        colValue.DefaultCellStyle.Padding = New Padding(0, 0, VistaDpiHelper.ScalePx(6, Me), 0)
+        colValue.DefaultCellStyle.Padding = New Padding(0, 0, VistaDpiHelper.ScalePx(4, Me), 0)
 
-        Dim colVelocity = dgvStock.AddNotSortableColumn("colVelocity", "Velocity (/d)", VistaDpiHelper.ScalePx(120, Me), VistaColumnKind.CriticalData)
-        colVelocity.DefaultCellStyle.Padding = New Padding(VistaDpiHelper.ScalePx(6, Me), 0, 0, 0)
+        Dim colVelocity = dgvStock.AddNotSortableColumn("colVelocity", "Velocity (/d)", VistaDpiHelper.ScalePx(114, Me), VistaColumnKind.CriticalData)
+        colVelocity.DefaultCellStyle.Padding = New Padding(VistaDpiHelper.ScalePx(4, Me), 0, 0, 0)
         dgvStock.AddNotSortableColumn("colRunway", "Runway (d)", VistaDpiHelper.ScalePx(102, Me), VistaColumnKind.CriticalData)
-        dgvStock.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(70, Me), VistaColumnKind.CriticalData)
-        dgvStock.AddNotSortableColumn("colExpiry", "Expiry", VistaDpiHelper.ScalePx(90, Me), VistaColumnKind.CriticalData)
+        dgvStock.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(64, Me), VistaColumnKind.CriticalData)
+        dgvStock.AddNotSortableColumn("colExpiry", "Expiry", VistaDpiHelper.ScalePx(88, Me), VistaColumnKind.CriticalData)
     End Sub
 
     Private Sub BindFilterDropdowns()
