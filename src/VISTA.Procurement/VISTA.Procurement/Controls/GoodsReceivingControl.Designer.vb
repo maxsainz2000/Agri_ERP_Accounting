@@ -31,6 +31,14 @@ Partial Class GoodsReceivingControl
     Friend WithEvents lblLegend As System.Windows.Forms.Label
     Friend WithEvents pnlGridCard As Global.VISTA.Shared.UI.VistaCardPanel
     Friend WithEvents dgvIntake As System.Windows.Forms.DataGridView
+    Friend WithEvents pnlTotalsCard As Global.VISTA.Shared.UI.VistaCardPanel
+    Friend WithEvents tlpTotals As System.Windows.Forms.TableLayoutPanel
+    Friend WithEvents lblExVatCaption As System.Windows.Forms.Label
+    Friend WithEvents lblExVatValue As System.Windows.Forms.Label
+    Friend WithEvents lblVatCaption As System.Windows.Forms.Label
+    Friend WithEvents lblVatValue As System.Windows.Forms.Label
+    Friend WithEvents lblGrossCaption As System.Windows.Forms.Label
+    Friend WithEvents lblGrossValue As System.Windows.Forms.Label
 
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
@@ -51,25 +59,37 @@ Partial Class GoodsReceivingControl
         Me.lblLegend = New System.Windows.Forms.Label()
         Me.pnlGridCard = New Global.VISTA.Shared.UI.VistaCardPanel()
         Me.dgvIntake = New System.Windows.Forms.DataGridView()
+        Me.pnlTotalsCard = New Global.VISTA.Shared.UI.VistaCardPanel()
+        Me.tlpTotals = New System.Windows.Forms.TableLayoutPanel()
+        Me.lblExVatCaption = New System.Windows.Forms.Label()
+        Me.lblExVatValue = New System.Windows.Forms.Label()
+        Me.lblVatCaption = New System.Windows.Forms.Label()
+        Me.lblVatValue = New System.Windows.Forms.Label()
+        Me.lblGrossCaption = New System.Windows.Forms.Label()
+        Me.lblGrossValue = New System.Windows.Forms.Label()
         CType(Me.dgvIntake, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.tlpRoot.SuspendLayout()
         Me.pnlHeaderCard.SuspendLayout()
         Me.flpHeader.SuspendLayout()
         Me.pnlLegend.SuspendLayout()
         Me.pnlGridCard.SuspendLayout()
+        Me.pnlTotalsCard.SuspendLayout()
+        Me.tlpTotals.SuspendLayout()
         Me.SuspendLayout()
 
         Me.tlpRoot.ColumnCount = 1
         Me.tlpRoot.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.tlpRoot.Dock = System.Windows.Forms.DockStyle.Fill
         Me.tlpRoot.Name = "tlpRoot"
-        Me.tlpRoot.RowCount = 3
+        Me.tlpRoot.RowCount = 4
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.tlpRoot.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
         Me.tlpRoot.Controls.Add(Me.pnlHeaderCard, 0, 0)
         Me.tlpRoot.Controls.Add(Me.pnlLegend, 0, 1)
         Me.tlpRoot.Controls.Add(Me.pnlGridCard, 0, 2)
+        Me.tlpRoot.Controls.Add(Me.pnlTotalsCard, 0, 3)
 
         Me.pnlHeaderCard.AutoSize = True
         Me.pnlHeaderCard.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
@@ -162,6 +182,71 @@ Partial Class GoodsReceivingControl
         Me.dgvIntake.Dock = System.Windows.Forms.DockStyle.Fill
         Me.dgvIntake.Name = "dgvIntake"
 
+        Me.pnlTotalsCard.AutoSize = True
+        Me.pnlTotalsCard.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.pnlTotalsCard.Dock = System.Windows.Forms.DockStyle.Top
+        Me.pnlTotalsCard.Margin = New System.Windows.Forms.Padding(0, 6, 0, 0)
+        Me.pnlTotalsCard.Name = "pnlTotalsCard"
+        Me.pnlTotalsCard.Controls.Add(Me.tlpTotals)
+
+        Me.tlpTotals.AutoSize = True
+        Me.tlpTotals.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+        Me.tlpTotals.ColumnCount = 7
+        Me.tlpTotals.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.tlpTotals.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpTotals.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpTotals.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpTotals.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpTotals.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpTotals.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize))
+        Me.tlpTotals.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.tlpTotals.Name = "tlpTotals"
+        Me.tlpTotals.RowCount = 1
+        Me.tlpTotals.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize))
+
+        Me.lblExVatCaption.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblExVatCaption.AutoSize = True
+        Me.lblExVatCaption.Margin = New System.Windows.Forms.Padding(0, 2, 4, 2)
+        Me.lblExVatCaption.Name = "lblExVatCaption"
+        Me.lblExVatCaption.Text = "Ex-VAT Subtotal:"
+
+        Me.lblExVatValue.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblExVatValue.AutoSize = True
+        Me.lblExVatValue.Margin = New System.Windows.Forms.Padding(0, 2, 20, 2)
+        Me.lblExVatValue.Name = "lblExVatValue"
+        Me.lblExVatValue.Text = "₱0.00"
+
+        Me.lblVatCaption.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblVatCaption.AutoSize = True
+        Me.lblVatCaption.Margin = New System.Windows.Forms.Padding(0, 2, 4, 2)
+        Me.lblVatCaption.Name = "lblVatCaption"
+        Me.lblVatCaption.Text = "Total VAT:"
+
+        Me.lblVatValue.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblVatValue.AutoSize = True
+        Me.lblVatValue.Margin = New System.Windows.Forms.Padding(0, 2, 20, 2)
+        Me.lblVatValue.Name = "lblVatValue"
+        Me.lblVatValue.Text = "₱0.00"
+
+        Me.lblGrossCaption.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblGrossCaption.AutoSize = True
+        Me.lblGrossCaption.Margin = New System.Windows.Forms.Padding(0, 2, 4, 2)
+        Me.lblGrossCaption.Name = "lblGrossCaption"
+        Me.lblGrossCaption.Text = "Gross Total:"
+
+        Me.lblGrossValue.Anchor = System.Windows.Forms.AnchorStyles.Left
+        Me.lblGrossValue.AutoSize = True
+        Me.lblGrossValue.Margin = New System.Windows.Forms.Padding(0, 2, 0, 2)
+        Me.lblGrossValue.Name = "lblGrossValue"
+        Me.lblGrossValue.Text = "₱0.00"
+
+        Me.tlpTotals.Controls.Add(Me.lblExVatCaption, 1, 0)
+        Me.tlpTotals.Controls.Add(Me.lblExVatValue, 2, 0)
+        Me.tlpTotals.Controls.Add(Me.lblVatCaption, 3, 0)
+        Me.tlpTotals.Controls.Add(Me.lblVatValue, 4, 0)
+        Me.tlpTotals.Controls.Add(Me.lblGrossCaption, 5, 0)
+        Me.tlpTotals.Controls.Add(Me.lblGrossValue, 6, 0)
+
         Me.AutoScaleDimensions = New System.Drawing.SizeF(96.0!, 96.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi
         Me.Controls.Add(Me.tlpRoot)
@@ -176,6 +261,10 @@ Partial Class GoodsReceivingControl
         Me.flpHeader.PerformLayout()
         Me.pnlLegend.ResumeLayout(False)
         Me.pnlGridCard.ResumeLayout(False)
+        Me.pnlTotalsCard.ResumeLayout(False)
+        Me.pnlTotalsCard.PerformLayout()
+        Me.tlpTotals.ResumeLayout(False)
+        Me.tlpTotals.PerformLayout()
         Me.ResumeLayout(False)
     End Sub
 End Class

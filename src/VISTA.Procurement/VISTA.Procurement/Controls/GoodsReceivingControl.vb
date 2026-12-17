@@ -39,8 +39,22 @@ Public Class GoodsReceivingControl
         Font = UiThemePalette.BodyFont
         pnlHeaderCard.CardPaddingLogical = 10
         pnlGridCard.CardPaddingLogical = 10
+        pnlTotalsCard.CardPaddingLogical = 8
         flpHeader.BackColor = UiThemePalette.Surface
+        tlpTotals.BackColor = UiThemePalette.Surface
         lblSelectPo.ForeColor = UiThemePalette.Text
+        lblExVatCaption.ForeColor = UiThemePalette.Muted
+        lblExVatCaption.Font = UiThemePalette.BodyFont
+        lblVatCaption.ForeColor = UiThemePalette.Muted
+        lblVatCaption.Font = UiThemePalette.BodyFont
+        lblExVatValue.ForeColor = UiThemePalette.Text
+        lblExVatValue.Font = UiThemePalette.HeaderFont
+        lblVatValue.ForeColor = UiThemePalette.Text
+        lblVatValue.Font = UiThemePalette.HeaderFont
+        lblGrossCaption.ForeColor = UiThemePalette.Text
+        lblGrossCaption.Font = UiThemePalette.HeaderFont
+        lblGrossValue.ForeColor = UiThemePalette.Primary
+        lblGrossValue.Font = UiThemePalette.SectionHeaderFont
         VistaControlStyling.StyleReadOnlyBanner(pnlLegend, lblLegend)
         lblLegend.Font = UiThemePalette.CaptionFont
         VistaControlStyling.StylePrimaryButton(btnConfirm, UiDensityProfile.ErpOperational)
@@ -54,7 +68,7 @@ Public Class GoodsReceivingControl
         dgvIntake.Columns.Clear()
         Dim colProduct = dgvIntake.AddNotSortableColumn("colProduct", "Product", 145, VistaColumnKind.EllipsizableText)
         colProduct.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colProduct.FillWeight = 65.0F
+        colProduct.FillWeight = 53.0F
         colProduct.MinimumWidth = VistaDpiHelper.ScalePx(145, Me)
         colProduct.ReadOnly = True
 
@@ -94,7 +108,7 @@ Public Class GoodsReceivingControl
 
         Dim colDisc = dgvIntake.AddNotSortableColumn("colDiscrepancy", "Discrepancy Notes", 115, VistaColumnKind.EllipsizableText)
         colDisc.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colDisc.FillWeight = 35.0F
+        colDisc.FillWeight = 47.0F
         colDisc.MinimumWidth = VistaDpiHelper.ScalePx(115, Me)
         colDisc.ReadOnly = False
     End Sub
@@ -109,6 +123,7 @@ Public Class GoodsReceivingControl
         Else
             _activePo = Nothing
             dgvIntake.Rows.Clear()
+            UpdateTotalsSummary()
         End If
     End Function
 
@@ -170,12 +185,70 @@ Public Class GoodsReceivingControl
             Next
         Finally
             _suppressCellEvents = False
+            UpdateTotalsSummary()
         End Try
+    End Sub
+
+    Private Sub dgvIntake_CurrentCellDirtyStateChanged(sender As Object, e As EventArgs) Handles dgvIntake.CurrentCellDirtyStateChanged
+        If _suppressCellEvents OrElse Not dgvIntake.IsCurrentCellDirty Then Return
+        If dgvIntake.CurrentCell IsNot Nothing AndAlso dgvIntake.Columns(dgvIntake.CurrentCell.ColumnIndex).Name = "colVat" Then
+            dgvIntake.CommitEdit(DataGridViewDataErrorContexts.Commit)
+        End If
     End Sub
 
     Private Sub dgvIntake_CellValueChanged(sender As Object, e As DataGridViewCellEventArgs) Handles dgvIntake.CellValueChanged
         If _suppressCellEvents OrElse e.RowIndex < 0 Then Return
         UpdateRowVisuals(e.RowIndex)
+    End Sub
+
+    Friend Shared Function ComputeLineAmounts(
+        received As Integer,
+        unitCost As Decimal,
+        vatClass As VatTreatment,
+        vatConfig As VatConfigSnapshot) As (ExVat As Decimal, Vat As Decimal, Gross As Decimal)
+
+        If received <= 0 OrElse unitCost <= 0D Then
+            Return (0D, 0D, 0D)
+        End If
+
+        Dim roundedCost As Decimal = Math.Round(unitCost, 4, MidpointRounding.ToEven)
+        Dim gross As Decimal = Math.Round(CDec(received) * roundedCost, 2, MidpointRounding.ToEven)
+        Dim isVatRegistered As Boolean = (vatConfig IsNot Nothing AndAlso vatConfig.IsVatRegistered)
+        Dim effectiveVat As VatTreatment = If(isVatRegistered, vatClass, VatTreatment.Exempt)
+
+        If isVatRegistered AndAlso effectiveVat = VatTreatment.Vatable Then
+            Dim decomp As VatDecomposition = VatCalculator.ExtractVatInclusive(gross, vatConfig.VatRate)
+            Return (
+                Math.Round(decomp.NetExVat, 2, MidpointRounding.ToEven),
+                Math.Round(decomp.VatAmount, 2, MidpointRounding.ToEven),
+                gross)
+        End If
+
+        Return (gross, 0D, gross)
+    End Function
+
+    Private Sub UpdateTotalsSummary()
+        Dim totalExVat As Decimal = 0D
+        Dim totalVat As Decimal = 0D
+        Dim totalGross As Decimal = 0D
+
+        For Each row As DataGridViewRow In dgvIntake.Rows
+            Dim received As Integer = 0
+            Integer.TryParse(Convert.ToString(row.Cells("colReceived").Value, CultureInfo.InvariantCulture), received)
+            Dim unitCost As Decimal = 0D
+            Decimal.TryParse(Convert.ToString(row.Cells("colCost").Value, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, unitCost)
+            Dim vatClass As VatTreatment = VatTreatment.Exempt
+            [Enum].TryParse(Convert.ToString(row.Cells("colVat").Value, CultureInfo.InvariantCulture), vatClass)
+
+            Dim amounts = ComputeLineAmounts(received, unitCost, vatClass, _vatConfig)
+            totalExVat += amounts.ExVat
+            totalVat += amounts.Vat
+            totalGross += amounts.Gross
+        Next
+
+        lblExVatValue.Text = $"₱{totalExVat.ToString("N2", CultureInfo.InvariantCulture)}"
+        lblVatValue.Text = $"₱{totalVat.ToString("N2", CultureInfo.InvariantCulture)}"
+        lblGrossValue.Text = $"₱{totalGross.ToString("N2", CultureInfo.InvariantCulture)}"
     End Sub
 
     Private Sub UpdateRowVisuals(rowIdx As Integer)
@@ -192,17 +265,17 @@ Public Class GoodsReceivingControl
         Dim vatText As String = Convert.ToString(row.Cells("colVat").Value, CultureInfo.InvariantCulture)
         [Enum].TryParse(vatText, vatClass)
 
-        Dim vatAmt As Decimal = 0D
-        If _vatConfig.IsVatRegistered AndAlso vatClass = VatTreatment.Vatable AndAlso received > 0 AndAlso unitCost > 0D Then
-            Dim gross As Decimal = Math.Round(CDec(received) * unitCost, 2, MidpointRounding.ToEven)
-            vatAmt = VatCalculator.ExtractVatInclusive(gross, _vatConfig.VatRate).VatAmount
-        End If
+        Dim vatAmt As Decimal = ComputeLineAmounts(received, unitCost, vatClass, _vatConfig).Vat
         row.Cells("colVatAmt").Value = vatAmt.ToString("N2", CultureInfo.InvariantCulture)
 
         If received <> ordered Then
             row.DefaultCellStyle.BackColor = UiThemePalette.WarningBg
         Else
             row.DefaultCellStyle.BackColor = If(rowIdx Mod 2 = 0, UiThemePalette.Surface, UiThemePalette.SurfaceMuted)
+        End If
+
+        If Not _suppressCellEvents Then
+            UpdateTotalsSummary()
         End If
     End Sub
 

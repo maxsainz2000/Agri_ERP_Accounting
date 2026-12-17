@@ -195,6 +195,17 @@ Public Class ReorderSuggestionsControl
                 s.Status)
             dgvSuggestions.Rows(rowIdx).Tag = s
             dgvSuggestions.Rows(rowIdx).Cells("colSelect").ReadOnly = Not isPending
+            If Not isPending Then
+                For Each actionColName As String In {"colAccept", "colDismiss"}
+                    Dim mutedCell As New DataGridViewTextBoxCell() With {.Value = "—"}
+                    mutedCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter
+                    mutedCell.Style.ForeColor = UiThemePalette.Muted
+                    mutedCell.Style.SelectionForeColor = UiThemePalette.Muted
+                    mutedCell.Style.BackColor = UiThemePalette.SurfaceMuted
+                    dgvSuggestions.Rows(rowIdx).Cells(actionColName) = mutedCell
+                    dgvSuggestions.Rows(rowIdx).Cells(actionColName).ReadOnly = True
+                Next
+            End If
             Dim tone As VistaStatusTone = VistaStatusTone.Info
             If isPending Then
                 tone = VistaStatusTone.Warning
@@ -300,10 +311,14 @@ Public Class ReorderSuggestionsControl
 
     Private Async Sub dgvSuggestions_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgvSuggestions.CellContentClick
         If Not _canManage OrElse _reorderService Is Nothing Then Return
-        If e.RowIndex < 0 OrElse e.RowIndex >= _suggestions.Count Then Return
+        If e.RowIndex < 0 OrElse e.RowIndex >= _suggestions.Count OrElse e.ColumnIndex < 0 Then Return
 
         Dim colName As String = dgvSuggestions.Columns(e.ColumnIndex).Name
         Dim suggestion As ReorderSuggestion = _suggestions(e.RowIndex)
+        If (colName = "colAccept" OrElse colName = "colDismiss") AndAlso
+           Not String.Equals(suggestion.Status, "Pending", StringComparison.OrdinalIgnoreCase) Then
+            Return
+        End If
         Try
             If colName = "colAccept" Then
                 Dim po As PurchaseOrder = Await _reorderService.AcceptSuggestionAsync(suggestion.Id)

@@ -440,6 +440,61 @@ Namespace Controls
             End Using
         End Sub
 
+        <Fact>
+        Public Sub GoodsReceivingControl_ComputesTotalsMatchingVatCalculatorAndRebalancesFillWeights()
+            Dim vatCfg As New VatConfigSnapshot() With {.IsVatRegistered = True, .VatRate = 0.1200D}
+            Dim vatable = GoodsReceivingControl.ComputeLineAmounts(10, 1050D, VatTreatment.Vatable, vatCfg)
+            Assert.Equal(9375.00D, vatable.ExVat)
+            Assert.Equal(1125.00D, vatable.Vat)
+            Assert.Equal(10500.00D, vatable.Gross)
+
+            Dim rounded = GoodsReceivingControl.ComputeLineAmounts(1, 100.00025D, VatTreatment.Exempt, vatCfg)
+            Assert.Equal(100.00D, rounded.ExVat)
+            Assert.Equal(0.00D, rounded.Vat)
+            Assert.Equal(100.00D, rounded.Gross)
+
+            Dim nonVat = GoodsReceivingControl.ComputeLineAmounts(2, 500D, VatTreatment.Vatable, New VatConfigSnapshot() With {.IsVatRegistered = False, .VatRate = 0.1200D})
+            Assert.Equal(1000.00D, nonVat.ExVat)
+            Assert.Equal(0.00D, nonVat.Vat)
+            Assert.Equal(1000.00D, nonVat.Gross)
+
+            Dim zeroQty = GoodsReceivingControl.ComputeLineAmounts(0, 500D, VatTreatment.Vatable, vatCfg)
+            Assert.Equal((0D, 0D, 0D), zeroQty)
+
+            SessionContext.InitializeSession(1, "p_clerk", UserRole.ProcurementClerk, PermissionCodes.AllCodes)
+            Using ctrl As New GoodsReceivingControl()
+                ctrl.LoadPreviewSampleData(UserRole.ProcurementClerk)
+                Dim lblExVat As Label = DirectCast(ctrl.Controls.Find("lblExVatValue", True)(0), Label)
+                Dim lblVat As Label = DirectCast(ctrl.Controls.Find("lblVatValue", True)(0), Label)
+                Dim lblGross As Label = DirectCast(ctrl.Controls.Find("lblGrossValue", True)(0), Label)
+                Dim grid As DataGridView = DirectCast(ctrl.Controls.Find("dgvIntake", True)(0), DataGridView)
+
+                Assert.Equal("₱17,375.00", lblExVat.Text)
+                Assert.Equal("₱1,125.00", lblVat.Text)
+                Assert.Equal("₱18,500.00", lblGross.Text)
+                Assert.Equal(53.0F, grid.Columns("colProduct").FillWeight)
+                Assert.Equal(47.0F, grid.Columns("colDiscrepancy").FillWeight)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub ReorderSuggestionsControl_NonPendingRows_UseMutedReadOnlyActionCells()
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
+            Using ctrl As New ReorderSuggestionsControl()
+                ctrl.LoadPreviewSampleData(UserRole.Manager)
+                Dim grid As DataGridView = DirectCast(ctrl.Controls.Find("dgvSuggestions", True)(0), DataGridView)
+
+                Assert.IsType(Of DataGridViewButtonCell)(grid.Rows(0).Cells("colAccept"))
+                Assert.IsType(Of DataGridViewButtonCell)(grid.Rows(0).Cells("colDismiss"))
+
+                For Each colName As String In {"colAccept", "colDismiss"}
+                    Dim cell = Assert.IsType(Of DataGridViewTextBoxCell)(grid.Rows(1).Cells(colName))
+                    Assert.True(cell.ReadOnly)
+                    Assert.Equal("—", Convert.ToString(cell.Value))
+                Next
+            End Using
+        End Sub
+
         Private NotInheritable Class StubTx
             Implements IPurchasingTransaction
 

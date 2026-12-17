@@ -2,19 +2,19 @@
 
 * **Policy:** Opt-in, non-blocking UX/craft advisory pass ([`ux_advisory_rubric.md`](../../.agents/skills/vista-winforms-design/references/ux_advisory_rubric.md)). Only decided rows (`Approved`, `Dismissed`, `Deferred`, `Implemented`) are committed here; raw `Pending` drafts stay in conversation artifacts.
 * **Pre-Defense Freeze Date:** `2027-01-15` (10 days before Jan 25–29, 2027 defense)
-* **WIP Cap:** `Pending <= 10` (`Pending = 0`, `Approved = 0`, `Implemented = 18`, `Deferred = 6`, `Dismissed = 0`)
-* **Metrics:** `batches_run = 2` | `unique_pngs_evaluated = 10` | `defect_escalations = 0` | `false_positive_harness = 0`
+* **WIP Cap:** `Pending <= 10` (`Pending = 0`, `Approved = 0`, `Implemented = 21`, `Deferred = 6`, `Dismissed = 0`)
+* **Metrics:** `batches_run = 3` | `unique_pngs_evaluated = 16` | `defect_escalations = 0` | `false_positive_harness = 0`
 
 ---
 
 ## Queue / Next Batch
 
 * **Tier A — Pilot (`10` PNGs / `8` logical screens):** **Completed** (`2026-12-16`, `HEAD f6f2655`, verified through `4c9e578`).
-* **Tier B — Defense-Playbook Core (`~15–20` distinct screens/dialogs from [`defense_demo_playbook.md`](defense_demo_playbook.md), freeze `2027-01-15`):** **Queued** (awaiting manual trigger; skip any alias listed below):
-  * `VISTA.Procurement`: `PurchasingDashboardControl`, `GoodsReceivingControl`, `ReorderSuggestionsControl`, `VendorReturnHistoryDialog`
-  * `VISTA.Inventory`: `ProductDetailDialog` (Stock Batches tab), `ExpiryMonitorControl`
-  * `VISTA.PointOfSale`: `ShiftManagementControl`, `EWalletPaymentDialog`, `TransactionHistoryControl`, `VoidTransactionDialog`, `ReceiptPreviewDialog`
-  * `VISTA.Accounting`: `GeneralLedgerControl` (incl. `TrialBalance`), `FinancialStatementsControl` (Balance Sheet / Cash Flow / Aging), `FinancialPeriodsDialog`, `BirTaxAndReliefCompositeControl` (2550M / RELIEF / Tax Settings), `ActivityLogsControl`, `DatabaseBackupControl`
+* **Tier B — Defense-Playbook Core (`~15–20` distinct screens/dialogs from [`defense_demo_playbook.md`](defense_demo_playbook.md), freeze `2027-01-15`):**
+  * **Batch 1 (`6` screens — `VISTA.Procurement` + `VISTA.Inventory`):** **Completed** (`2026-12-16`, `HEAD 3fa3208`: `PurchasingDashboardControl`, `GoodsReceivingControl`, `ReorderSuggestionsControl`, `VendorReturnHistoryDialog`, `ProductDetailDialog`, `ExpiryMonitorControl`).
+  * **Batches 2–3 (`11` screens remaining — queued, awaiting manual trigger; skip any alias listed below):**
+    * `VISTA.PointOfSale`: `ShiftManagementControl`, `EWalletPaymentDialog`, `TransactionHistoryControl`, `VoidTransactionDialog`, `ReceiptPreviewDialog`
+    * `VISTA.Accounting`: `GeneralLedgerControl` (incl. `TrialBalance`), `FinancialStatementsControl` (Balance Sheet / Cash Flow / Aging), `FinancialPeriodsDialog`, `BirTaxAndReliefCompositeControl` (2550M / RELIEF / Tax Settings), `ActivityLogsControl`, `DatabaseBackupControl`
 * **Tier C — Remaining Backlog (`~70` unique PNGs):** **Deferred (post-defense)**.
 * **Post-Defense Harness Note:** `preview_ui.ps1` forces `ClientSize = 1280×720` (`1012px` inner width), whereas live `1280×720` outer frames expose `1264×681` (`996px` inner / `979px` with vertical scrollbar). Evaluate aligning the preview harness with live client-size bounds post-defense.
 * **Alias Map (Same-App `PreviewHarness.vb` Duplicates — Skip Alias Keys):**
@@ -56,3 +56,6 @@
 | `ADV-021` | `VISTA.Accounting\|OwnerDashboardControl\|Screen\|populated` | `acc_OwnerDashboardControl_1280x720.png` | Stronger contrast/spacing on primary KPI caption inside 2×2 cards | Visual Hierarchy & Spacing | Visual / Layout Craft | Post-Defense Backlog | 1 screen (`Accounting`) | `S` | `Deferred` | `f6f2655` | `ad27b9cf840e` | `2026-12-16` | Post-defense |
 | `ADV-022` | `VISTA.Accounting\|TamperAuditControl\|Screen\|populated` | `acc_TamperAuditControl_1280x720.png` | `Owner`-aware pre-scan status copy gated on `btnVerifyChain.Visible` | Form Ergonomics & Affordances | Visual / Layout Craft | Quick Wins | 1 screen (`Accounting`) | `S` | `Implemented` | `f6f2655` | `f14521894e6b` | `2026-12-16 / fa509ed` | No auto-scan on load (write-guarded) |
 | `ADV-023` | `VISTA.Accounting\|TamperAuditControl\|Screen\|populated` | `acc_TamperAuditControl_1280x720.png` | Human-format `Tamper Kind` (`colKind` `140 -> 170`) and rename `Service` -> `Check Source` | Workflow & Task Speed | Visual / Layout Craft | Post-Defense Backlog | 1 screen (`Accounting`) | `S` | `Implemented` | `f6f2655` | `f14521894e6b` | `2026-12-16 / fa509ed` | Raw DB, `TamperDetailDialog`, and CSV/PDF untouched |
+| `ADV-024` | `VISTA.Procurement\|GoodsReceivingControl\|Screen\|populated` | `pur_GoodsReceivingControl_1280x720.png` | Read-only footer strip (`Ex-VAT Subtotal`, `Total VAT`, `Gross Total`) using `Decimal` + `ToEven` + `VatCalculator` | Workflow & Task Speed | Micro-UX / Interaction | Worth Discussing | 1 screen (`Procurement`) | `M` | `Implemented` | `3fa3208` | `3a73f7250ccf` | `2026-12-16` | Commits `colVat` edits immediately via `CurrentCellDirtyStateChanged` |
+| `ADV-025` | `VISTA.Procurement\|GoodsReceivingControl\|Screen\|populated` | `pur_GoodsReceivingControl_1280x720.png` | Rebalance `colProduct` / `colDiscrepancy` `FillWeight` (`65/35 -> 53/47`) so `"2 kg torn sacks rejected"` fits | Visual Hierarchy & Spacing | Visual / Layout Craft | Quick Wins | 1 screen (`Procurement`) | `S` | `Implemented` | `3fa3208` | `3a73f7250ccf` | `2026-12-16` | Preserves `"Complete Fertilizer 14-14-14"` and `895px` min width |
+| `ADV-026` | `VISTA.Procurement\|ReorderSuggestionsControl\|Screen\|populated` | `pur_ReorderSuggestionsControl_1280x720.png` | Guard `colAccept`/`colDismiss` for `Pending`-only and render muted `"—"` `DataGridViewTextBoxCell` on non-`Pending` rows | Form Ergonomics & Affordances | Micro-UX / Interaction | Worth Discussing | 1 screen (`Procurement`) | `M` | `Implemented` | `3fa3208` | `6d35bc5511c7` | `2026-12-16` | Matches `ReorderService` `Pending`-only guard |
