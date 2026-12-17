@@ -128,7 +128,7 @@ Partial Class AddCatalogProductDialog
         Me.lblUnitCost.AutoSize = True
         Me.lblUnitCost.Margin = New System.Windows.Forms.Padding(0, 4, 12, 8)
         Me.lblUnitCost.Name = "lblUnitCost"
-        Me.lblUnitCost.Text = "Last Unit Cost *"
+        Me.lblUnitCost.Text = "Last Unit Cost (₱) *"
 
         Me.nudUnitCost.Anchor = System.Windows.Forms.AnchorStyles.Left
         Me.nudUnitCost.DecimalPlaces = 2

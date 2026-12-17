@@ -56,20 +56,24 @@ Public Class VendorDirectoryControl
 
     Private Sub ConfigureGrid()
         dgvVendors.Columns.Clear()
-        dgvVendors.AddNotSortableColumn("colName", "Supplier Name", VistaDpiHelper.ScalePx(200, Me), VistaColumnKind.EllipsizableText)
-        dgvVendors.AddNotSortableColumn("colContact", "Contact Person", VistaDpiHelper.ScalePx(145, Me), VistaColumnKind.EllipsizableText)
-        dgvVendors.AddNotSortableColumn("colPhone", "Phone", VistaDpiHelper.ScalePx(120, Me), VistaColumnKind.CriticalData)
-        dgvVendors.AddNotSortableColumn("colEmail", "Email", VistaDpiHelper.ScalePx(195, Me), VistaColumnKind.EllipsizableText)
+        dgvVendors.AddNotSortableColumn("colName", "Supplier Name", VistaDpiHelper.ScalePx(180, Me), VistaColumnKind.EllipsizableText)
+        dgvVendors.AddNotSortableColumn("colContact", "Contact Person", VistaDpiHelper.ScalePx(132, Me), VistaColumnKind.EllipsizableText)
+        dgvVendors.AddNotSortableColumn("colPhone", "Phone", VistaDpiHelper.ScalePx(110, Me), VistaColumnKind.CriticalData)
+        dgvVendors.AddNotSortableColumn("colEmail", "Email", VistaDpiHelper.ScalePx(168, Me), VistaColumnKind.EllipsizableText)
 
-        Dim colLead = dgvVendors.AddNotSortableColumn("colLead", "Lead (d)", VistaDpiHelper.ScalePx(76, Me), VistaColumnKind.CriticalData)
+        Dim colLead = dgvVendors.AddNotSortableColumn("colLead", "Lead (d)", VistaDpiHelper.ScalePx(72, Me), VistaColumnKind.CriticalData)
         colLead.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
         colLead.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        dgvVendors.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(88, Me), VistaColumnKind.CriticalData)
+        Dim colTerms = dgvVendors.AddNotSortableColumn("colTerms", "Terms (d)", VistaDpiHelper.ScalePx(80, Me), VistaColumnKind.CriticalData)
+        colTerms.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight
+        colTerms.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight
 
-        Dim colNotes = dgvVendors.AddNotSortableColumn("colNotes", "Notes", 120, VistaColumnKind.EllipsizableText)
+        dgvVendors.AddNotSortableColumn("colStatus", "Status", VistaDpiHelper.ScalePx(80, Me), VistaColumnKind.CriticalData)
+
+        Dim colNotes = dgvVendors.AddNotSortableColumn("colNotes", "Notes", 110, VistaColumnKind.EllipsizableText)
         colNotes.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colNotes.MinimumWidth = VistaDpiHelper.ScalePx(120, Me)
+        colNotes.MinimumWidth = VistaDpiHelper.ScalePx(110, Me)
     End Sub
 
     Public Async Function RefreshDataAsync() As Task
@@ -94,9 +98,9 @@ Public Class VendorDirectoryControl
     Public Sub LoadPreviewSampleData(role As UserRole)
         ApplyRolePermissions(role)
         _vendors = New List(Of Vendor) From {
-            New Vendor() With {.Id = 1, .Name = "AgriChem Supplies", .ContactPerson = "Juan dela Cruz", .Phone = "09171234567", .Email = "sales@agrichemsupplies.ph", .DefaultLeadTimeDays = 5, .Notes = "Pesticides & fertilizers"},
-            New Vendor() With {.Id = 2, .Name = "FarmFresh Seeds Corp.", .ContactPerson = "Maria Santos", .Phone = "09189876543", .Email = "orders@farmfreshseeds.ph", .DefaultLeadTimeDays = 7, .Notes = "Certified seeds"},
-            New Vendor() With {.Id = 3, .Name = "Golden Feeds Trading", .ContactPerson = "Pedro Reyes", .Phone = "09205551234", .Email = "info@goldenfeedstrading.ph", .DefaultLeadTimeDays = 3, .Notes = "Livestock feeds"}
+            New Vendor() With {.Id = 1, .Name = "AgriChem Supplies", .ContactPerson = "Juan dela Cruz", .Phone = "09171234567", .Email = "sales@agrichemsupplies.ph", .DefaultLeadTimeDays = 5, .PaymentTermsDays = 30, .Notes = "Pesticides & fertilizers"},
+            New Vendor() With {.Id = 2, .Name = "FarmFresh Seeds Corp.", .ContactPerson = "Maria Santos", .Phone = "09189876543", .Email = "orders@farmfreshseeds.ph", .DefaultLeadTimeDays = 7, .PaymentTermsDays = 15, .Notes = "Certified seeds"},
+            New Vendor() With {.Id = 3, .Name = "Golden Feeds Trading", .ContactPerson = "Pedro Reyes", .Phone = "09205551234", .Email = "info@goldenfeedstrading.ph", .DefaultLeadTimeDays = 3, .PaymentTermsDays = 45, .Notes = "Livestock feeds"}
         }
         BindGrid()
     End Sub
@@ -132,6 +136,7 @@ Public Class VendorDirectoryControl
                 v.Phone,
                 If(v.Email, String.Empty),
                 v.DefaultLeadTimeDays,
+                v.PaymentTermsDays,
                 If(v.IsDeleted, "Archived", "Active"),
                 If(v.Notes, String.Empty))
             dgvVendors.Rows(rowIdx).Cells("colStatus").ApplyStatusCellStyle(If(v.IsDeleted, VistaStatusTone.Info, VistaStatusTone.Success))

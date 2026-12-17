@@ -138,7 +138,7 @@ Public Class VendorCatalogControl
                 entry.LastUnitCost.ToString("0.00", CultureInfo.InvariantCulture),
                 If(entry.Notes, String.Empty),
                 "Save",
-                If(entry.IsDeleted, "Restore", "Remove"))
+                If(entry.IsDeleted, "Restore", "Archive"))
             If entry.IsDeleted Then
                 dgvCatalog.Rows(rowIdx).DefaultCellStyle.ForeColor = UiThemePalette.Muted
             End If

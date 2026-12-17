@@ -124,6 +124,16 @@ Namespace Domain
         Public Property Unit As String
         Public Property MinimumThreshold As Integer
         Public Property RowVersion As ULong
+
+        Public ReadOnly Property DisplayLabel As String
+            Get
+                Dim cleanSku As String = If(Sku, String.Empty).Trim()
+                Dim cleanName As String = If(Name, String.Empty).Trim()
+                If String.IsNullOrEmpty(cleanSku) Then Return cleanName
+                If String.IsNullOrEmpty(cleanName) Then Return cleanSku
+                Return $"{cleanSku} — {cleanName}"
+            End Get
+        End Property
     End Class
 
     Public Class CurrentStockDto

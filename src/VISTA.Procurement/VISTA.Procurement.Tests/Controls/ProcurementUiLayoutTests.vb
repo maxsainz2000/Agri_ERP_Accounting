@@ -521,6 +521,101 @@ Namespace Controls
             End Using
         End Sub
 
+        <Fact>
+        Public Sub VendorCatalogControl_ArchiveButtonMatchesColumnHeader()
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
+            Using ctrl As New VendorCatalogControl()
+                ctrl.LoadPreviewSampleData(UserRole.Manager)
+                Dim dgv As DataGridView = Assert.Single(ctrl.Controls.Find("dgvCatalog", True).OfType(Of DataGridView)())
+                Assert.Equal("Archive", dgv.Columns("colRemove").HeaderText)
+                Assert.True(dgv.Rows.Count >= 1)
+                Assert.Equal("Archive", Convert.ToString(dgv.Rows(0).Cells("colRemove").Value))
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub VendorEditorDialog_StacksTaxIdAboveSeparateLeadAndTermsRows()
+            Dim vendorSvc As New VendorService(New StubTxRunner(), New StubCatalogStore())
+            Using dlg As New VendorEditorDialog(vendorSvc)
+                Dim tlp As TableLayoutPanel = Assert.Single(dlg.Controls.Find("tlpFields", True).OfType(Of TableLayoutPanel)())
+                Dim lblTaxId As Control = Assert.Single(dlg.Controls.Find("lblTaxId", True))
+                Dim lblLead As Control = Assert.Single(dlg.Controls.Find("lblLeadTime", True))
+                Dim lblTerms As Control = Assert.Single(dlg.Controls.Find("lblPaymentTerms", True))
+
+                Dim taxRow As Integer = tlp.GetRow(lblTaxId)
+                Dim leadRow As Integer = tlp.GetRow(lblLead)
+                Dim termsRow As Integer = tlp.GetRow(lblTerms)
+
+                Assert.True(taxRow < leadRow, $"Expected TIN row ({taxRow}) before Lead Time row ({leadRow}).")
+                Assert.True(leadRow < termsRow, $"Expected Lead Time row ({leadRow}) before Payment Terms row ({termsRow}).")
+                Assert.NotEqual(leadRow, termsRow)
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub VendorDirectoryControl_ShowsTermsColumnWithin940PxWidthBudget()
+            SessionContext.InitializeSession(1, "manager", UserRole.Manager, PermissionCodes.AllCodes)
+            Using ctrl As New VendorDirectoryControl()
+                ctrl.LoadPreviewSampleData(UserRole.Manager)
+                Dim dgv As DataGridView = Assert.Single(ctrl.Controls.Find("dgvVendors", True).OfType(Of DataGridView)())
+
+                Dim leadCol As DataGridViewColumn = dgv.Columns("colLead")
+                Dim termsCol As DataGridViewColumn = dgv.Columns("colTerms")
+                Assert.NotNull(termsCol)
+                Assert.Equal("Terms (d)", termsCol.HeaderText)
+                Assert.Equal(leadCol.Index + 1, termsCol.Index)
+                Assert.Equal(DataGridViewContentAlignment.MiddleRight, termsCol.DefaultCellStyle.Alignment)
+                Assert.Equal(DataGridViewContentAlignment.MiddleRight, termsCol.HeaderCell.Style.Alignment)
+
+                Assert.Equal(3, dgv.Rows.Count)
+                Assert.Equal(30, Convert.ToInt32(dgv.Rows(0).Cells("colTerms").Value))
+                Assert.Equal(15, Convert.ToInt32(dgv.Rows(1).Cells("colTerms").Value))
+                Assert.Equal(45, Convert.ToInt32(dgv.Rows(2).Cells("colTerms").Value))
+
+                Dim totalMinWidth As Integer = 0
+                For Each col As DataGridViewColumn In dgv.Columns
+                    totalMinWidth += If(col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, col.MinimumWidth, col.Width)
+                Next
+                Assert.True(totalMinWidth <= 940, $"Total min-width {totalMinWidth}px exceeds 940px budget.")
+            End Using
+        End Sub
+
+        <Fact>
+        Public Sub AddCatalogProductDialog_ShowsCurrencyLabelAndSkuDisplayLabel()
+            Dim dtoNormal As New ProductLookupDto() With {.Id = 1, .Sku = "  FERT-001 ", .Name = " Complete Fertilizer 14-14-14 "}
+            Assert.Equal("FERT-001 — Complete Fertilizer 14-14-14", dtoNormal.DisplayLabel)
+
+            Dim dtoBlankSku As New ProductLookupDto() With {.Id = 2, .Sku = "   ", .Name = "Urea 46-0-0"}
+            Assert.Equal("Urea 46-0-0", dtoBlankSku.DisplayLabel)
+
+            Dim products As IReadOnlyList(Of ProductLookupDto) = New ProductLookupDto() {
+                New ProductLookupDto() With {.Id = 1, .Sku = "FERT-001", .Name = "Complete Fertilizer 14-14-14"},
+                New ProductLookupDto() With {.Id = 2, .Sku = "SEED-001", .Name = "Hybrid Rice RC222"}
+            }
+            Dim vpSvc As New VendorProductService(New StubTxRunner(), New StubCatalogStore())
+
+            Using dlg As New AddCatalogProductDialog(vpSvc, 1, "AgriChem Supplies", products)
+                Dim lblCost As Control = Assert.Single(dlg.Controls.Find("lblUnitCost", True))
+                Assert.Equal("Last Unit Cost (₱) *", lblCost.Text)
+
+                Dim lst As ListBox = Assert.Single(dlg.Controls.Find("lstProducts", True).OfType(Of ListBox)())
+                Dim txtSearch As TextBox = Assert.Single(dlg.Controls.Find("txtSearch", True).OfType(Of TextBox)())
+
+                Assert.Equal(2, lst.Items.Count)
+                Assert.Equal("FERT-001 — Complete Fertilizer 14-14-14", lst.GetItemText(lst.Items(0)))
+
+                txtSearch.Text = "SEED-001"
+                Assert.Single(lst.Items)
+                Dim bySku As ProductLookupDto = Assert.IsType(Of ProductLookupDto)(lst.SelectedItem)
+                Assert.Equal(2, bySku.Id)
+
+                txtSearch.Text = "Fertilizer"
+                Assert.Single(lst.Items)
+                Dim byName As ProductLookupDto = Assert.IsType(Of ProductLookupDto)(lst.SelectedItem)
+                Assert.Equal(1, byName.Id)
+            End Using
+        End Sub
+
         Private NotInheritable Class StubTx
             Implements IPurchasingTransaction
 

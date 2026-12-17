@@ -56,7 +56,7 @@ Public Class AddCatalogProductDialog
             .ToList()
 
         lstProducts.DataSource = Nothing
-        lstProducts.DisplayMember = "Name"
+        lstProducts.DisplayMember = NameOf(ProductLookupDto.DisplayLabel)
         lstProducts.ValueMember = "Id"
         lstProducts.DataSource = filtered
     End Sub
