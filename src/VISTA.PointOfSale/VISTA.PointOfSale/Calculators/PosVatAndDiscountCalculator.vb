@@ -74,7 +74,18 @@ Namespace Calculators
                 Next
 
                 Dim lastRemaining As Decimal = cartDiscountAmount - allocatedSoFar
-                If lastRemaining <= grossAmounts(n - 1) Then
+                If lastRemaining < 0D Then
+                    allocated(n - 1) = 0D
+                    Dim excess As Decimal = -lastRemaining
+                    For j As Integer = n - 2 To 0 Step -1
+                        If excess <= 0D Then Exit For
+                        If allocated(j) > 0D Then
+                            Dim takeBack As Decimal = Math.Min(allocated(j), excess)
+                            allocated(j) -= takeBack
+                            excess -= takeBack
+                        End If
+                    Next
+                ElseIf lastRemaining <= grossAmounts(n - 1) Then
                     allocated(n - 1) = lastRemaining
                 Else
                     allocated(n - 1) = grossAmounts(n - 1)
@@ -202,7 +213,11 @@ Namespace Calculators
             Dim refundNet As Decimal = Math.Min(remRefund, rawRefund)
             Dim rawGross As Decimal = Math.Round(CDec(qtyReturned) * origLine.UnitPrice, 2, MidpointRounding.ToEven)
             Dim grossRev As Decimal = Math.Min(remGross, rawGross)
-            Dim discountRev As Decimal = grossRev - refundNet
+            Dim rawDiscountRev As Decimal = grossRev - refundNet
+            Dim maxDiscountRev As Decimal = Math.Max(0D, Math.Min(remDiscount, grossRev))
+            Dim discountRev As Decimal = Math.Max(0D, Math.Min(maxDiscountRev, rawDiscountRev))
+            refundNet = Math.Max(0D, Math.Min(remRefund, grossRev - discountRev))
+            discountRev = grossRev - refundNet
 
             Dim vatableRev As Decimal = 0D
             Dim exemptRev As Decimal = 0D
