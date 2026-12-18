@@ -1,7 +1,7 @@
 # VISTA Poteto Pyramid Hardening Plan (3-Phase Incremental Roadmap)
 
-**Status:** Proposed — Pending Independent Review  
-**Scope:** 3 incremental phases landing as 3 separate atomic local commits (`chore:`, `test:`, `docs:`), each passing all applicable verification gates before committing.
+**Status:** Revised — Pending Final Go/No-Go Approval  
+**Scope:** 3 incremental phases landing as 3 separate atomic local commits (`chore:`, `fix:`, `docs:`), each passing all applicable verification gates before committing.
 
 ## Explicitly Deferred (Out of Scope for This Roadmap)
 
@@ -12,116 +12,109 @@
 
 ## Verified Read-Only Phase 1 Audit Baseline
 
-Audited scope: `400` `.vb` files (`src/` non-`obj/`, non-`bin/`, non-`*.Tests/`, non-`Shared/` app files + canonical `shared-primitives/`), `58,105` code lines, `120` regular comment lines (`0.21%`).
+Audited scope: **`365`** `.vb` files (`330` non-`Shared/` app files under `src/` + `35` canonical `shared-primitives/` files = `262` non-Designer `.vb` + `103` `.Designer.vb`), `58,105` code lines, `120` regular comment lines (`0.21%`), `280` XML doc lines.
 
 | Audit Category | Baseline Findings | Planned Action |
 | :--- | :--- | :--- |
 | Workaround / stale comments (`TODO`, `FIXME`, `HACK`, `WORKAROUND`, `KLUDGE`, `XXX`, `TEMP HACK`) | `0` hits | Enforce `0`-tolerance static check |
-| `Double` / `Single` in finance & domain folders (`Calculators/`, `Services/`, `Repositories/`, `Domain/`, `Shared/Finance/`) | `0` hits (`19` non-monetary hits strictly in GDI+ printing, chart ratios, QuestPDF weights, `DataGridView.FillWeight`, aspect-ratio math, WCAG luminance, retry jitter) | Enforce `0` hits in finance/domain paths |
-| Raw `DateTime` / `Date` `.Now` / `.UtcNow` / `.Today` outside `ManilaBusinessClock.vb` | `0` `.Now`/`.Today` hits; **`3` real `DateTime.UtcNow` weeds**:<br>1. `src/VISTA.Accounting/VISTA.Accounting/Calculators/WhatThisMeansCalculator.vb` (L155)<br>2. `shared-primitives/Exporting/ReportDocumentSpec.vb` (L28)<br>3. `shared-primitives/Security/ActivityLogWriter.vb` (L60, `ActivityLogEntry.OccurredAtUtc`)<br>*(4 hits in `shared-primitives/UI/WinFormsIdleMonitor.vb` L24, L45, L61, L82 are wall-clock UI idle tracking)* | Fix all `3` weeds to use `ManilaBusinessClock.UtcNow()`; allowlist `WinFormsIdleMonitor.vb`; enforce `0` hits elsewhere |
-| Raw `New MySqlConnection(...)` outside `DbConnectionFactory.vb` | `1` hit: `src/VISTA.Accounting/VISTA.Accounting/Repositories/DatabaseBackupExecutor.vb` (L226, dedicated non-pooled `Pooling = False; DefaultCommandTimeout = 300` consistent-snapshot backup) | Allowlist `DatabaseBackupExecutor.vb`; enforce `0` hits elsewhere |
-| Hardcoded colors outside `UiThemePalette.vb` | `0` hits for `Color.FromArgb`, `ColorTranslator`, `SystemColors.*` (`.vb` and `.Designer.vb`); `19` hits for `Color.White` on dark primary headers/buttons | Enforce `0` hits for `Color.FromArgb` / `ColorTranslator` / `SystemColors.*` and any named `Color.*` outside `{Empty, Transparent, White}` |
+| `Double` / `Single` in finance & domain folders (`Calculators/`, `Services/`, `Repositories/`, `Domain/`, `Finance/`) | `0` `As Double/Single`/`CDbl`/`CSng` hits (`22` deduped hits across `7` non-finance files: `WinFormsReceiptPrinter.vb`, `SpendBarChartControl.vb`, `DeadlockRetryHelper.vb`, `VistaA4ReportTemplate.vb`, `DataGridViewAntiSlopExtensions.vb`, `ReportPreviewDialog.vb`, `VistaDpiHelper.vb`). Under the expanded float rule (`R`/`F` literals + `TypeOf ... Is Double\|Single`), **`2` hits** exist in finance/service/repo paths:<br>1. `src/VISTA.PointOfSale/VISTA.PointOfSale/Services/PosNotificationQueryService.vb` (L78: `> 12.0R`)<br>2. `src/VISTA.Accounting/VISTA.Accounting/Repositories/DatabaseBackupExecutor.vb` (L415: `TypeOf value Is Double OrElse TypeOf value Is Single` SQL dump serializer) | Fix `PosNotificationQueryService.vb:78` to `TimeSpan.FromHours(12)`; allowlist `DatabaseBackupExecutor.vb`; enforce `0` hits elsewhere |
+| Raw system clock (`DateTime`/`Date`/`DateTimeOffset`/`DateAndTime` `.Now`/`.UtcNow`/`.Today`) outside `ManilaBusinessClock.vb` | `0` `.Now`/`.Today` hits; **`3` real `DateTime.UtcNow` weeds**:<br>1. `src/VISTA.Accounting/VISTA.Accounting/Calculators/WhatThisMeansCalculator.vb` (L155)<br>2. `shared-primitives/Exporting/ReportDocumentSpec.vb` (L28)<br>3. `shared-primitives/Security/ActivityLogWriter.vb` (L60, `ActivityLogEntry.OccurredAtUtc`)<br>*(4 hits in `shared-primitives/UI/WinFormsIdleMonitor.vb` L24, L45, L61, L82 are wall-clock UI idle tracking)* | Fix all `3` weeds to use `ManilaBusinessClock.UtcNow()`; allowlist `WinFormsIdleMonitor.vb`; enforce `0` hits elsewhere |
+| Raw `New (MySqlConnector.)?MySqlConnection(...)` outside `DbConnectionFactory.vb` | `1` hit: `src/VISTA.Accounting/VISTA.Accounting/Repositories/DatabaseBackupExecutor.vb` (L226, dedicated non-pooled `Pooling = False; DefaultCommandTimeout = 300` consistent-snapshot backup) | Allowlist `DatabaseBackupExecutor.vb`; enforce `0` hits elsewhere |
+| Hardcoded colors outside `UiThemePalette.vb` | `0` hits for `Color.FromArgb`, `ColorTranslator`, `SystemColors.*` (`.vb` and `.Designer.vb`); `19` hits for `Color.White`; `2` false-positive identifier matches (`colOr.` in `TransactionHistoryControl.vb:273-274`) | Enforce `0` hits for `Color.FromArgb`/`ColorTranslator`/`SystemColors.*` and case-insensitive `Color.*` outside `{Empty, Transparent, White}` (excluding exact `colOr.`) |
 | `AutoScaleMode` non-`Dpi` (`Font`, `None`, `Inherit`) | `0` hits across all `.vb` and `.Designer.vb` files | Enforce `0` hits repo-wide |
-| `Math.Round(...)` without `MidpointRounding.ToEven` in finance & domain folders | `0` hits (`2` non-financial hits: `shared-primitives/Data/DeadlockRetryHelper.vb:87` and `shared-primitives/UI/VistaDpiHelper.vb:19`) | Enforce `0` hits in finance/domain paths |
-| `Application.DoEvents()` & SQL `$"..."` interpolation into `CommandText` / `New MySqlCommand` | `DoEvents`: `PreviewHarness.vb` (`4`) & `VistaLayoutAuditor.vb` (`1`). SQL `$"..."`: `DatabaseBackupExecutor.vb` (L269, L306 backtick-escaped DDL dump queries) | Enforce `0` hits outside those allowlisted files |
+| `(Math\|Decimal).Round(...)` without `MidpointRounding.ToEven` across non-Designer `.vb` | `2` legitimate non-financial hits: `shared-primitives/Data/DeadlockRetryHelper.vb:87` and `shared-primitives/UI/VistaDpiHelper.vb:19` (`AwayFromZero` DPI scaling) | Allowlist `DeadlockRetryHelper.vb` & `VistaDpiHelper.vb`; enforce `0` hits across all other non-Designer `.vb` |
+| `Application.DoEvents()` | `Preview/PreviewHarness.vb` (`4` modules) and `shared-primitives/UI/VistaLayoutAuditor.vb` (`1`) | Allowlist those `5` files; enforce `0` hits elsewhere |
+| Multiline SQL `$"..."` interpolation into `CommandText = ...` / `New MySqlCommand(...)` | `4` audited safe internal-clause/DDL builder files: `DatabaseBackupExecutor.vb`, `GeneralLedgerStore.vb`, `PosShiftAndPaymentIntentStore.vb`, `ReorderStore.vb` | Narrow allowlist for those `4` files; enforce `0` hits elsewhere (or drop if multiline VB continuation proves brittle) |
 
 ---
 
-## Phase 1 — Deterministic Guardrails, Clock Cleanup & Unified Gate Runner
+## Phase 1 — Deterministic Guardrails, Clock/Float Cleanup & Unified Gate Runner
 
-**Target Commit:** Atomic Commit 1 (`chore: add static code-invariant guardrails, clock fixes, and check_all runner`)
+**Target Commit:** Atomic Commit 1 (`chore: add static code-invariant guardrails, clock/float fixes, and check_all runner`)
 
-### 1.1 Fix the 3 `DateTime.UtcNow` Weeds
+### 1.1 Fix the 3 `DateTime.UtcNow` Weeds + 1 Float Literal Weed
 - `src/VISTA.Accounting/VISTA.Accounting/Calculators/WhatThisMeansCalculator.vb` (L155): import `VISTA.Shared.Data` and replace `DateTime.UtcNow` with `ManilaBusinessClock.UtcNow()`.
 - `shared-primitives/Exporting/ReportDocumentSpec.vb` (L28): import `VISTA.Shared.Data` and change `Public Property GeneratedAtUtc As DateTime = DateTime.UtcNow` to `= ManilaBusinessClock.UtcNow()`.
 - `shared-primitives/Security/ActivityLogWriter.vb` (L60, already imports `VISTA.Shared.Data`): change `Public Property OccurredAtUtc As DateTime = DateTime.UtcNow` to `= ManilaBusinessClock.UtcNow()`.
-- Run `powershell -File scripts/verify_shared_primitives.ps1 -Sync` to mirror canonical updates identically across all `4` `src/<Mod>/<Mod>/Shared/` trees.
+- `src/VISTA.PointOfSale/VISTA.PointOfSale/Services/PosNotificationQueryService.vb` (L78): replace `(nowUtc - openShift.OpenedAtUtc).TotalHours > 12.0R` with `(nowUtc - openShift.OpenedAtUtc) > TimeSpan.FromHours(12)`.
+- Run `powershell -ExecutionPolicy Bypass -File scripts/verify_shared_primitives.ps1 -Sync` to mirror canonical updates identically across all `4` `src/<Mod>/<Mod>/Shared/` trees.
 
 ### 1.2 Clock Override Unit Tests (Non-Parallel Isolation)
-- All `4` test assemblies already enforce `<Assembly: CollectionBehavior(DisableTestParallelization:=True)>` in `AssemblyInfo.vb`, and `ManilaBusinessClockTests` implements `IDisposable` calling `ManilaBusinessClock.ResetClock()` in `New()` and `Dispose()`.
-- Add `<Collection("SessionContext")>` to `ManilaBusinessClockTests` and add `<Fact> DefaultTimestampInitializers_HonorManilaBusinessClockOverride` verifying both `New ReportDocumentSpec().GeneratedAtUtc` and `New ActivityLogEntry().OccurredAtUtc` honor `ManilaBusinessClock.SetUtcNowProvider(...)` inside a `Try ... Finally ManilaBusinessClock.ResetClock() End Try` block. Mirror `ManilaBusinessClockTests.vb` identically across all `4` `src/<Mod>/<Mod>.Tests/Shared/ManilaBusinessClockTests.vb` files.
-- Add a `<Fact>` in `src/VISTA.Accounting/VISTA.Accounting.Tests/Calculators/AccountingCalculatorAndExportTests.vb` (already in `<Collection("SessionContext")>`) asserting `WhatThisMeansCalculator` honors `ManilaBusinessClock.SetUtcNowProvider(...)` when `snapshot.AsOfUtc = DateTime.MinValue`, restoring `ManilaBusinessClock.ResetClock()` in a `Finally` block.
+- Serial safety across tests modifying `ManilaBusinessClock` relies on assembly-wide `<Assembly: CollectionBehavior(DisableTestParallelization:=True)>` in all `4` `AssemblyInfo.vb` files; keep `<Collection("SessionContext")>` on `ManilaBusinessClockTests` as a codebase convention and always restore `ManilaBusinessClock.ResetClock()` inside a `Try ... Finally ManilaBusinessClock.ResetClock() End Try` block (in addition to `IDisposable`).
+- Add `<Fact> DefaultTimestampInitializers_HonorManilaBusinessClockOverride` in `ManilaBusinessClockTests.vb` (mirrored identically across all `4` `src/<Mod>/<Mod>.Tests/Shared/ManilaBusinessClockTests.vb` trees) testing both `New ReportDocumentSpec().GeneratedAtUtc` and `New ActivityLogEntry().OccurredAtUtc` against a fixed `ManilaBusinessClock.SetUtcNowProvider(...)` timestamp.
+- Add a `<Fact>` in `src/VISTA.Accounting/VISTA.Accounting.Tests/Calculators/AccountingCalculatorAndExportTests.vb` asserting `WhatThisMeansCalculator` honors `ManilaBusinessClock.SetUtcNowProvider(...)` when `snapshot.AsOfUtc = DateTime.MinValue`, restoring `ManilaBusinessClock.ResetClock()` in a `Finally` block.
 
 ### 1.3 Create `scripts/verify_code_invariants.ps1`
-- Scans non-`obj/`, non-`bin/`, non-`*.Tests/`, non-`Shared/` app `.vb` files under `src/` plus canonical `shared-primitives/` (`400` files, `< 2s`), printing `file:line` and an actionable fix hint per violation:
-  1. **`NO-WORKAROUND-COMMENTS`:** `(?i)'[^\r\n]*\b(TODO|FIXME|HACK|WORKAROUND|KLUDGE|XXX|TEMP\s+HACK)\b` on non-Designer `.vb`. *Hint:* Fix the root cause or track work in `docs/plans/` rather than leaving workaround comments.
-  2. **`NO-FLOAT-IN-FINANCE`:** `\b(As\s+(Double|Single)|CDbl\s*\(|CSng\s*\(|Double\.|Single\.)` on non-Designer files matching `(^|\\)(Calculators|Services|Repositories|Domain|Finance)\\`. *Hint:* Use `Decimal` (`MidpointRounding.ToEven`) for money/rates and `Integer` for discrete stock counts.
-  3. **`NO-RAW-SYSTEM-CLOCK`:** `\b(DateTime|Date)\.(Now|UtcNow|Today)\b` on non-Designer `.vb` excluding `ManilaBusinessClock.vb` and allowlisted `WinFormsIdleMonitor.vb`. *Hint:* Use `ManilaBusinessClock.UtcNow()` or `ManilaBusinessClock.TodayManila()`.
-  4. **`NO-RAW-MYSQL-CONNECTION`:** `\bNew\s+MySqlConnection\b` on non-Designer `.vb` excluding `DbConnectionFactory.vb` and allowlisted `DatabaseBackupExecutor.vb`. *Hint:* Open connections via `DbConnectionFactory`.
-  5. **`NO-HARDCODED-COLORS`:** `Color\.FromArgb|ColorTranslator|SystemColors\.` across all `.vb` (including `.Designer.vb`, excluding `UiThemePalette.vb`), plus case-sensitive `\bColor\.[A-Z][A-Za-z0-9]+` excluding `Color.(Empty|Transparent|White)` on non-Designer `.vb` (excluding `UiThemePalette.vb`). *Hint:* Reference `UiThemePalette.*` semantic tokens.
-  6. **`REQUIRE-DPI-AUTOSCALE`:** `AutoScaleMode\.(Font|None|Inherit)` across all `.vb` and `.Designer.vb`. *Hint:* Set `AutoScaleMode = AutoScaleMode.Dpi`.
-  7. **`REQUIRE-TOEVEN-ROUNDING`:** Multiline balanced-parenthesis scan of `Math.Round(...)` on non-Designer files matching `(^|\\)(Calculators|Services|Repositories|Domain|Finance)\\`, failing if the call omits `MidpointRounding.ToEven`. *Hint:* Pass explicit `MidpointRounding.ToEven`.
-  8. **`NO-DOEVENTS-OR-SQL-INTERPOLATION`:** `Application\.DoEvents` outside `Preview\PreviewHarness.vb` and `VistaLayoutAuditor.vb`; `CommandText\s*=\s*\$"|New\s+MySqlCommand\s*\(\s*\$"` outside `DatabaseBackupExecutor.vb`. *Hint:* Use `Async`/`Await` instead of `Application.DoEvents` and `@param` `MySqlParameter` bindings instead of interpolated SQL.
+- Scans `365` files (`330` non-`Shared/` app `.vb` under `src/` + `35` canonical `shared-primitives/` `.vb`), `< 2s`, printing `file:line` and an actionable fix hint per violation.
+- Header documents `OptionInfer` considerations (mitigated via `As`/`CType`/`DirectCast`/`Convert.To*`/`R`/`F` literal scanning) and strips VB string literals (`"(?:""|[^"])*"`, preserving line breaks for exact line numbers) before scanning comments and tokens:
+  1. **`NO-WORKAROUND-COMMENTS`:** String-stripped non-Designer `.vb`, `(?i)'[^\r\n]*\b(TODO|FIXME|HACK|WORKAROUND|KLUDGE|XXX|TEMP\s+HACK)\b`. *Hint:* Fix the root cause or track work in `docs/plans/` instead of leaving workaround comments.
+  2. **`NO-FLOAT-IN-FINANCE`:** String-stripped non-Designer `.vb` matching `(^|\\)(Calculators|Services|Repositories|Domain|Finance)\\`, `\b(As\s+(Double|Single)|CDbl\s*\(|CSng\s*\(|Double\.|Single\.|Convert\.To(Double|Single)\b|Of\s+(Double|Single)\b|(CType|DirectCast)\s*\([^,\r\n]+,\s*(Double|Single)\b|TypeOf\s+\S+\s+Is\s+(Double|Single)\b|\d+(\.\d+)?[RF]\b)`, allowlisting `DatabaseBackupExecutor.vb` (L415 CLR type serializer). *Hint:* Use `Decimal` (`MidpointRounding.ToEven`) for money/rates, `TimeSpan` for durations, and `Integer` for discrete stock counts.
+  3. **`NO-RAW-SYSTEM-CLOCK`:** String-stripped non-Designer `.vb`, `\b(DateTime|Date|DateTimeOffset|DateAndTime)\.(Now|UtcNow|Today)\b`, excluding `ManilaBusinessClock.vb` and allowlisted `WinFormsIdleMonitor.vb`. *Hint:* Use `ManilaBusinessClock.UtcNow()` or `ManilaBusinessClock.TodayManila()`.
+  4. **`NO-RAW-MYSQL-CONNECTION`:** String-stripped non-Designer `.vb`, `\bNew\s+(?:MySqlConnector\.)?MySqlConnection\b`, excluding `DbConnectionFactory.vb` and allowlisted `DatabaseBackupExecutor.vb`. *Hint:* Open connections via `DbConnectionFactory`.
+  5. **`NO-HARDCODED-COLORS`:** String-stripped ALL `.vb` (including `.Designer.vb`), excluding `UiThemePalette.vb`: ban `Color\.FromArgb|ColorTranslator|SystemColors\.` AND case-insensitive `\bColor\.[A-Za-z][A-Za-z0-9]*` excluding exact `Color.(Empty|Transparent|White)` and exact identifier prefix `colOr\.` (`TransactionHistoryControl.vb` column variable). *Hint:* Reference `UiThemePalette.*` semantic tokens.
+  6. **`REQUIRE-DPI-AUTOSCALE`:** String-stripped ALL `.vb` and `.Designer.vb`, `AutoScaleMode\.(Font|None|Inherit)`. *Hint:* Set `AutoScaleMode = AutoScaleMode.Dpi`.
+  7. **`REQUIRE-TOEVEN-ROUNDING`:** String-stripped all non-Designer `.vb` (allowlisting ONLY `DeadlockRetryHelper.vb` and `VistaDpiHelper.vb`), scanning every `(Math|Decimal)\.Round\s*\(` occurrence independently via balanced-parenthesis extraction (so nested `Round(` calls are each checked separately) and failing if any call omits `MidpointRounding.ToEven`. *Hint:* Pass explicit `MidpointRounding.ToEven`.
+  8. **`NO-DOEVENTS`:** String-stripped non-Designer `.vb`, `Application\.DoEvents`, allowlisting ONLY `Preview\PreviewHarness.vb` (`4` modules) and `shared-primitives\UI\VistaLayoutAuditor.vb`. *Hint:* Use `Async`/`Await` instead of `Application.DoEvents()`.
+  9. **`NO-RAW-SQL-INTERPOLATION`:** Whole-file multiline scan on raw non-Designer `.vb` matching `(?s)(CommandText\s*=|New\s+MySqlCommand\s*\()\s*[\r\n\s]*\$"` with narrow allowlist `{DatabaseBackupExecutor.vb, GeneralLedgerStore.vb, PosShiftAndPaymentIntentStore.vb, ReorderStore.vb}` (*note:* do not ship a single-line regex that misses multiline VB SQL; if multiline VB line-continuation parsing proves brittle during implementation, drop Rule 9 cleanly). *Hint:* Use `@param` `MySqlParameter` bindings instead of interpolated SQL.
 
-### 1.4 Gate 1 Integration in `scripts/verify_shared_primitives.ps1`
-- Invoke `& (Join-Path $PSScriptRoot 'verify_code_invariants.ps1')` at the end of `scripts/verify_shared_primitives.ps1` (after `-Sync` finishes and after SHA-256 + XML audits pass), propagating non-zero `$LASTEXITCODE`.
-- Keep `scripts/verify_code_invariants.ps1` runnable standalone and via `scripts/check_all.ps1`.
+### 1.4 Gate 1 Separation (`scripts/verify_shared_primitives.ps1` & `scripts/build_all.ps1`)
+- Keep `scripts/verify_shared_primitives.ps1` focused strictly on shared-primitive parity and `.slnx`/`.vbproj` audits so `-Sync` never fails on app-layer rules.
+- Invoke `scripts/verify_code_invariants.ps1` as a sibling step immediately after `scripts/verify_shared_primitives.ps1` in both `scripts/build_all.ps1` and `scripts/check_all.ps1` (while remaining runnable standalone).
 
 ### 1.5 Create `scripts/check_all.ps1`
 - Parameters: `[switch]$IncludeUi`, `[switch]$IncludeCuj`, `[switch]$SkipProvision`, `[string]$DbHost = '127.0.0.1'`, `[int]$Port = 3306`, `[string]$AdminUser = 'root'`, `[string]$AdminPwd = ''`, `[string]$ClientExe = ''`.
 - Fail-fast execution order (`$LASTEXITCODE -ne 0`):
-  1. `scripts/build_all.ps1` (runs Gate 1 `verify_shared_primitives.ps1` [incl. `verify_code_invariants.ps1`] + Gate 2 `Release` builds across all `4` `.slnx` solutions).
+  1. `scripts/build_all.ps1` (Gate 1a `verify_shared_primitives.ps1` + Gate 1b `verify_code_invariants.ps1` + Gate 2 `Release` builds across all `4` `.slnx` solutions).
   2. `scripts/test_all.ps1` (Gate 3 unit tests + Cobertura coverage thresholds, forwarding `-IncludeCuj`, `-SkipProvision`, and DB params when `-IncludeCuj` is set).
-  3. Optional `scripts/preview_ui.ps1` (Gate 4 when `-IncludeUi` is set).
+  3. Optional `scripts/preview_ui.ps1` (Gate 4 when `-IncludeUi` is set; prints a reminder that **Layer-2 Visual Critic** sign-off per `docs/designs/vista_design_system.md` and `.agents/skills/vista-winforms-design/SKILL.md` is still required for UI edits).
   4. `scripts/verify_docs_links.ps1` (Gate 5 documentation link & workspace hygiene audit).
 - Prints a concise gate-by-gate summary banner on completion.
 
-### 1.6 Trim Duplicated Prose in `GEMINI.md` & `AGENTS.md`
-- Update Gate 1 in `GEMINI.md` (§2.1) and `AGENTS.md` to reference `scripts/verify_code_invariants.ps1` and `scripts/check_all.ps1`.
-- Trim verbose prose reminders in `GEMINI.md` §3.2 that are now deterministically enforced by `verify_code_invariants.ps1`, while retaining core architectural invariants and noting the `0`-tolerance workaround-comment check. Keep both root files well under `24,000` bytes.
+### 1.6 Trim Duplicated Prose & Living-Spec Sync
+- Update Gate 1 in `GEMINI.md` (§2.1) and `AGENTS.md` to reference `scripts/verify_code_invariants.ps1` and `scripts/check_all.ps1`; trim verbose prose reminders in `GEMINI.md` §3.2 now enforced deterministically, keeping both root files well under `24,000` bytes.
+- Synchronize `docs/README.md` (documenting `scripts/verify_code_invariants.ps1`, `scripts/check_all.ps1`, and updated test counts from the `3` new clock tests) and `docs/designs/vista_4app_architecture.md` (adding clickable relative markdown links to `scripts/verify_code_invariants.ps1` and `scripts/check_all.ps1`).
 
 ### 1.7 Phase 1 Verification
-- Run `powershell -File scripts/verify_code_invariants.ps1` (standalone) and `powershell -File scripts/check_all.ps1` (Gates 1, 2, 3, 5).
-- Commit atomically with `chore: add static code-invariant guardrails, clock fixes, and check_all runner`.
+- Run `powershell -ExecutionPolicy Bypass -File scripts/verify_code_invariants.ps1` and `powershell -ExecutionPolicy Bypass -File scripts/check_all.ps1`.
+- Commit atomically with `chore: add static code-invariant guardrails, clock/float fixes, and check_all runner`.
 
 ---
 
-## Phase 2 — Seeded Property-Based Core Financial & FIFO Tests
+## Phase 2 — Tier-1 POS Calculator Fixes (Red-First) & Seeded Property-Based Core Math/FIFO Tests
 
-**Target Commit:** Atomic Commit 2 (`test: add seeded property-based tests for VAT, GL double-entry, and FIFO cost conservation`)  
-*(Zero NuGet churn: uses deterministic seeded `System.Random` + xUnit `<Theory>` / `<MemberData>` so pinned NuGet manifests stay untouched and failures are 100% reproducible.)*
+**Target Commit:** Atomic Commit 2 (`fix: guard negative POS discount edge cases and add seeded property-based financial/FIFO tests`) *(or optionally split into `fix:` for 2.1 + `test:` for 2.2–2.5; zero NuGet churn using deterministic seeded `System.Random` + xUnit `<Theory>` / `<MemberData>`).*
 
-### 2.1 Shared Financial Math Properties (`FinancialMathPropertyTests.vb`)
+### 2.1 Tier-1 POS Calculator Fixes — Red-First Discipline (`GEMINI.md` §2.1)
+First write failing regression/property tests in `src/VISTA.PointOfSale/VISTA.PointOfSale.Tests/Calculators/PosFifoAndVatPropertyTests.vb` demonstrating both defects, run `dotnet test src/VISTA.PointOfSale/VISTA.PointOfSale.slnx` to confirm **RED** on the exact broken assertions, then apply the surgical fixes in `src/VISTA.PointOfSale/VISTA.PointOfSale/Calculators/PosVatAndDiscountCalculator.vb`:
+1. **`ComputeCheckoutLines`:** When `lastRemaining < 0D` (rounding upward on earlier lines pushed `allocatedSoFar > cartDiscountAmount`), set `allocated(n - 1) = 0D` and unwind `excess = -lastRemaining` backwards across `j = n - 2 To 0 Step -1` (`takeBack = Math.Min(allocated(j), excess); allocated(j) -= takeBack; excess -= takeBack`), mirroring the existing `lastRemaining > grossAmounts(n - 1)` loop so `0D <= AllocatedDiscount <= GrossAmount` always holds.
+2. **`ComputeReturnAmounts`:** Clamp `discountRev` into `[0D, remDiscount]` (`discountRev = Math.Max(0D, Math.Min(remDiscount, grossRev - refundNet))`) and adjust `refundNet = grossRev - discountRev` (clamped to `[0D, remRefund]` before VAT decomposition) so sequential partial returns never drive `remDiscount` or `discountRev` negative while preserving `grossRev = refundNet + discountRev` and final-step exact conservation.
+
+### 2.2 Shared Financial Math Properties (`FinancialMathPropertyTests.vb`)
 Mirrored identically across all `4` `src/<Mod>/<Mod>.Tests/Shared/FinancialMathPropertyTests.vb` trees:
-- **`VatCalculator.ExtractVatInclusive`** (`200+` seeded cases across rates `{0D, 0.05D, 0.12D, 0.15D}`, amounts `0.00D`–`999,999.99D`, positive & negative, `.xx5` midpoints):
-  - Additive conservation: `NetExVat + VatAmount = gross` (`NetExVat = Math.Round(gross, 2, ToEven)` and `VatAmount = 0D` when `vatRate = 0D`).
-  - Sign symmetry: `ExtractVatInclusive(-g, r)` negates both `NetExVat` and `VatAmount`.
-  - Monotonicity: `0 <= g1 <= g2 => NetExVat(g1) <= NetExVat(g2)` and `VatAmount(g1) <= VatAmount(g2)`.
-  - Banker's rounding bound: `Math.Abs(NetExVat - (gross / (1D + vatRate))) <= 0.005D`, `NetExVat` has `<= 2` decimal places, and `VatAmount >= 0D` for `gross >= 0D`.
-- **`JournalPostingBuilder`** (`150+` seeded balanced `2`-to-`12`-line entries across `GlAccountCodes.AllSystemCodes` with sub-cent raw inputs):
-  - Double-entry conservation: `draft.TotalDebit = draft.TotalCredit = SUM(line.Debit) = SUM(line.Credit) > 0D`.
-  - Line invariants: every line is strictly one-sided (`Debit > 0 Xor Credit > 0`) and rounded to `2` decimal places (`MidpointRounding.ToEven`).
-  - Negative property: perturbing any line in a generated balanced entry by `±0.01D` (or random non-zero cent delta) throws `InvalidOperationException`.
+- **`VatCalculator.ExtractVatInclusive`:**
+  - `200+` seeded **cent-quantized** (`DECIMAL(18,2)`) `gross` inputs across rates `{0D, 0.05D, 0.12D, 0.15D}`, positive and negative: assert `NetExVat + VatAmount = gross`, sign symmetry, monotonicity (`0 <= g1 <= g2`), banker's rounding bound `|NetExVat - gross/(1+r)| <= 0.005D`, `<= 2`-dp `NetExVat`, and `VatAmount >= 0D` for `gross >= 0D`.
+  - Exact `.xx5` banker's rounding midpoints via cent-quantized `gross` values whose `gross / (1 + vatRate)` hits exact `.xx5` (e.g., `0.14D`, `0.42D`, `0.70D`, `0.98D`, `1.26D` at `12%` VAT).
+  - Explicit 3-dp `gross` at `vatRate = 0D` asserting `NetExVat + VatAmount = Math.Round(gross, 2, MidpointRounding.ToEven)` and `VatAmount = 0D`.
+- **`JournalPostingBuilder`:**
+  - `150+` seeded balanced **post-rounded** cent totals (`2`–`12` lines across `GlAccountCodes.AllSystemCodes`), optionally adding safe sub-cent noise (`∈ [-0.0049D, +0.0049D]` that does not cross a `.xx5` rounding boundary): assert `TotalDebit = TotalCredit = SUM(line.Debit) = SUM(line.Credit) > 0D`, every line strictly one-sided and `2`-dp.
+  - Negative perturbation property: constrain perturbed rounded lines so every perturbed line stays **`>= 0.01D`** and assert `Build(...)` throws `InvalidOperationException`.
+  - Separate negative boundary assertion: `AddDebit` / `AddCredit` with post-rounded amount `<= 0.00D` (e.g., `0.004D`, `0D`, `-1D`) throws `ArgumentOutOfRangeException`.
 
-### 2.2 POS Checkout, Sequential Partial Returns & FIFO Restock (`src/VISTA.PointOfSale/VISTA.PointOfSale.Tests/Calculators/PosFifoAndVatPropertyTests.vb`)
-- **`PosVatAndDiscountCalculator.ComputeCheckoutLines`** (`100+` seeded carts of `1`–`15` lines, mixed `Vatable`/`Exempt`/`ZeroRated`, VAT-registered & Non-VAT, valid `cartDiscountAmount` in `[0, SubTotal]`):
-  - `SUM(AllocatedDiscount) = cartDiscountAmount`, `0 <= AllocatedDiscount <= GrossAmount` per line.
-  - `GrandTotal = SubTotal - cartDiscountAmount = SUM(NetAmount)`.
-  - `VatableSales + VatExemptSales + ZeroRatedSales + VatAmount = GrandTotal`.
-- **`PosVatAndDiscountCalculator.ComputeReturnAmounts`** (`100+` seeded multi-step partial return partitions summing to `origLine.Quantity`):
-  - Across all steps: `SUM(RefundNet) = origLine.LineTotal`, `SUM(GrossReversal) = origGross`, `SUM(DiscountReversal) = origLine.DiscountAmount`, `SUM(VatableReversal + ExemptReversal + ZeroRatedReversal + OutputVatReversal) = origLine.LineTotal`, and every component `>= 0D`.
-- **`PosVatAndDiscountCalculator.BuildRestockPlan`** (`100+` seeded multi-batch `SaleCogsRecord` arrays drained across random sequential partial restock chunks summing to `totalDeductedQty`):
-  - `SUM(QuantityToRestore) = totalDeductedQty`, per-batch restored qty `<= row.QuantityDeducted`.
-  - `SUM(GlCostToRestore) = totalOrigGlCost` (exact cent conservation, zero GL drift) and `GlCostToRestore >= 0D`.
-  - Negative property: requesting `totalDeductedQty + 1` throws `InvalidOperationException`.
+### 2.3 POS Checkout, Sequential Partial Returns & FIFO Restock (`src/VISTA.PointOfSale/VISTA.PointOfSale.Tests/Calculators/PosFifoAndVatPropertyTests.vb`)
+- **`ComputeCheckoutLines`** (`100+` seeded carts, `1`–`15` lines, mixed `Vatable`/`Exempt`/`ZeroRated`, VAT & Non-VAT, `cartDiscountAmount ∈ [0, SubTotal]`): `SUM(AllocatedDiscount) = cartDiscountAmount`, `0 <= AllocatedDiscount <= GrossAmount`, `GrandTotal = SubTotal - cartDiscountAmount = SUM(NetAmount) = VatableSales + VatExemptSales + ZeroRatedSales + VatAmount`.
+- **`ComputeReturnAmounts`** (`100+` seeded multi-step partial return partitions summing to `origLine.Quantity`): exact conservation of `LineTotal`, `origGross`, `DiscountAmount`, and VAT buckets, with every component `>= 0D` at every step.
+- **`BuildRestockPlan`** (`100+` seeded multi-batch `SaleCogsRecord` arrays): each generated row has `QuantityDeducted > 0`, distinct `BatchId`, and `2`-dp `GlCostDeducted >= 0D`; thread cumulative `priorRestockedQty` and `priorGlCostRestored` across sequential partial restock calls summing to `totalDeductedQty`, asserting `SUM(QuantityToRestore) = totalDeductedQty`, per-batch restored `<= QuantityDeducted`, `SUM(GlCostToRestore) = totalOrigGlCost`, `GlCostToRestore >= 0D`, and `+1` over-restock throws `InvalidOperationException`.
 
-### 2.3 Procurement RTV GL Cost Conservation (`src/VISTA.Procurement/VISTA.Procurement.Tests/Calculators/VendorReturnPropertyTests.vb`)
-- **`VendorReturnCalculator.ComputeLine`** (`100+` seeded multi-step partial RTV sequences draining `batchQuantityRemaining` to `0`, VAT & Non-VAT, varied `exVatUnitCost` / `grossUnitCost` / `batchRemainingGlCost`):
-  - `SUM(GlInventoryCostReversal) = initialRoundedBatchGlCost` (exact cent conservation).
-  - `RemainingGlCost >= 0D` after every step.
-  - `(GrossLineTotal - VatAmountReversal) - GlInventoryCostReversal = RoundingVariance` on every line.
-  - Negative property: `quantityReturned = batchQuantityRemaining + 1` throws `ArgumentOutOfRangeException`.
+### 2.4 Procurement RTV GL Cost Conservation (`src/VISTA.Procurement/VISTA.Procurement.Tests/Calculators/VendorReturnPropertyTests.vb`)
+- **`VendorReturnCalculator.ComputeLine`** (`100+` seeded multi-step partial RTV sequences draining `batchQuantityRemaining` to `0`, VAT & Non-VAT, `2`-dp `batchRemainingGlCost >= 0D`): track `remainingGl` and `remainingQty` across sequential steps, asserting `SUM(GlInventoryCostReversal) = initialBatchGlCost`, `remainingGl >= 0D` at every step, `(GrossLineTotal - VatAmountReversal) - GlInventoryCostReversal = RoundingVariance`, and `quantityReturned = remainingQty + 1` throws `ArgumentOutOfRangeException`.
 
-### 2.4 Inventory FIFO Valuation Properties (`src/VISTA.Inventory/VISTA.Inventory.Tests/Calculators/StockValuationPropertyTests.vb`)
-- **`StockValuationCalculator.ComputeValuation`** (`100+` seeded batch lists mixing active, zero-qty, expired, and future-expiry batches):
-  - Permutation invariance: shuffling input order yields identical `CurrentStock`, `TotalStockValue`, `WeightedAverageUnitCost`, and `FifoOldestUnitCost`.
-  - `FifoOldestUnitCost` equals `UnitCost` of the active unexpired batch with minimum `(ReceiptDate, Id)`.
-  - `CurrentStock = SUM(active.QuantityRemaining)`, `TotalStockValue = SUM(active.QuantityRemaining * active.UnitCost)`, and `minActiveCost <= WeightedAverageUnitCost <= maxActiveCost`.
+### 2.5 Inventory FIFO Valuation Properties (`src/VISTA.Inventory/VISTA.Inventory.Tests/Calculators/StockValuationPropertyTests.vb`)
+- **`StockValuationCalculator.ComputeValuation`** (`100+` seeded batch lists with unique `StockBatch.Id`, `DateTimeKind.Utc` on `ReceiptDate`/`ExpiryDate`/`manilaTodayStartUtc`, and `<= 4`-dp `UnitCost`, mixing active, zero-qty, expired, and future-expiry batches): assert permutation invariance, `FifoOldestUnitCost` equals oldest active batch by `(ReceiptDate, Id)`, exact `CurrentStock` & `TotalStockValue`, `minActiveCost <= WeightedAverageUnitCost <= maxActiveCost`, and a separate `active.Count = 0` guard asserting all-zero result.
 
-### 2.5 Phase 2 Verification
-- Run `powershell -File scripts/check_all.ps1` (verifies 4-way `*.Tests/Shared/` parity, `Release` build, 100% test pass + `>= 90%` / `>= 85%` coverage thresholds, doc links).
-- Update offline unit test counts in `docs/README.md` §3 if changed.
-- Commit atomically with `test: add seeded property-based tests for VAT, GL double-entry, and FIFO cost conservation`.
+### 2.6 Phase 2 Verification
+- Run `powershell -ExecutionPolicy Bypass -File scripts/check_all.ps1` (verifies 4-way `*.Tests/Shared/` parity, `Release` build, 100% test pass + `>= 90%` / `>= 85%` coverage thresholds, doc links).
+- Update offline unit test counts in `docs/README.md` §3.
+- Commit atomically with `fix: guard negative POS discount edge cases and add seeded property-based financial/FIFO tests`.
 
 ---
 
@@ -133,27 +126,27 @@ Mirrored identically across all `4` `src/<Mod>/<Mod>.Tests/Shared/FinancialMathP
 - Concise user-perspective matrix per module (`VISTA.Procurement`, `VISTA.Inventory`, `VISTA.PointOfSale`, `VISTA.Accounting`) mapping `Feature | Roles & UI Navigation Path (Shell / Tab / Dialog / Shortcut) | Proof of Correctness (UI Signal + MariaDB / GL Invariant) | Charter`.
 - Link from `.agents/skills/vista-adversarial-qa/SKILL.md` without duplicating step-by-step charter instructions.
 
-### 3.2 Create Statechart Skill (`.agents/skills/vista-statechart/SKILL.md`)
-- Lightweight Antigravity skill instructing agents to emit a Mermaid `stateDiagram-v2` (inline in chat or as an Antigravity artifact—never stray repo `.md` files) plus invalid-transition guards and lock-order/`RowVersion` annotations before/after modifying stateful flows.
-- Include canonical reference state tables for VISTA's `5` stateful lifecycles:
-  1. Purchase Order Lifecycle (`Draft -> Pending -> Approved -> PartiallyReceived -> Received`, `Cancelled`, RTV debit memo)
-  2. Cashier Shift Lifecycle (`Pos_CashierShifts`: `None/Closed -> Open -> X-Reading -> Z-Reading/Blind Count -> Closed`)
-  3. Xendit Payment Intents (`Pos_PaymentIntents`: `Pending -> Paid/Completed -> RefundingVoid -> Refunded`, plus `Expired` / `Failed` / `Cancelled`)
-  4. *Utang* Customer Credit (`Pos_CreditAccounts`: `Current <-> Overdue (>= 30d) / Limit-Reached`, partial/full settlements, return credit offsets)
-  5. POS Sales Returns & Voids (`Completed -> PartiallyReturned -> FullyReturned` vs `Completed [unreturned, open shift, unfiled VAT period] -> Voided`)
+### 3.2 Create Minimal Statechart Skill (`.agents/skills/vista-statechart/SKILL.md`)
+- Minimal workflow instructing agents to emit a Mermaid `stateDiagram-v2` (inline in chat or as an Antigravity artifact—never stray repo `.md` files) plus invalid-transition guards and InnoDB lock-order/`RowVersion` annotations before/after modifying stateful flows.
+- Link directly to the authoritative `docs/designs/vista_*.md` sections and enum `.vb` files rather than duplicating full transition tables, explicitly distinguishing persisted enums/columns vs. derived states:
+  1. `PurchaseOrderStatus` (`src/VISTA.Procurement/VISTA.Procurement/Domain/PurchaseOrderStatus.vb`): `Draft (1) -> Submitted (2) -> Received (3) -> Verified (4) -> Closed (5)`, plus `Cancelled (6)`.
+  2. `PaymentIntentStatus` (`src/VISTA.PointOfSale/VISTA.PointOfSale/Domain/PosEnums.vb`): all `10` persisted MariaDB ENUM values (`Pending`, `Paid`, `Completed`, `Failed`, `Expired`, `Cancelled`, `PaidUnreconciled`, `RefundingUnreconciled`, `RefundingVoid`, `Refunded`).
+  3. `CashierShiftStatus` (`src/VISTA.PointOfSale/VISTA.PointOfSale/Domain/PosEnums.vb`): persisted enum `{Open (1), Closed (2)}` vs. operational/derived events (`X-Reading` snapshot, `Z-Reading` blind count & closeout).
+  4. Sales Returns & Voids (`Pos_SalesTransactions` / `Pos_SalesReturns`): persisted columns (`IsVoided`, `Pos_SalesReturns` rows / returned qty) vs. derived states (`Completed`, `PartiallyReturned`, `FullyReturned`, `Voided`).
+  5. Customer *Utang* Credit (`Pos_CreditAccounts`): persisted columns (`CurrentBalance`, `CreditLimit`, `IsActive`, oldest unpaid charge date) vs. derived display states (`Current`, `Overdue (>= 30d)`, `Limit-Reached`).
 - Register `.agents/skills/vista-statechart/SKILL.md` in `AGENTS.md`.
 
 ### 3.3 Archive Completed Plan (DoD per `GEMINI.md` §2.3)
 - Move `docs/plans/poteto_pyramid_hardening_plan.md` to `docs/archive/plans/2026-12-17_poteto_pyramid_hardening/poteto_pyramid_hardening_plan.md` and remove its active-plan row from `docs/README.md` §4 (maintaining zero links into `docs/archive/`).
 
 ### 3.4 Phase 3 Verification
-- Run `powershell -File scripts/check_all.ps1` (ensuring `scripts/verify_docs_links.ps1` passes with `0` broken links/anchors across `GEMINI.md`, `AGENTS.md`, `docs/`, and `.agents/skills/`).
+- Run `powershell -ExecutionPolicy Bypass -File scripts/check_all.ps1` (ensuring `scripts/verify_docs_links.ps1` passes with `0` broken links/anchors across `GEMINI.md`, `AGENTS.md`, `docs/`, and `.agents/skills/`).
 - Commit atomically with `docs: add 4-app QA feature map and vista-statechart skill`.
 
 ---
 
 ## Definition of Done (Full Roadmap)
 
-- All `3` atomic commits landed locally (zero pushes unless explicitly instructed) with clean `git status`.
-- `powershell -File scripts/check_all.ps1` passes after each commit (`0` invariant violations, `0` build errors/warnings, `0` failed/skipped tests, coverage gates met, `0` doc link errors).
+- All `3` atomic commits landed locally (`chore:`, `fix:`, `docs:`) with clean `git status` and zero pushes.
+- `powershell -ExecutionPolicy Bypass -File scripts/check_all.ps1` passes after each commit (`0` invariant violations, `0` build errors/warnings, `0` failed/skipped tests, coverage gates met, `0` doc link errors).
 - Completed plan archived out of `docs/plans/` into `docs/archive/plans/2026-12-17_poteto_pyramid_hardening/`.
