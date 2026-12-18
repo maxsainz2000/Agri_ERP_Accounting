@@ -75,7 +75,7 @@ Namespace Services
                     .TargetTabKey = "Shifts (X/Z)",
                     .TargetSubTabKey = "Shifts"
                 })
-            ElseIf (nowUtc - openShift.OpenedAtUtc).TotalHours > 12.0R Then
+            ElseIf (nowUtc - openShift.OpenedAtUtc) > TimeSpan.FromHours(12) Then
                 items.Add(New NotificationItemDto() With {
                     .Severity = NotificationSeverity.Warning,
                     .Title = $"Shift #{openShift.Id} Open > 12 Hours",

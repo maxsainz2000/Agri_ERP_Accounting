@@ -4,6 +4,7 @@ Option Compare Binary
 
 Imports System.Text
 Imports VISTA.Accounting.Domain
+Imports VISTA.Shared.Data
 
 Namespace Calculators
     ''' <summary>
@@ -152,7 +153,7 @@ Namespace Calculators
             End If
 
             Dim latestVat As String = If(snapshot.LatestVatReturnSummary, String.Empty)
-            Dim manilaToday As Date = AccountingDateNormalization.ToManilaDate(If(snapshot.AsOfUtc = DateTime.MinValue, DateTime.UtcNow, snapshot.AsOfUtc))
+            Dim manilaToday As Date = AccountingDateNormalization.ToManilaDate(If(snapshot.AsOfUtc = DateTime.MinValue, ManilaBusinessClock.UtcNow(), snapshot.AsOfUtc))
             Dim deadlineDate As Date? = ResolveUpcomingBirDeadline(manilaToday, liveTaxForm)
             Dim isPendingVatStatus As Boolean =
                 String.IsNullOrWhiteSpace(latestVat) OrElse

@@ -41,8 +41,9 @@ All agents, swarm workers, and subagents operating within this repository must a
 
 ### 2.1 Mandatory Automated Verification Gates
 Before signaling completion or ending any session, the following automated gates must be verified:
-1. **Shared Primitives & Project Audit (`scripts/verify_shared_primitives.ps1`)**:
-   - Confirms exact SHA-256 parity across the `shared-primitives/` manifest and all `4` `Shared/` trees, 4-way SHA-256 parity across all `4` `src/<Mod>/<Mod>.Tests/Shared/` test trees, zero stray files, strict VB flags, and zero cross-solution `<ProjectReference>` links.
+1. **Shared Primitives & Code-Invariant Audit (`scripts/verify_shared_primitives.ps1`, `scripts/verify_code_invariants.ps1`)**:
+   - `verify_shared_primitives.ps1`: Confirms exact SHA-256 parity across `shared-primitives/` and all `4` `Shared/` trees, 4-way SHA-256 parity across all `4` `src/<Mod>/<Mod>.Tests/Shared/` test trees, zero stray files, strict VB flags, and zero cross-solution `<ProjectReference>` links.
+   - `verify_code_invariants.ps1` (invoked as a sibling step in `build_all.ps1` and unified `scripts/check_all.ps1`): Enforces `0`-tolerance workaround comments (`TODO`/`HACK`/`WORKAROUND`), zero finance floats, `ManilaBusinessClock`, `DbConnectionFactory`, `UiThemePalette`, `AutoScaleMode.Dpi`, `MidpointRounding.ToEven`, zero `Application.DoEvents`, and parameterized SQL.
 2. **All-Solution Release Build (`scripts/build_all.ps1`)**:
    - All `4` `.slnx` solutions compile cleanly in `Release` with **zero errors and zero warnings**.
 3. **Full Test Suite & Coverage (`scripts/test_all.ps1`)**:
@@ -109,12 +110,9 @@ Before signaling completion or ending any session, the following automated gates
   - `<OptionExplicit>On</OptionExplicit>`
   - `<OptionCompare>Binary</OptionCompare>`
   - `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`
-- **Monetary Representation:**
-  - Every financial figure, unit cost, price, tax, and ledger balance **must strictly utilize `Decimal`** (`DECIMAL(18,4)` / `DECIMAL(18,2)` in MariaDB). Floating-point (`Double`/`Single`) is strictly prohibited for monetary calculations.
-- **Physical Stock Representation:**
-  - Every discrete retail unit count, batch quantity, and movement quantity **must strictly utilize `Integer`** (`INT` in MariaDB).
-- **Rounding Discipline:**
-  - All financial, VAT, discount-proration, and margin divisions enforce standard banker's rounding (`MidpointRounding.ToEven`).
+- **Numeric & Rounding Discipline (enforced deterministically by `scripts/verify_code_invariants.ps1`):**
+  - `Decimal` (`MidpointRounding.ToEven`) for all monetary figures, unit costs, prices, taxes, and ledger balances (`Double`/`Single` prohibited).
+  - `Integer` for all discrete retail unit counts, batch quantities, and movement quantities.
 
 ---
 

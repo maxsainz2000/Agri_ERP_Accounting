@@ -15,9 +15,9 @@
 
 ## Mandatory Verification Gates (PowerShell)
 
-Run from the repository root before signaling completion:
+Run from the repository root before signaling completion (or run the unified gate runner `powershell -File scripts/check_all.ps1` with `-IncludeUi` / `-IncludeCuj` as needed):
 
-1. `powershell -File scripts/verify_shared_primitives.ps1` — SHA-256 parity across `shared-primitives/` and all `4` `Shared/` trees, 4-way `*.Tests/Shared/` parity, compiler flags, zero cross-solution references.
+1. `powershell -File scripts/verify_shared_primitives.ps1` & `powershell -File scripts/verify_code_invariants.ps1` — SHA-256 parity across `shared-primitives/` and all `4` `Shared/` trees, 4-way `*.Tests/Shared/` parity, compiler flags, zero cross-solution references, and 9 deterministic static code-invariant rules.
 2. `powershell -File scripts/build_all.ps1` — All `4` `.slnx` solutions build in `Release` with `0` errors and `0` warnings.
 3. `powershell -File scripts/test_all.ps1` — All `4` `.Tests` suites pass (`0` failed, `0` skipped) and meet coverage thresholds (`-IncludeCuj` for live `vista_test` CUJ verification).
 4. `powershell -File scripts/preview_ui.ps1` — Required for any UI, layout, form, or theme change (`VistaLayoutAuditor` batch capture + Layer-2 Visual Critic).

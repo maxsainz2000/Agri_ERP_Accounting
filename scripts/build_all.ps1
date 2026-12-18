@@ -7,6 +7,12 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+& (Join-Path $PSScriptRoot 'verify_code_invariants.ps1')
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Code invariant verification failed; aborting build."
+    exit 1
+}
+
 $solutions = @(
     'src\VISTA.Procurement\VISTA.Procurement.slnx',
     'src\VISTA.Inventory\VISTA.Inventory.slnx',

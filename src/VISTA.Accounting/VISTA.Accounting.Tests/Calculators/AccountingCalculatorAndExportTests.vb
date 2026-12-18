@@ -6,6 +6,7 @@ Imports System.Text
 Imports VISTA.Accounting.Calculators
 Imports VISTA.Accounting.Domain
 Imports VISTA.Accounting.Exporting
+Imports VISTA.Shared.Data
 Imports VISTA.Shared.Enums
 Imports VISTA.Shared.Exporting
 Imports VISTA.Shared.Finance
@@ -704,6 +705,32 @@ Namespace Calculators
             Assert.Throws(Of ArgumentNullException)(Function() FinancialStatementArticulationCalculator.ComputeAgingSchedule(refDate, Nothing, apRaw))
             Assert.Throws(Of ArgumentNullException)(Function() FinancialStatementArticulationCalculator.ComputeAgingSchedule(refDate, arRaw, Nothing))
             Assert.Throws(Of ArgumentNullException)(Function() FinancialStatementArticulationCalculator.BuildSubLedgerReconciliation("X", asOfUtc, Nothing))
+        End Sub
+
+        <Fact>
+        Public Sub WhatThisMeansCalculator_MinValueAsOfUtc_HonorsManilaBusinessClockOverride()
+            ' 2026-11-18 04:00:00 UTC == 2026-11-18 12:00:00 Manila (2 days before 2026-11-20 2550M deadline)
+            ManilaBusinessClock.SetUtcNowProvider(Function() New DateTime(2026, 11, 18, 4, 0, 0, DateTimeKind.Utc))
+            Try
+                Dim snapshot As New OperationalSnapshot() With {
+                    .AsOfUtc = DateTime.MinValue,
+                    .LatestVatReturnSummary = "No BIR returns generated yet"
+                }
+                Dim stmt As New IncomeStatementDto() With {
+                    .NetSalesExVat = 1000D,
+                    .TotalExpenses = 200D,
+                    .NetIncome = 800D
+                }
+                Dim res = WhatThisMeansCalculator.ComputeFinancialOverviewSummaryAndAlerts(
+                    snapshot, stmt, "2026-11 (PHT)", "BIR Form 2550M", 1000D)
+
+                Dim vatAlert = res.Alerts.FirstOrDefault(Function(a) a.Category = "UnfiledTaxReturn")
+                Assert.NotNull(vatAlert)
+                Assert.Equal("Warning", vatAlert.Severity)
+                Assert.Contains("2026-11-20", vatAlert.Message)
+            Finally
+                ManilaBusinessClock.ResetClock()
+            End Try
         End Sub
 
         Private Shared Function BuildSampleCoA() As IReadOnlyList(Of ChartOfAccount)

@@ -3,9 +3,12 @@ Option Explicit On
 Option Compare Binary
 
 Imports VISTA.Shared.Data
+Imports VISTA.Shared.Exporting
+Imports VISTA.Shared.Security
 Imports Xunit
 
 Namespace SharedTests
+    <Collection("SessionContext")>
     Public Class ManilaBusinessClockTests
         Implements IDisposable
 
@@ -55,6 +58,20 @@ Namespace SharedTests
             Assert.NotNull(ManilaBusinessClock.TimeZone)
             Assert.Equal(TimeSpan.FromHours(8), ManilaBusinessClock.TimeZone.BaseUtcOffset)
             Assert.False(ManilaBusinessClock.TimeZone.SupportsDaylightSavingTime)
+        End Sub
+
+        <Fact>
+        Public Sub DefaultTimestampInitializers_HonorManilaBusinessClockOverride()
+            Dim fixedUtc As New DateTime(2026, 12, 15, 6, 30, 0, DateTimeKind.Utc)
+            ManilaBusinessClock.SetUtcNowProvider(Function() fixedUtc)
+            Try
+                Dim spec As New ReportDocumentSpec()
+                Dim entry As New ActivityLogEntry()
+                Assert.Equal(fixedUtc, spec.GeneratedAtUtc)
+                Assert.Equal(fixedUtc, entry.OccurredAtUtc)
+            Finally
+                ManilaBusinessClock.ResetClock()
+            End Try
         End Sub
     End Class
 End Namespace

@@ -57,7 +57,7 @@ Namespace Global.VISTA.Shared.Security
         Public Property EntityId As String = Nothing
         Public Property Summary As String = String.Empty
         Public Property MachineName As String = Environment.MachineName
-        Public Property OccurredAtUtc As DateTime = DateTime.UtcNow
+        Public Property OccurredAtUtc As DateTime = ManilaBusinessClock.UtcNow()
         Public Property IsSuccess As Boolean = True
     End Class
 
