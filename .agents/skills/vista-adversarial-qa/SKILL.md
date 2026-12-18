@@ -8,7 +8,8 @@ description: Portable, zero-src-edit adversarial desktop QA skill for compiled R
 Authoritative harness specification: [`docs/designs/vista_adversarial_desktop_qa.md`](../../../docs/designs/vista_adversarial_desktop_qa.md)  
 Workspace governance & drift triage: [`GEMINI.md`](../../../GEMINI.md)  
 Blind visual severity rubric: [`visual_critic_rubric.md`](../vista-winforms-design/references/visual_critic_rubric.md)  
-Defect & summary schema: [`references/defect_report_template.md`](references/defect_report_template.md)
+Defect & summary schema: [`references/defect_report_template.md`](references/defect_report_template.md)  
+4-App UI-to-DB Feature Map: [`references/feature_map.md`](references/feature_map.md)
 
 ---
 

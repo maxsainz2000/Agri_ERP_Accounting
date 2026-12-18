@@ -31,5 +31,6 @@ Run from the repository root before signaling completion (or run the unified gat
 - **Design Spec Sitemap:** [`docs/designs/SITEMAP.md`](docs/designs/SITEMAP.md)
 - **WinForms Design System Skill (mandatory for UI edits):** [`.agents/skills/vista-winforms-design/SKILL.md`](.agents/skills/vista-winforms-design/SKILL.md)
 - **Adversarial Desktop QA Skill:** [`.agents/skills/vista-adversarial-qa/SKILL.md`](.agents/skills/vista-adversarial-qa/SKILL.md)
+- **Statechart Skill (stateful workflow diagrams):** [`.agents/skills/vista-statechart/SKILL.md`](.agents/skills/vista-statechart/SKILL.md)
 - **ZCode QA Adapter (Primary — FlaUI CLI, Computer Use OFF):** [`.agents/skills/vista-adversarial-qa/references/adapters/flaui_cli.md`](.agents/skills/vista-adversarial-qa/references/adapters/flaui_cli.md)
 - **Remote Host Operations Skill (`LAPTOP-329J1C6D`):** [`.agents/skills/vista-remote-host/SKILL.md`](.agents/skills/vista-remote-host/SKILL.md)
