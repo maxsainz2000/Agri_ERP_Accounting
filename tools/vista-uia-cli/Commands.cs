@@ -10,38 +10,40 @@ internal static class Commands
         string executable = options.Positionals.FirstOrDefault()
             ?? throw new CliException(4, "USAGE", "launch requires an executable path.");
 
+        if (executable.IndexOfAny(['\\', '/']) >= 0 || File.Exists(executable))
+        {
+            executable = Path.GetFullPath(executable);
+        }
+
         var startInfo = new ProcessStartInfo
         {
             FileName = executable,
-            UseShellExecute = false,
+            UseShellExecute = true,
+            Arguments = FormatWindowsArguments(options.AppArgs),
         };
 
         string? workingDirectory = options.Get("working-dir");
         if (!string.IsNullOrWhiteSpace(workingDirectory))
         {
-            startInfo.WorkingDirectory = workingDirectory;
+            startInfo.WorkingDirectory = Path.GetFullPath(workingDirectory);
         }
 
-        foreach (string argument in options.AppArgs)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        Process? process;
+        Process? started;
         try
         {
-            process = Process.Start(startInfo);
+            started = Process.Start(startInfo);
         }
         catch (Exception ex)
         {
             throw new CliException(5, "LAUNCH_FAILED", ex.Message);
         }
 
-        if (process is null)
+        if (started is null)
         {
             throw new CliException(5, "LAUNCH_FAILED", "Process.Start returned null.");
         }
 
+        using Process process = started;
         int timeout = options.GetInt("timeout", 15000);
         WindowInfo? window = Windows.WaitForWindow((uint)process.Id, options.Get("title"), timeout);
         return new
@@ -54,6 +56,85 @@ internal static class Commands
             className = window?.ClassName,
             timedOut = window is null,
         };
+    }
+
+    private static string FormatWindowsArguments(IReadOnlyList<string> args)
+    {
+        if (args.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < args.Count; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append(' ');
+            }
+
+            sb.Append(QuoteWindowsArgument(args[i]));
+        }
+
+        return sb.ToString();
+    }
+
+    private static string QuoteWindowsArgument(string arg)
+    {
+        if (arg.Length == 0)
+        {
+            return "\"\"";
+        }
+
+        bool needsQuotes = false;
+        foreach (char c in arg)
+        {
+            if (char.IsWhiteSpace(c) || c == '"')
+            {
+                needsQuotes = true;
+                break;
+            }
+        }
+
+        if (!needsQuotes)
+        {
+            return arg;
+        }
+
+        var sb = new System.Text.StringBuilder(arg.Length + 4);
+        sb.Append('"');
+        int backslashes = 0;
+        foreach (char c in arg)
+        {
+            if (c == '\\')
+            {
+                backslashes++;
+            }
+            else if (c == '"')
+            {
+                sb.Append('\\', backslashes * 2 + 1);
+                sb.Append('"');
+                backslashes = 0;
+            }
+            else
+            {
+                if (backslashes > 0)
+                {
+                    sb.Append('\\', backslashes);
+                    backslashes = 0;
+                }
+
+                sb.Append(c);
+            }
+        }
+
+        if (backslashes > 0)
+        {
+            sb.Append('\\', backslashes * 2);
+        }
+
+        sb.Append('"');
+        return sb.ToString();
     }
 
     public static object Tree(CliOptions options)

@@ -14,7 +14,7 @@
 1. **Counter Shortcuts, Exact SKU `Enter` & Hold/Recall:**
    - Sign in as `cashier` / `Vista2026!` (`PosMainForm` -> `SalesCartControl`; `pos_ready_nonvat.sql` pre-opens a shift on `POS-01`, and `btnNavShifts` is available to inspect/close shifts).
    - Press `F2` -> type `FERT-001` -> press `Enter` -> verify `dgvCart` adds `1` unit; double-click `SEED-001` in `dgvCatalog` to add `1` unit.
-   - Press `F4` (`CartDiscountDialog`, or via `btnCartTools` `"Cart Tools ▾"`) -> verify inline `lblValidationError` rejects `-100` and `>100%` (`5000`) while keeping the dialog open, then apply a valid discount.
+   - Press `F4` (`CartDiscountDialog`, or via `btnCartTools` `"Cart Tools ▾"`) -> verify inline `lblValidationError` rejects `-100` and over-subtotal Amount (`5000`), and in `Percent (%)` mode `nudDiscount` enforces/clamps to the `100` (`100%`) cap (`nudDiscount.Maximum = 100` Percent cap / UIA clamping while `lblValidationError` guards `val > 100D`) while keeping the dialog open, then apply a valid discount.
    - Verify `btnCartTools` -> `ESC` -> `F4` opens `CartDiscountDialog` cleanly with zero `ContextMenuStrip` disposal errors; press `F8` (or `btnCartTools` -> `Hold Cart (F8)`) -> confirm cart clears -> open `btnCartTools` -> `Recall Held Cart (1)` -> verify items and `lblGrandTotalVal` resync cleanly.
 2. **Silent Cash Checkout (`VISTA-QA-Null`):**
    - Select `Cash`, enter `nudTendered` `< lblGrandTotalVal` -> verify `btnPay` is disabled and `F12` is ignored.
@@ -22,7 +22,7 @@
 3. **Blocked *Utang* Customer -> Settle (Auto-Unblock) -> Credit Checkout:**
    - Click `btnPickCustomer` -> select blocked `Maria Santos` (`Id=2`, `IsBlocked=1`) -> verify `lblBlockedAlert` appears and Credit checkout is denied.
    - Open `btnNavUtang` (`CreditManagementControl`) -> settle `Maria Santos`'s `₱1,250.00` balance -> verify `IsBlocked` clears automatically (`0`).
-   - Return to `btnNavCounterCheckout`, add `PEST-001`, pick `Juan Dela Cruz` (`Id=1`), select `Credit`, click `btnPay` -> verify credit sale succeeds.
+   - Return to `btnNavCounterCheckout`, add `PEST-001`, pick `Juan Dela Cruz` (`Id=1`), select `"Credit (Utang)"`, click `btnPay` -> verify credit sale succeeds.
 4. **Partial Sales Return (`ManagerOverrideDialog`) & Manager Void:**
    - Open `btnNavTransactions` -> select the Cash sale -> open `SalesReturnDialog` -> attempt returning more than sold qty (expect remainder-cap rejection) -> return `1` unit of `FERT-001` with `manager` / `Vista2026!` override.
    - Sign out of `cashier` (`btnSignOut`), sign in as `manager` / `Vista2026!` (`PosManagerShellForm`), open `btnNavTransactions` (`btnVoid` is hidden for `Cashier`), and void the second sale via `VoidTransactionDialog` -> verify `IsVoided` status. Exit cleanly and run `qa_probe.ps1 -Mode audit -Scope pos -Label nonvat` + `qa_probe.ps1 -Mode teardown -Label nonvat`.
