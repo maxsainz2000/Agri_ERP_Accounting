@@ -7,7 +7,6 @@ Imports VISTA.Inventory.Domain
 Imports Xunit
 
 Namespace Calculators
-    <Collection("SessionContext")>
     Public Class StockValuationPropertyTests
         Private Const Seed As Integer = 20261217
 
@@ -80,6 +79,7 @@ Namespace Calculators
             Assert.Equal(active.Sum(Function(b) b.QuantityRemaining), r1.CurrentStock)
             Assert.Equal(active.Sum(Function(b) CDec(b.QuantityRemaining) * b.UnitCost), r1.TotalStockValue)
             Assert.Equal(active(0).UnitCost, r1.FifoOldestUnitCost)
+            Assert.Equal(Math.Round(r1.TotalStockValue / CDec(r1.CurrentStock), 4, MidpointRounding.ToEven), r1.WeightedAverageUnitCost)
 
             Dim minCost As Decimal = active.Min(Function(b) b.UnitCost)
             Dim maxCost As Decimal = active.Max(Function(b) b.UnitCost)

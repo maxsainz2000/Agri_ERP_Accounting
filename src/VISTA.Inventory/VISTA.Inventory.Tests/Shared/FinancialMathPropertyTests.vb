@@ -2,12 +2,10 @@ Option Strict On
 Option Explicit On
 Option Compare Binary
 
-Imports VISTA.Shared.Data
 Imports VISTA.Shared.Finance
 Imports Xunit
 
 Namespace SharedTests
-    <Collection("SessionContext")>
     Public Class FinancialMathPropertyTests
         Private Const Seed As Integer = 20261217
 
@@ -149,6 +147,9 @@ Namespace SharedTests
                 "Property test balanced journal",
                 "tester")
 
+            Dim expectedTotal As Decimal = debits.Sum(Function(d) Math.Round(d.RawAmount, 2, MidpointRounding.ToEven))
+            Assert.Equal(expectedTotal, draft.TotalDebit)
+            Assert.Equal(debits.Length + credits.Length, draft.Lines.Count)
             Assert.True(draft.TotalDebit > 0D)
             Assert.Equal(draft.TotalDebit, draft.TotalCredit)
             Assert.Equal(draft.TotalDebit, draft.Lines.Sum(Function(l) l.Debit))

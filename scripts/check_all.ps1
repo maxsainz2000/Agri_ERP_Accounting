@@ -12,9 +12,10 @@ param(
 $ErrorActionPreference = 'Stop'
 
 Write-Output '=== [check_all] Gate 1 & 2: Shared Primitives, Code Invariants & Release Builds ==='
+$global:LASTEXITCODE = 0
 & (Join-Path $PSScriptRoot 'build_all.ps1')
 if ($LASTEXITCODE -ne 0) {
-    Write-Error 'check_all failed at build_all.ps1 (Gate 1/2).'
+    Write-Host 'FAILED: check_all failed at build_all.ps1 (Gate 1/2).' -ForegroundColor Red
     exit 1
 }
 
@@ -29,26 +30,29 @@ if ($IncludeCuj) {
     if (-not [string]::IsNullOrEmpty($AdminPwd)) { $testArgs['AdminPwd'] = $AdminPwd }
     if (-not [string]::IsNullOrEmpty($ClientExe)) { $testArgs['ClientExe'] = $ClientExe }
 }
+$global:LASTEXITCODE = 0
 & (Join-Path $PSScriptRoot 'test_all.ps1') @testArgs
 if ($LASTEXITCODE -ne 0) {
-    Write-Error 'check_all failed at test_all.ps1 (Gate 3).'
+    Write-Host 'FAILED: check_all failed at test_all.ps1 (Gate 3).' -ForegroundColor Red
     exit 1
 }
 
 if ($IncludeUi) {
     Write-Output '=== [check_all] Gate 4: UI Preview Batch Audit ==='
+    $global:LASTEXITCODE = 0
     & (Join-Path $PSScriptRoot 'preview_ui.ps1')
     if ($LASTEXITCODE -ne 0) {
-        Write-Error 'check_all failed at preview_ui.ps1 (Gate 4).'
+        Write-Host 'FAILED: check_all failed at preview_ui.ps1 (Gate 4).' -ForegroundColor Red
         exit 1
     }
     Write-Output 'REMINDER: Layer-1 VistaLayoutAuditor passed. UI/layout changes still require scoped Layer-2 Visual Critic sign-off per docs/designs/vista_design_system.md and .agents/skills/vista-winforms-design/SKILL.md.'
 }
 
 Write-Output '=== [check_all] Gate 5: Documentation Links & Workspace Hygiene ==='
+$global:LASTEXITCODE = 0
 & (Join-Path $PSScriptRoot 'verify_docs_links.ps1')
 if ($LASTEXITCODE -ne 0) {
-    Write-Error 'check_all failed at verify_docs_links.ps1 (Gate 5).'
+    Write-Host 'FAILED: check_all failed at verify_docs_links.ps1 (Gate 5).' -ForegroundColor Red
     exit 1
 }
 

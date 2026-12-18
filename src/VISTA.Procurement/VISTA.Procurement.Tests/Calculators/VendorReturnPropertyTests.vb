@@ -4,10 +4,10 @@ Option Compare Binary
 
 Imports VISTA.Procurement.Calculators
 Imports VISTA.Shared.Enums
+Imports VISTA.Shared.Finance
 Imports Xunit
 
 Namespace Calculators
-    <Collection("SessionContext")>
     Public Class VendorReturnPropertyTests
         Private Const Seed As Integer = 20261217
 
@@ -64,6 +64,18 @@ Namespace Calculators
                     vatRate,
                     remainingQty,
                     remainingGl)
+
+                Dim expectedGross As Decimal = Math.Round(CDec(qtyRet) * grossUnitCost, 2, MidpointRounding.ToEven)
+                Assert.Equal(expectedGross, res.GrossLineTotal)
+                If isVatRegistered AndAlso vatTreatment = VatTreatment.Vatable Then
+                    Dim expectedDecomp = VatCalculator.ExtractVatInclusive(res.GrossLineTotal, vatRate)
+                    Assert.Equal(expectedDecomp.NetExVat, res.VatableSalesReversal)
+                    Assert.Equal(expectedDecomp.VatAmount, res.VatAmountReversal)
+                    Assert.Equal(res.GrossLineTotal, res.VatableSalesReversal + res.VatAmountReversal)
+                Else
+                    Assert.Equal(0D, res.VatableSalesReversal)
+                    Assert.Equal(0D, res.VatAmountReversal)
+                End If
 
                 Dim expectedVariance As Decimal = Math.Round((res.GrossLineTotal - res.VatAmountReversal) - res.GlInventoryCostReversal, 2, MidpointRounding.ToEven)
                 Assert.Equal(expectedVariance, res.RoundingVariance)

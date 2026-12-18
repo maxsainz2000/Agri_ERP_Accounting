@@ -8,7 +8,6 @@ Imports VISTA.Shared.Enums
 Imports Xunit
 
 Namespace Calculators
-    <Collection("SessionContext")>
     Public Class PosFifoAndVatPropertyTests
         Private Const Seed As Integer = 20261217
 
@@ -80,7 +79,14 @@ Namespace Calculators
                 Dim subTotal As Decimal = 0D
                 For i As Integer = 0 To lineCount - 1
                     Dim qty As Integer = rng.Next(1, 20)
-                    Dim price As Decimal = CDec(rng.Next(1, 50000)) / 100D
+                    Dim price As Decimal
+                    If caseIdx = 0 AndAlso i = 0 Then
+                        price = 0D
+                    ElseIf caseIdx Mod 6 = 0 Then
+                        price = CDec(rng.Next(0, 500000)) / 10000D
+                    Else
+                        price = CDec(rng.Next(1, 50000)) / 100D
+                    End If
                     Dim tr As VatTreatment = treatments(rng.Next(0, treatments.Length))
                     inputs.Add(New CheckoutCalculationInput() With {
                         .ProductId = i + 1,
@@ -92,7 +98,9 @@ Namespace Calculators
                 Next
 
                 Dim discount As Decimal = 0D
-                If caseIdx Mod 7 <> 0 AndAlso subTotal > 0D Then
+                If caseIdx Mod 11 = 1 AndAlso subTotal > 0D Then
+                    discount = subTotal
+                ElseIf caseIdx Mod 7 <> 0 AndAlso subTotal > 0D Then
                     Dim maxCents As Integer = CInt(Math.Min(CDec(Integer.MaxValue), subTotal * 100D))
                     discount = CDec(rng.Next(0, maxCents + 1)) / 100D
                 End If
@@ -113,14 +121,25 @@ Namespace Calculators
             Dim vatCfg As New VatConfiguration() With {.IsVatRegistered = isVatRegistered, .VatRate = vatRate}
             Dim res = PosVatAndDiscountCalculator.ComputeCheckoutLines(inputs, cartDiscount, vatCfg)
 
+            Dim expectedSubTotal As Decimal = inputs.Sum(Function(x) Math.Round(CDec(x.Quantity) * x.UnitPrice, 2, MidpointRounding.ToEven))
+            Assert.Equal(expectedSubTotal, res.SubTotal)
             Assert.Equal(cartDiscount, res.Lines.Sum(Function(l) l.AllocatedDiscount))
             Assert.Equal(res.SubTotal - cartDiscount, res.GrandTotal)
             Assert.Equal(res.GrandTotal, res.Lines.Sum(Function(l) l.NetAmount))
             Assert.Equal(res.GrandTotal, res.VatableSales + res.VatExemptSales + res.ZeroRatedSales + res.VatAmount)
 
+            If Not isVatRegistered Then
+                Assert.Equal(0D, res.VatAmount)
+                Assert.Equal(0D, res.VatableSales)
+                Assert.Equal(0D, res.ZeroRatedSales)
+                Assert.Equal(res.GrandTotal, res.VatExemptSales)
+            End If
+
             For Each l In res.Lines
                 Assert.True(l.AllocatedDiscount >= 0D, $"Case {caseIdx}: AllocatedDiscount < 0")
                 Assert.True(l.AllocatedDiscount <= l.GrossAmount, $"Case {caseIdx}: AllocatedDiscount > Gross")
+                Assert.Equal(l.GrossAmount - l.AllocatedDiscount, l.NetAmount)
+                Assert.Equal(l.NetAmount, l.VatableAmount + l.VatExemptAmount + l.ZeroRatedAmount + l.OutputVat)
                 Assert.True(l.NetAmount >= 0D, $"Case {caseIdx}: NetAmount < 0")
             Next
         End Sub
@@ -129,7 +148,7 @@ Namespace Calculators
             Dim rng As New Random(Seed + 1)
             Dim treatments = New VatTreatment() {VatTreatment.Vatable, VatTreatment.Exempt, VatTreatment.ZeroRated}
             For caseIdx As Integer = 0 To 109
-                Dim qty As Integer = rng.Next(2, 16)
+                Dim qty As Integer = If(caseIdx Mod 15 = 0, 1, rng.Next(1, 16))
                 Dim unitPrice As Decimal = CDec(rng.Next(100, 20000)) / 100D
                 Dim tr As VatTreatment = treatments(rng.Next(0, treatments.Length))
                 Dim isVat As Boolean = (caseIdx Mod 4 <> 0)
@@ -266,10 +285,23 @@ Namespace Calculators
             Dim priorGlRestored As Decimal = 0D
             Dim restoredByBatch As New Dictionary(Of Integer, Integer)()
 
+            Dim orderedRows = saleCogsRows.OrderBy(Function(r) r.Id).ToArray()
+            Dim remainingPerRow = orderedRows.Select(Function(r) r.QuantityDeducted).ToArray()
+            Dim currentRowIdx As Integer = 0
+
             For Each q As Integer In chunks
                 Dim plan = PosVatAndDiscountCalculator.BuildRestockPlan(saleCogsRows, priorRestocked, q, priorGlRestored)
                 Assert.Equal(q, plan.Sum(Function(s) s.QuantityToRestore))
                 For Each s In plan
+                    While currentRowIdx < orderedRows.Length AndAlso remainingPerRow(currentRowIdx) = 0
+                        currentRowIdx += 1
+                    End While
+                    Assert.True(currentRowIdx < orderedRows.Length, $"Case {caseIdx}: no remaining FIFO row")
+                    Assert.Equal(orderedRows(currentRowIdx).BatchId, s.BatchId)
+                    Assert.True(s.QuantityToRestore <= remainingPerRow(currentRowIdx), $"Case {caseIdx}: slice exceeded FIFO row remaining qty")
+                    remainingPerRow(currentRowIdx) -= s.QuantityToRestore
+
+                    Assert.Equal(Math.Round(CDec(s.QuantityToRestore) * s.UnitCost, 4, MidpointRounding.ToEven), s.CogsToRestore)
                     Assert.True(s.GlCostToRestore >= 0D, $"Case {caseIdx}: GlCostToRestore < 0")
                     priorGlRestored += s.GlCostToRestore
                     If Not restoredByBatch.ContainsKey(s.BatchId) Then restoredByBatch(s.BatchId) = 0
@@ -281,7 +313,7 @@ Namespace Calculators
             Assert.Equal(totalDeducted, priorRestocked)
             Assert.Equal(totalOrigGl, priorGlRestored)
             For Each r In saleCogsRows
-                Assert.True(restoredByBatch(r.BatchId) <= r.QuantityDeducted, $"Case {caseIdx}: over-restocked BatchId={r.BatchId}")
+                Assert.Equal(r.QuantityDeducted, restoredByBatch(r.BatchId))
             Next
 
             Assert.Throws(Of InvalidOperationException)(
