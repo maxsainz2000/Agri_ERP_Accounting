@@ -55,11 +55,11 @@ Public Class ProductDetailDialog
 
         dgvBatches.AddNotSortableColumn("colReceiptDate", "Receipt Date", VistaDpiHelper.ScalePx(108, Me), VistaColumnKind.CriticalData)
         dgvBatches.AddNotSortableColumn("colExpiryDate", "Expiry Date", VistaDpiHelper.ScalePx(106, Me), VistaColumnKind.CriticalData)
-        dgvBatches.AddNotSortableColumn("colLotNumber", "Lot #", VistaDpiHelper.ScalePx(96, Me), VistaColumnKind.EllipsizableText)
+        dgvBatches.AddNotSortableColumn("colLotNumber", "Lot #", VistaDpiHelper.ScalePx(156, Me), VistaColumnKind.EllipsizableText)
 
-        Dim colSource = dgvBatches.AddNotSortableColumn("colSource", "Source / PO", 120, VistaColumnKind.EllipsizableText)
+        Dim colSource = dgvBatches.AddNotSortableColumn("colSource", "Source / PO", 105, VistaColumnKind.EllipsizableText)
         colSource.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
-        colSource.MinimumWidth = VistaDpiHelper.ScalePx(120, Me)
+        colSource.MinimumWidth = VistaDpiHelper.ScalePx(105, Me)
 
         dgvShrinkage.Columns.Clear()
         dgvShrinkage.AddNotSortableColumn("colDate", "Date (PHT)", VistaDpiHelper.ScalePx(115, Me), VistaColumnKind.CriticalData)

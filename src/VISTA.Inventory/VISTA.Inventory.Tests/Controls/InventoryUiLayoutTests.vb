@@ -158,6 +158,43 @@ Namespace Controls
         End Sub
 
         <Fact>
+        Public Sub ProductDetailDialog_BatchesGrid_LotColumnFitsStandardLotCodesWithoutOverflow()
+            Dim detail As New ProductDetailDto() With {
+                .Product = New Product() With {.Id = 11, .Sku = "SEED-001", .Name = "Hybrid Rice RC222", .CategoryName = "Seeds", .Unit = "kg", .RetailPrice = 1950D, .MinimumThreshold = 5},
+                .CurrentStock = 12,
+                .StockValue = 18000D,
+                .StockBatches = New StockBatch() {
+                    New StockBatch() With {
+                        .Id = 4,
+                        .QuantityReceived = 15,
+                        .QuantityRemaining = 12,
+                        .UnitCost = 1500D,
+                        .ReceiptDate = New DateTime(2026, 12, 4, 2, 0, 0, DateTimeKind.Utc),
+                        .ExpiryDate = New DateTime(2027, 2, 5, 0, 0, 0, DateTimeKind.Utc),
+                        .SupplierLotNumber = "LOT-FF-2026-RC22",
+                        .SourcePurchaseOrderId = 2,
+                        .SourceApp = "VISTA.Procurement"
+                    }
+                },
+                .ShrinkageHistory = Array.Empty(Of ShrinkageRecord)(),
+                .RecentMovements = Array.Empty(Of StockMovementRowDto)()
+            }
+
+            Using dlg As New ProductDetailDialog(detail)
+                Dim dgv As DataGridView = CType(dlg.Controls.Find("dgvBatches", True).First(), DataGridView)
+                Dim colLot As DataGridViewColumn = dgv.Columns("colLotNumber")
+                Assert.NotNull(colLot)
+                Assert.True(colLot.Width >= 150, $"colLotNumber width {colLot.Width} < 150")
+
+                Dim totalMinWidth As Integer = 0
+                For Each col As DataGridViewColumn In dgv.Columns
+                    totalMinWidth += If(col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, col.MinimumWidth, col.Width)
+                Next
+                Assert.True(totalMinWidth <= 860, $"dgvBatches total minimum width {totalMinWidth} > 860")
+            End Using
+        End Sub
+
+        <Fact>
         Public Sub InventoryShellHelper_ShowToolsMenu_SurvivesKeyboardCloseAndDisposesWithAnchor()
             Dim cms As ContextMenuStrip = Nothing
             Using host As New Form()

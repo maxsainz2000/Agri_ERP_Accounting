@@ -71,7 +71,7 @@ Use these exact figures to verify live numbers on screen during Q&A:
 ### Block 1 (`0:00–4:30`) — Store Operator (`Procurement` -> `Inventory` -> `POS`)
 1. **`VISTA.Procurement` (`p_clerk` / `manager`):**
    - Show `"Supplier"` / `"Receiving"` terminology, `Purchase Orders` (note `PO-2027-0001` Draft, typed column sort, Supplier filter, and **zero manual Refresh buttons** — press `F5`).
-   - Open `Purchase Orders` -> `Export / Tools` -> `Supplier Returns...` (`VendorReturnHistoryDialog`) to show `RTV-2026-0001` (`₱336.00` AP credit), then open `Suppliers & Reorder` -> `Reorder Suggestions` -> `Restock Requests` to show the `Open` `Critical` Restock Request for `Hog Grower Pellets` (`20` bags).
+   - Open `Purchase Orders` -> `Tools ▾` -> `Supplier Returns...` (`VendorReturnHistoryDialog`) to show `RTV-2026-0001` (`₱336.00` AP credit), then open `Suppliers & Reorder` -> `Reorder Suggestions` -> `Inventory Requests` to show the `Open` `Critical` Restock Request for `Hog Grower Pellets` (`20` bags).
    - Click `Alerts` bell -> click price-change alert -> show direct navigation to `Receiving`.
 2. **`VISTA.Inventory` (`inv_clerk`):**
    - Open `Stock Dashboard` -> point out the Two-Row KPI Band (`Critical Stockout`, `Low-Stock Items`, `Monthly Shrinkage (PHT)` = `₱600.00` during Dec 2026 rehearsals / `₱0.00` in Jan 2027 since `SHR-1` is dated `2026-12-12` and the KPI scopes to the current Manila calendar month, `Near-Expiry Batches` = `Hybrid Rice RC222` — note: `exp 2027-02-05` enters the `<= 30`-day window automatically starting `2027-01-07` PHT, showing `0` in Dec 2026 rehearsals and `1` on Jan 25–29 defense day).
@@ -92,14 +92,14 @@ Use these exact figures to verify live numbers on screen during Q&A:
 ### Block 3 (`10:30–17:30`) — Accountant Evaluator (Double-Entry GL, Statements & BIR)
 1. **`VISTA.Accounting` (`accountant`):**
    - Open `Overview` -> point out `Period: OPEN | VAT (12%)`, `AR ₱2,900.00`, and `AP ₱32,164.00`.
-   - Open `General Ledger` -> set `From: 2026-12-01` and filter `Adjusting` through `2027-01` -> show `JE-ACC-2026-0003` already reversed by `JE-ACC-2027-0001`, then select `JE-ACC-2026-0004` (`₱1,500.00`) -> click `Reverse Selected JE...` -> post reversal live; switch to the `Trial Balance` sub-tab (`Unadjusted`/`Adjusted`/`Post-Closing`).
-   - Open `Financial Statements` -> point out `Inventory ₱34,100.00` and **6-Point Sub-Ledger Reconciliation (`₱0.00` variance across all 6 checks)**, then show `Income Statement`, `Balance Sheet` (`Assets = Liabilities + Equity`), `Cash Flow` (reconciling to `1010 + 1020 + 1030`), and `AR & AP Aging` (`0–30 / 31–60 / 61–90 / 90+`).
+   - Open `General Ledger` -> set `From: 2026-12-01` and **`To: 2027-01-31`** (note: `To:` defaults to today's Manila date during Dec 2026 rehearsals), filter `Adjusting` -> show `JE-ACC-2026-0003` already reversed by `JE-ACC-2027-0001`, then select `JE-ACC-2026-0004` (`₱1,500.00`) -> click `Reverse Selected JE...` -> post reversal live; switch to the `Trial Balance` sub-tab (`Unadjusted`/`Adjusted`/`Post-Closing`).
+   - Open `Financial Statements` -> point out `Inventory ₱34,100.00` and **6-Point Sub-Ledger Reconciliation (`₱0.00` variance across all 6 checks when viewing through `2027-01`; `2026-12` reflects the `2027-01-10` AR `₱1,000.00` and Inventory `₱3,500.00` cutoff items)**, then show `Income Statement`, `Balance Sheet` (`Assets = Liabilities + Equity`), `Cash Flow` (reconciling to `1010 + 1020 + 1030`), and `AR & AP Aging` (`0–30 / 31–60 / 61–90 / 90+`).
    - On `Income Statement`, click `Financial Periods...` -> `Check Readiness` (`READY TO CLOSE`, `0` blockers).
    - Open `BIR Tax & RELIEF` -> show `2026-11` `Form 2550M` (`eBIR-2550M-202611-004821`), preview `2026-12` `Form 2550M` (`Output VAT ₱535.71`, `Input VAT ₱2,724.00`), preview `SLS` / `SLP` RELIEF, and open `Tax Settings` (`Pos_VatConfiguration` mirrored with `RowVersion` concurrency).
 
 ### Block 4 (`17:30–20:00`) — Executive Wrap-Up (`owner`)
 - Sign into any app as `owner` -> show strictly read-only executive oversight (`0` write CTAs across all 4 apps, and `OwnerOverviewCompositeControl` in `VISTA.Accounting`).
-- Summarize architecture: `4` independent `.NET 10` VB.NET executables, zero cross-solution DLLs, centralized MariaDB `vista_central` with `4` least-privilege DB accounts, `17` immutability triggers, and `439/439` executed unit test cases (`423` unit test methods) + `40/40` CUJ tests passing.
+- Summarize architecture: `4` independent `.NET 10` VB.NET executables, zero cross-solution DLLs, centralized MariaDB `vista_central` with `4` least-privilege DB accounts, `17` immutability triggers, and `2,461/2,461` unit tests + `42/42` CUJ tests passing.
 
 ---
 
