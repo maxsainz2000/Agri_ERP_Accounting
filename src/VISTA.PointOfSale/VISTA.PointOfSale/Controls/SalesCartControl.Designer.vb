@@ -265,9 +265,9 @@ Partial Class SalesCartControl
         Me.tlpCartActionsRow1.AutoSize = True
         Me.tlpCartActionsRow1.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
         Me.tlpCartActionsRow1.ColumnCount = 4
-        Me.tlpCartActionsRow1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 22.0!))
-        Me.tlpCartActionsRow1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 22.0!))
-        Me.tlpCartActionsRow1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 24.0!))
+        Me.tlpCartActionsRow1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20.0!))
+        Me.tlpCartActionsRow1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20.0!))
+        Me.tlpCartActionsRow1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 28.0!))
         Me.tlpCartActionsRow1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 32.0!))
         Me.tlpCartActionsRow1.Dock = System.Windows.Forms.DockStyle.Top
         Me.tlpCartActionsRow1.Margin = New System.Windows.Forms.Padding(0)

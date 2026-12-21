@@ -78,6 +78,33 @@ Namespace Controls
         End Sub
 
         <Fact>
+        Public Sub SalesCartControl_CartActionButtons_FitTextWithoutClippingAt1280x720()
+            SessionContext.InitializeSession(1, "cashier", UserRole.Cashier, PermissionCodes.AllCodes)
+            Using frm As New PosMainForm("cashier", UserRole.Cashier)
+                frm.ClientSize = New Size(1280, 720)
+                Using ctrl As New SalesCartControl(Nothing, Nothing, Nothing, Nothing, Nothing, "POS-01", Nothing, Nothing, Nothing)
+                    ctrl.Dock = DockStyle.Fill
+                    Dim pnlHost As Panel = DirectCast(frm.Controls.Find("pnlContentHost", True)(0), Panel)
+                    pnlHost.Controls.Clear()
+                    pnlHost.Controls.Add(ctrl)
+                    frm.CreateControl()
+                    frm.PerformLayout()
+                    ctrl.PerformLayout()
+
+                    Dim tlpRow As TableLayoutPanel = DirectCast(ctrl.Controls.Find("tlpCartActionsRow1", True)(0), TableLayoutPanel)
+                    Assert.True(tlpRow.ColumnStyles(2).Width >= 28.0!, $"btnRemove column percent {tlpRow.ColumnStyles(2).Width} < 28%")
+
+                    For Each btnName As String In {"btnPlusQty", "btnMinusQty", "btnRemove", "btnCartTools"}
+                        Dim btn As Button = DirectCast(ctrl.Controls.Find(btnName, True)(0), Button)
+                        Dim availW As Integer = btn.ClientSize.Width - btn.Padding.Horizontal
+                        Dim textW As Integer = TextRenderer.MeasureText(btn.Text, btn.Font, Size.Empty, TextFormatFlags.NoPadding).Width
+                        Assert.True(availW >= textW, $"{btnName} ('{btn.Text}') avail={availW}px < text={textW}px")
+                    Next
+                End Using
+            End Using
+        End Sub
+
+        <Fact>
         Public Sub NewPosDialogs_UseDpiAutoScaleWithinDialogBudget()
             SessionContext.InitializeSession(1, "cashier", UserRole.Cashier, PermissionCodes.AllCodes)
             Dim shift As New CashierShift() With {.Id = 1, .TerminalId = "POS-01", .CashierUsername = "cashier", .OpenedAtUtc = ManilaBusinessClock.UtcNow(), .OpeningFloat = 2000D, .Status = CashierShiftStatus.Open}

@@ -99,7 +99,7 @@ Use these exact figures to verify live numbers on screen during Q&A:
 
 ### Block 4 (`17:30–20:00`) — Executive Wrap-Up (`owner`)
 - Sign into any app as `owner` -> show strictly read-only executive oversight (`0` write CTAs across all 4 apps, and `OwnerOverviewCompositeControl` in `VISTA.Accounting`).
-- Summarize architecture: `4` independent `.NET 10` VB.NET executables, zero cross-solution DLLs, centralized MariaDB `vista_central` with `4` least-privilege DB accounts, `17` immutability triggers, and `2,461/2,461` unit tests + `42/42` CUJ tests passing.
+- Summarize architecture: `4` independent `.NET 10` VB.NET executables, zero cross-solution DLLs, centralized MariaDB `vista_central` with `4` least-privilege DB accounts, `17` immutability triggers, and `2,462/2,462` unit tests + `42/42` CUJ tests passing.
 
 ---
 

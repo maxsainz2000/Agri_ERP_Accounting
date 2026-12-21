@@ -237,7 +237,7 @@ Public Class SalesCartControl
         VistaControlStyling.StyleSecondaryButton(btnPickCustomer, UiDensityProfile.PosCounter)
         btnPickCustomer.Padding = New Padding(VistaDpiHelper.ScalePx(8, Me), 0, VistaDpiHelper.ScalePx(8, Me), 0)
 
-        Dim tightPadX As Integer = VistaDpiHelper.ScalePx(6, Me)
+        Dim tightPadX As Integer = VistaDpiHelper.ScalePx(4, Me)
         For Each b As Button In {btnPlusQty, btnMinusQty, btnRemove, btnCartTools}
             VistaControlStyling.StyleSecondaryButton(b, UiDensityProfile.PosCounter)
             b.Padding = New Padding(tightPadX, 0, tightPadX, 0)
